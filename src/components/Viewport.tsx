@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   angleDeg,
   canvasToImage,
@@ -15,6 +15,7 @@ interface Props {
   tool: Tool
   active: boolean
   measurements: Measurement[]
+  showAnnotations: boolean
   overlay: {
     patientName: string
     patientId: string
@@ -32,6 +33,7 @@ interface Props {
   onViewportChange: (next: ViewportState) => void
   onMeasurementsChange: (next: Measurement[]) => void
   onScrollFrame: (delta: number) => void
+  onContextAction?: (action: string) => void
 }
 
 export function Viewport({
@@ -40,20 +42,23 @@ export function Viewport({
   tool,
   active,
   measurements,
+  showAnnotations,
   overlay,
   onActivate,
   onViewportChange,
   onMeasurementsChange,
   onScrollFrame,
+  onContextAction,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const draftRef = useRef<Measurement | null>(null)
   const dragRef = useRef<{
-    mode: 'wl' | 'zoom' | 'pan' | 'draw'
+    mode: 'wl' | 'zoom' | 'pan' | 'rotate'
     x: number
     y: number
     viewport: ViewportState
   } | null>(null)
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
 
   const paint = () => {
     const canvas = canvasRef.current
@@ -74,11 +79,42 @@ export function Viewport({
     return () => ro.disconnect()
   }, [])
 
+  const startDrag = (
+    mode: 'wl' | 'zoom' | 'pan' | 'rotate',
+    e: React.PointerEvent,
+  ) => {
+    dragRef.current = {
+      mode,
+      x: e.clientX,
+      y: e.clientY,
+      viewport: {
+        ...viewport,
+        translation: { ...viewport.translation },
+        wl: { ...viewport.wl },
+      },
+    }
+  }
+
   const onPointerDown = (e: React.PointerEvent) => {
     onActivate()
+    setMenu(null)
     const canvas = canvasRef.current
     if (!canvas) return
     canvas.setPointerCapture(e.pointerId)
+
+    // Middle button = pan (Weasis default)
+    if (e.button === 1) {
+      startDrag('pan', e)
+      return
+    }
+
+    // Right button = context menu
+    if (e.button === 2) {
+      setMenu({ x: e.clientX, y: e.clientY })
+      return
+    }
+
+    if (e.button !== 0) return
 
     if (tool === 'probe') {
       const img = canvasToImage(canvas, frame, viewport, e.clientX, e.clientY)
@@ -113,11 +149,7 @@ export function Viewport({
       if (!img) return
       const draft = draftRef.current
       if (!draft || draft.type !== tool) {
-        draftRef.current = {
-          id: crypto.randomUUID(),
-          type: tool,
-          points: [img],
-        }
+        draftRef.current = { id: crypto.randomUUID(), type: tool, points: [img] }
         paint()
         return
       }
@@ -149,13 +181,9 @@ export function Viewport({
       }
     }
 
-    const mode = tool === 'zoom' ? 'zoom' : tool === 'pan' ? 'pan' : 'wl'
-    dragRef.current = {
-      mode,
-      x: e.clientX,
-      y: e.clientY,
-      viewport: { ...viewport, translation: { ...viewport.translation }, wl: { ...viewport.wl } },
-    }
+    const mode =
+      tool === 'zoom' ? 'zoom' : tool === 'pan' ? 'pan' : tool === 'rotate' ? 'rotate' : 'wl'
+    startDrag(mode, e)
   }
 
   const onPointerMove = (e: React.PointerEvent) => {
@@ -178,26 +206,33 @@ export function Viewport({
     if (!drag) return
     const dx = e.clientX - drag.x
     const dy = e.clientY - drag.y
+    const accel = e.ctrlKey ? (e.shiftKey ? 4 : 2) : 1
+
     if (drag.mode === 'wl') {
       onViewportChange({
         ...drag.viewport,
         wl: {
-          width: Math.max(1, drag.viewport.wl.width + dx * 2),
-          center: drag.viewport.wl.center + dy,
+          width: Math.max(1, drag.viewport.wl.width + dx * 2 * accel),
+          center: drag.viewport.wl.center + dy * accel,
         },
       })
     } else if (drag.mode === 'zoom') {
       onViewportChange({
         ...drag.viewport,
-        scale: Math.max(0.2, Math.min(12, drag.viewport.scale * (1 - dy * 0.01))),
+        scale: Math.max(0.2, Math.min(12, drag.viewport.scale * (1 - dy * 0.01 * accel))),
       })
     } else if (drag.mode === 'pan') {
       onViewportChange({
         ...drag.viewport,
         translation: {
-          x: drag.viewport.translation.x + dx,
-          y: drag.viewport.translation.y + dy,
+          x: drag.viewport.translation.x + dx * accel,
+          y: drag.viewport.translation.y + dy * accel,
         },
+      })
+    } else if (drag.mode === 'rotate') {
+      onViewportChange({
+        ...drag.viewport,
+        rotation: (drag.viewport.rotation + dx * 0.5 * accel + 360) % 360,
       })
     }
   }
@@ -217,14 +252,12 @@ export function Viewport({
       })
       return
     }
+    // Weasis default: wheel = series scroll
     onScrollFrame(e.deltaY > 0 ? 1 : -1)
   }
 
   return (
-    <div
-      className={`viewport ${active ? 'active' : ''}`}
-      onMouseDown={onActivate}
-    >
+    <div className={`viewport ${active ? 'active' : ''}`} onMouseDown={onActivate}>
       <canvas
         ref={canvasRef}
         className="viewport-canvas"
@@ -233,36 +266,69 @@ export function Viewport({
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
         onWheel={onWheel}
+        onContextMenu={(e) => e.preventDefault()}
       />
-      <div className="overlay top-left">
-        <div>{overlay.patientName}</div>
-        <div>{overlay.patientId}</div>
-        <div>
-          {overlay.sex} {overlay.age}
+      {showAnnotations && (
+        <>
+          <div className="overlay top-left">
+            <div>{overlay.patientName}</div>
+            <div>{overlay.patientId}</div>
+            <div>
+              {overlay.sex} · {overlay.age}
+            </div>
+          </div>
+          <div className="overlay top-right">
+            <div>{overlay.institution}</div>
+            <div>{overlay.studyDesc}</div>
+            <div>{overlay.date}</div>
+          </div>
+          <div className="overlay bottom-left">
+            <div>
+              {overlay.modality} · {overlay.seriesDesc}
+            </div>
+            <div>
+              Im. {overlay.index}/{overlay.total}
+            </div>
+            <div>
+              W:{Math.round(viewport.wl.width)} L:{Math.round(viewport.wl.center)}
+            </div>
+          </div>
+          <div className="overlay bottom-right">
+            <div>Zoom {(viewport.scale * 100).toFixed(0)}%</div>
+            <div>
+              {frame.pixelSpacing[0].toFixed(2)}×{frame.pixelSpacing[1].toFixed(2)} mm
+            </div>
+          </div>
+        </>
+      )}
+      {menu && (
+        <div
+          className="ctx-menu"
+          style={{ left: menu.x, top: menu.y }}
+          onMouseLeave={() => setMenu(null)}
+        >
+          {[
+            ['wl', 'Window/Level'],
+            ['pan', 'Pan'],
+            ['zoom', 'Zoom'],
+            ['length', 'Medir distância'],
+            ['angle', 'Medir ângulo'],
+            ['probe', 'Probe HU'],
+            ['reset', 'Reset'],
+            ['invert', 'Invert'],
+          ].map(([id, label]) => (
+            <button
+              key={id}
+              onClick={() => {
+                setMenu(null)
+                onContextAction?.(id)
+              }}
+            >
+              {label}
+            </button>
+          ))}
         </div>
-      </div>
-      <div className="overlay top-right">
-        <div>{overlay.institution}</div>
-        <div>{overlay.studyDesc}</div>
-        <div>{overlay.date}</div>
-      </div>
-      <div className="overlay bottom-left">
-        <div>
-          {overlay.modality} · {overlay.seriesDesc}
-        </div>
-        <div>
-          Imagem {overlay.index}/{overlay.total}
-        </div>
-        <div>
-          WW {Math.round(viewport.wl.width)} / WL {Math.round(viewport.wl.center)}
-        </div>
-      </div>
-      <div className="overlay bottom-right">
-        <div>Zoom {(viewport.scale * 100).toFixed(0)}%</div>
-        <div>
-          Esp. {frame.pixelSpacing[0].toFixed(2)}×{frame.pixelSpacing[1].toFixed(2)} mm
-        </div>
-      </div>
+      )}
     </div>
   )
 }

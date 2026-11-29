@@ -4,11 +4,13 @@ export type Tool =
   | 'wl'
   | 'zoom'
   | 'pan'
+  | 'rotate'
   | 'probe'
   | 'length'
   | 'angle'
   | 'annotate'
   | 'cine'
+  | 'scroll'
 
 export type LayoutId = '1x1' | '1x2' | '2x2'
 

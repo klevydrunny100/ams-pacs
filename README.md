@@ -1,16 +1,38 @@
-# AMS Universal · PACS Viewer
+# AMS Universal · Weasis-style DICOM Viewer
 
-Visualizador PACS no browser inspirado em workstations AMS/Catella.
+Visualizador DICOM no browser inspirado no **Weasis** (Explorer + 2D Viewer).
+
+## Layout (como o Weasis)
+
+- **DICOM Explorer** à esquerda — Paciente → Estudo → Séries (thumbnails)
+- **Separadores** de visualizador 2D no centro
+- **Borda laranja** no viewport focado
+- **Mini-tool** à direita (série, imagem, zoom)
+- Menus Ficheiro / Ver / Ferramentas + toolbars
+
+## Rato (padrão Weasis)
+
+| Entrada | Ação |
+| --- | --- |
+| Botão esquerdo | Ferramenta ativa (W/L por defeito) |
+| Botão do meio | Pan |
+| Roda | Navegar cortes da série |
+| Botão direito | Menu contextual |
+| Ctrl ao arrastar | Acelerar W/L / zoom / pan |
+
+## Atalhos
+
+`W` W/L · `T` Pan · `Z` Zoom · `S` Scroll · `R` Rodar · `M` Medir · `A` Ângulo · `P` Probe · `Esc` Reset
 
 ## Funcionalidades
 
-- Worklist com estudos de demonstração (CT, MR, CR, US)
-- Importação de ficheiros DICOM locais (pixel data não comprimido)
-- Multi-viewport 1×1 / 1×2 / 2×2
-- Ferramentas: Window/Level, Zoom, Pan, Probe HU, Distância, Ângulo, Anotação, Cine
-- Presets de janela (Abdomen, Pulmão, Osso, Cérebro, …)
-- Invert, rotação, flip H/V, reset
-- Overlays DICOM e navegação por série/corte
+- Estudos demo CT / MR / CR / US
+- Importação DICOM local (pixel data não comprimido)
+- Layouts 1×1, 1×2, 2×2
+- Sync de Window/Level, presets LUT, invert, flip, cine
+- Medidas (distância, ângulo, probe HU), anotações
+- Exportar vista PNG
+- Arrastar série do Explorer para o viewport
 
 ## Desenvolvimento
 
@@ -19,13 +41,6 @@ npm install
 npm run dev
 ```
 
-## Build
+## Nota
 
-```bash
-npm run build
-npm run preview
-```
-
-## Nota clínica
-
-Este é um protótipo de demonstração. Não é um dispositivo médico certificado e não deve ser usado para diagnóstico clínico.
+Protótipo de demonstração. Não é um dispositivo médico certificado.

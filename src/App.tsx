@@ -14,13 +14,21 @@ import {
 } from './lib/types'
 import './App.css'
 
-type Screen = 'worklist' | 'viewer'
-
 interface Pane {
   seriesId: string
   frameIndex: number
   viewport: ViewportState
   measurements: Measurement[]
+}
+
+interface ViewerTab {
+  id: string
+  patientKey: string
+  title: string
+  studyId: string
+  layout: LayoutId
+  panes: Pane[]
+  activePane: number
 }
 
 const LAYOUTS: { id: LayoutId; cols: number; rows: number; label: string }[] = [
@@ -30,158 +38,366 @@ const LAYOUTS: { id: LayoutId; cols: number; rows: number; label: string }[] = [
 ]
 
 function paneCount(layout: LayoutId) {
-  return LAYOUTS.find((l) => l.id === layout)?.cols! * LAYOUTS.find((l) => l.id === layout)?.rows!
+  const l = LAYOUTS.find((x) => x.id === layout)!
+  return l.cols * l.rows
+}
+
+function patientKey(s: Study) {
+  return `${s.patientId}|${s.patientName}`
 }
 
 export default function App() {
   const [studies, setStudies] = useState<Study[]>(() => buildDemoStudies())
-  const [screen, setScreen] = useState<Screen>('worklist')
-  const [query, setQuery] = useState('')
-  const [modalityFilter, setModalityFilter] = useState('ALL')
+  const [selectedPatient, setSelectedPatient] = useState<string>('')
   const [selectedStudyId, setSelectedStudyId] = useState<string | null>(null)
-  const [activeStudyId, setActiveStudyId] = useState<string | null>(null)
-  const [layout, setLayout] = useState<LayoutId>('1x1')
+  const [tabs, setTabs] = useState<ViewerTab[]>([])
+  const [activeTabId, setActiveTabId] = useState<string | null>(null)
   const [tool, setTool] = useState<Tool>('wl')
-  const [activePane, setActivePane] = useState(0)
-  const [panes, setPanes] = useState<Pane[]>([])
-  const [status, setStatus] = useState('Arquivo local · dados de demonstração')
+  const [sync, setSync] = useState(true)
   const [cine, setCine] = useState(false)
+  const [showAnnotations, setShowAnnotations] = useState(true)
+  const [status, setStatus] = useState('Weasis-style · dados de demonstração')
+  const [menuOpen, setMenuOpen] = useState<string | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    return studies.filter((s) => {
-      if (modalityFilter !== 'ALL' && s.modality !== modalityFilter) return false
-      if (!q) return true
-      return (
-        s.patientName.toLowerCase().includes(q) ||
-        s.patientId.toLowerCase().includes(q) ||
-        s.accessionNumber.toLowerCase().includes(q) ||
-        s.studyDescription.toLowerCase().includes(q)
-      )
-    })
-  }, [studies, query, modalityFilter])
+  const patients = useMemo(() => {
+    const map = new Map<string, { key: string; name: string; id: string; studies: Study[] }>()
+    for (const s of studies) {
+      const key = patientKey(s)
+      if (!map.has(key)) {
+        map.set(key, {
+          key,
+          name: displayName(s.patientName),
+          id: s.patientId,
+          studies: [],
+        })
+      }
+      map.get(key)!.studies.push(s)
+    }
+    return [...map.values()]
+  }, [studies])
 
-  const activeStudy = studies.find((s) => s.id === activeStudyId) || null
+  useEffect(() => {
+    if (!selectedPatient && patients[0]) {
+      setSelectedPatient(patients[0].key)
+      setSelectedStudyId(patients[0].studies[0]?.id ?? null)
+    }
+  }, [patients, selectedPatient])
 
-  const openStudy = (study: Study, seriesId?: string) => {
-    const first = seriesId
-      ? study.series.find((s) => s.id === seriesId) || study.series[0]
-      : study.series[0]
-    if (!first?.frames[0]) return
+  const currentPatient = patients.find((p) => p.key === selectedPatient) || patients[0]
+  const currentStudies = currentPatient?.studies || []
+  const activeTab = tabs.find((t) => t.id === activeTabId) || null
+  const activeStudy = studies.find((s) => s.id === activeTab?.studyId) || null
+
+  const buildPanes = (study: Study, layout: LayoutId, preferSeriesId?: string): Pane[] => {
     const count = paneCount(layout)
-    const next: Pane[] = Array.from({ length: count }, (_, i) => {
-      const series = study.series[Math.min(i, study.series.length - 1)]
-      const frame = series.frames[0]
+    return Array.from({ length: count }, (_, i) => {
+      const preferred =
+        i === 0 && preferSeriesId
+          ? study.series.find((s) => s.id === preferSeriesId)
+          : undefined
+      const series = preferred || study.series[Math.min(i, study.series.length - 1)]
       return {
         seriesId: series.id,
         frameIndex: 0,
-        viewport: defaultViewport(frame),
+        viewport: defaultViewport(series.frames[0]),
         measurements: [],
       }
     })
-    setActiveStudyId(study.id)
+  }
+
+  const openSeries = (study: Study, seriesId: string, mode: 'replace' | 'new' | 'add' = 'replace') => {
+    const key = patientKey(study)
+    const existing = tabs.find((t) => t.patientKey === key)
+
+    if (mode === 'new' || !existing) {
+      const layout: LayoutId = study.series.length > 1 ? '1x2' : '1x1'
+      const tab: ViewerTab = {
+        id: crypto.randomUUID(),
+        patientKey: key,
+        title: `${displayName(study.patientName)} · ${study.modality}`,
+        studyId: study.id,
+        layout,
+        panes: buildPanes(study, layout, seriesId),
+        activePane: 0,
+      }
+      setTabs((prev) => [...prev, tab])
+      setActiveTabId(tab.id)
+    } else if (mode === 'add') {
+      setTabs((prev) =>
+        prev.map((t) => {
+          if (t.id !== existing.id) return t
+          const layout: LayoutId = t.panes.length >= 4 ? '2x2' : t.panes.length >= 2 ? '2x2' : '1x2'
+          const series = study.series.find((s) => s.id === seriesId) || study.series[0]
+          const nextPanes = [...t.panes]
+          if (nextPanes.length < paneCount(layout)) {
+            nextPanes.push({
+              seriesId: series.id,
+              frameIndex: 0,
+              viewport: defaultViewport(series.frames[0]),
+              measurements: [],
+            })
+          } else {
+            nextPanes[t.activePane] = {
+              seriesId: series.id,
+              frameIndex: 0,
+              viewport: defaultViewport(series.frames[0]),
+              measurements: [],
+            }
+          }
+          return { ...t, layout, panes: nextPanes.slice(0, paneCount(layout)), studyId: study.id }
+        }),
+      )
+      setActiveTabId(existing.id)
+    } else {
+      setTabs((prev) =>
+        prev.map((t) => {
+          if (t.id !== existing.id) return t
+          const series = study.series.find((s) => s.id === seriesId) || study.series[0]
+          const panes = t.panes.map((p, i) =>
+            i === t.activePane
+              ? {
+                  seriesId: series.id,
+                  frameIndex: 0,
+                  viewport: defaultViewport(series.frames[0]),
+                  measurements: [],
+                }
+              : p,
+          )
+          return { ...t, studyId: study.id, panes }
+        }),
+      )
+      setActiveTabId(existing.id)
+    }
+    setSelectedPatient(key)
     setSelectedStudyId(study.id)
-    setPanes(next)
-    setActivePane(0)
-    setScreen('viewer')
     setStatus(`${displayName(study.patientName)} · ${study.studyDescription}`)
   }
 
-  useEffect(() => {
-    if (!activeStudy) return
-    setPanes((prev) => {
-      const count = paneCount(layout)
-      const next = [...prev]
-      while (next.length < count) {
-        const series = activeStudy.series[Math.min(next.length, activeStudy.series.length - 1)]
-        next.push({
-          seriesId: series.id,
-          frameIndex: 0,
-          viewport: defaultViewport(series.frames[0]),
-          measurements: [],
-        })
-      }
-      return next.slice(0, count)
-    })
-  }, [layout, activeStudyId])
-
-  useEffect(() => {
-    if (!cine || tool !== 'cine') return
-    const id = window.setInterval(() => {
-      setPanes((prev) => {
-        const copy = [...prev]
-        const pane = copy[activePane]
-        if (!pane || !activeStudy) return prev
-        const series = activeStudy.series.find((s) => s.id === pane.seriesId)
-        if (!series || series.frames.length < 2) return prev
-        copy[activePane] = {
-          ...pane,
-          frameIndex: (pane.frameIndex + 1) % series.frames.length,
-        }
-        return copy
-      })
-    }, 120)
-    return () => window.clearInterval(id)
-  }, [cine, tool, activePane, activeStudy])
-
-  const updatePane = (index: number, patch: Partial<Pane>) => {
-    setPanes((prev) => prev.map((p, i) => (i === index ? { ...p, ...patch } : p)))
+  const updateActiveTab = (patch: Partial<ViewerTab>) => {
+    if (!activeTab) return
+    setTabs((prev) => prev.map((t) => (t.id === activeTab.id ? { ...t, ...patch } : t)))
   }
 
-  const activePaneState = panes[activePane]
-  const activeSeries = activeStudy?.series.find((s) => s.id === activePaneState?.seriesId)
+  const updatePane = (index: number, patch: Partial<Pane>) => {
+    if (!activeTab) return
+    setTabs((prev) =>
+      prev.map((t) => {
+        if (t.id !== activeTab.id) return t
+        const panes = t.panes.map((p, i) => {
+          if (i === index) return { ...p, ...patch }
+          if (
+            sync &&
+            patch.viewport?.wl &&
+            p.seriesId &&
+            studies.find((s) => s.id === t.studyId)?.series.find((s) => s.id === p.seriesId)
+          ) {
+            // sync WL across panes when sync is on
+            if (patch.viewport) {
+              return { ...p, viewport: { ...p.viewport, wl: { ...patch.viewport.wl } } }
+            }
+          }
+          return p
+        })
+        return { ...t, panes }
+      }),
+    )
+  }
+
+  useEffect(() => {
+    if (!cine || tool !== 'cine' || !activeTab || !activeStudy) return
+    const id = window.setInterval(() => {
+      setTabs((prev) =>
+        prev.map((t) => {
+          if (t.id !== activeTab.id) return t
+          const panes = t.panes.map((p, i) => {
+            if (i !== t.activePane) return p
+            const series = activeStudy.series.find((s) => s.id === p.seriesId)
+            if (!series || series.frames.length < 2) return p
+            return { ...p, frameIndex: (p.frameIndex + 1) % series.frames.length }
+          })
+          return { ...t, panes }
+        }),
+      )
+    }, 120)
+    return () => window.clearInterval(id)
+  }, [cine, tool, activeTabId, activeStudy])
 
   const onImport = async (fileList: FileList | null) => {
     if (!fileList?.length) return
     setStatus(`A importar ${fileList.length} ficheiro(s)…`)
     const loaded = await loadDicomFiles([...fileList])
-    if (loaded.length === 0) {
-      setStatus('Nenhum DICOM válido encontrado (apenas pixel data não comprimido neste protótipo)')
+    if (!loaded.length) {
+      setStatus('Nenhum DICOM válido (pixel data não comprimido neste protótipo)')
       return
     }
     setStudies((prev) => [...loaded, ...prev])
+    setSelectedPatient(patientKey(loaded[0]))
     setSelectedStudyId(loaded[0].id)
-    setStatus(`${loaded.length} estudo(s) importado(s) do disco local`)
-    setScreen('worklist')
+    setStatus(`${loaded.length} estudo(s) importado(s)`)
   }
 
-  const tools: { id: Tool; label: string; hint: string }[] = [
-    { id: 'wl', label: 'W/L', hint: 'Arrastar para janela/nível' },
-    { id: 'zoom', label: 'Zoom', hint: 'Arrastar verticalmente' },
-    { id: 'pan', label: 'Pan', hint: 'Arrastar para deslocar' },
-    { id: 'probe', label: 'Probe', hint: 'Valor HU / intensidade' },
-    { id: 'length', label: 'Distância', hint: 'Dois cliques' },
-    { id: 'angle', label: 'Ângulo', hint: 'Três pontos' },
-    { id: 'annotate', label: 'Texto', hint: 'Anotação' },
-    { id: 'cine', label: 'Cine', hint: 'Reproduzir série' },
+  const exportView = () => {
+    const canvas = document.querySelector('.viewport.active canvas') as HTMLCanvasElement | null
+    if (!canvas) return
+    const a = document.createElement('a')
+    a.href = canvas.toDataURL('image/png')
+    a.download = `ams-universal-${Date.now()}.png`
+    a.click()
+  }
+
+  const activePane = activeTab?.panes[activeTab.activePane]
+  const activeSeries = activeStudy?.series.find((s) => s.id === activePane?.seriesId)
+
+  const mouseTools: { id: Tool; label: string; key: string }[] = [
+    { id: 'wl', label: 'W/L', key: 'W' },
+    { id: 'pan', label: 'Pan', key: 'T' },
+    { id: 'zoom', label: 'Zoom', key: 'Z' },
+    { id: 'scroll', label: 'Scroll', key: 'S' },
+    { id: 'rotate', label: 'Rodar', key: 'R' },
+    { id: 'length', label: 'Medir', key: 'M' },
+    { id: 'angle', label: 'Ângulo', key: 'A' },
+    { id: 'probe', label: 'Probe', key: 'P' },
+    { id: 'annotate', label: 'Desenhar', key: 'G' },
+    { id: 'cine', label: 'Cine', key: 'C' },
   ]
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return
+      const map: Record<string, Tool> = {
+        w: 'wl',
+        t: 'pan',
+        z: 'zoom',
+        s: 'scroll',
+        r: 'rotate',
+        m: 'length',
+        a: 'angle',
+        p: 'probe',
+        g: 'annotate',
+        c: 'cine',
+      }
+      const t = map[e.key.toLowerCase()]
+      if (t) {
+        setTool(t)
+        setCine(t === 'cine')
+      }
+      if (e.key === 'Escape' && activeTab && activePane && activeSeries) {
+        updatePane(activeTab.activePane, {
+          viewport: defaultViewport(activeSeries.frames[activePane.frameIndex]),
+          measurements: [],
+        })
+      }
+      if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && activeTab) {
+        e.preventDefault()
+        const delta = e.key === 'ArrowDown' ? 1 : -1
+        const pane = activeTab.panes[activeTab.activePane]
+        const series = activeStudy?.series.find((s) => s.id === pane.seriesId)
+        if (!series) return
+        updatePane(activeTab.activePane, {
+          frameIndex: Math.min(series.frames.length - 1, Math.max(0, pane.frameIndex + delta)),
+        })
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
+
   return (
-    <div className="app">
-      <header className="topbar">
-        <div className="brand" onClick={() => setScreen('worklist')} role="button" tabIndex={0}>
-          <div className="brand-mark">AMS</div>
-          <div className="brand-text">
-            <strong>UNIVERSAL</strong>
-            <span>PACS Viewer</span>
-          </div>
+    <div
+      className="weasis-app"
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => {
+        e.preventDefault()
+        onImport(e.dataTransfer.files)
+      }}
+      onClick={() => setMenuOpen(null)}
+    >
+      <header className="menu-bar">
+        <div className="app-title">
+          <span className="logo">AMS</span>
+          <strong>Universal</strong>
+          <em>Weasis-style Viewer</em>
         </div>
-        <nav className="top-nav">
-          <button className={screen === 'worklist' ? 'on' : ''} onClick={() => setScreen('worklist')}>
-            Worklist
-          </button>
-          <button
-            className={screen === 'viewer' ? 'on' : ''}
-            disabled={!activeStudy}
-            onClick={() => activeStudy && setScreen('viewer')}
-          >
-            Visualizador
-          </button>
+        <nav className="menus">
+          {[
+            {
+              id: 'file',
+              label: 'Ficheiro',
+              items: [
+                { label: 'Importar DICOM…', action: () => fileRef.current?.click() },
+                { label: 'Exportar vista (PNG)', action: exportView },
+                { label: 'Fechar separador', action: () => {
+                  if (!activeTab) return
+                  setTabs((prev) => {
+                    const next = prev.filter((t) => t.id !== activeTab.id)
+                    setActiveTabId(next[next.length - 1]?.id ?? null)
+                    return next
+                  })
+                }},
+              ],
+            },
+            {
+              id: 'view',
+              label: 'Ver',
+              items: [
+                { label: showAnnotations ? 'Ocultar anotações DICOM' : 'Mostrar anotações DICOM', action: () => setShowAnnotations((v) => !v) },
+                { label: sync ? 'Desativar sincronização' : 'Ativar sincronização', action: () => setSync((v) => !v) },
+                { label: 'Layout 1×1', action: () => changeLayout('1x1') },
+                { label: 'Layout 1×2', action: () => changeLayout('1x2') },
+                { label: 'Layout 2×2', action: () => changeLayout('2x2') },
+              ],
+            },
+            {
+              id: 'tools',
+              label: 'Ferramentas',
+              items: mouseTools.map((t) => ({
+                label: `${t.label} (${t.key})`,
+                action: () => {
+                  setTool(t.id)
+                  setCine(t.id === 'cine')
+                },
+              })),
+            },
+          ].map((menu) => (
+            <div key={menu.id} className="menu">
+              <button
+                className={menuOpen === menu.id ? 'on' : ''}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  setMenuOpen(menuOpen === menu.id ? null : menu.id)
+                }}
+              >
+                {menu.label}
+              </button>
+              {menuOpen === menu.id && (
+                <div className="menu-dropdown" onClick={(e) => e.stopPropagation()}>
+                  {menu.items.map((item) => (
+                    <button
+                      key={item.label}
+                      onClick={() => {
+                        item.action()
+                        setMenuOpen(null)
+                      }}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
         </nav>
-        <div className="top-actions">
-          <button className="ghost" onClick={() => fileRef.current?.click()}>
-            Importar DICOM
+        <div className="status-line">{status}</div>
+      </header>
+
+      <div className="toolbar-row">
+        <div className="tb-group">
+          <button title="Importar DICOM" onClick={() => fileRef.current?.click()}>
+            Importar
+          </button>
+          <button title="Exportar PNG" onClick={exportView} disabled={!activeTab}>
+            Exportar
           </button>
           <input
             ref={fileRef}
@@ -191,146 +407,344 @@ export default function App() {
             hidden
             onChange={(e) => onImport(e.target.files)}
           />
-          <div className="status-pill">{status}</div>
         </div>
-      </header>
 
-      {screen === 'worklist' ? (
-        <main
-          className="worklist"
-          onDragOver={(e) => e.preventDefault()}
-          onDrop={(e) => {
-            e.preventDefault()
-            onImport(e.dataTransfer.files)
-          }}
-        >
-          <section className="hero-panel">
-            <div>
-              <p className="eyebrow">AMS UNIVERSAL</p>
-              <h1>Workstation diagnóstica para estudos DICOM</h1>
-              <p className="lede">
-                Consulte a worklist, abra exames de demonstração ou importe ficheiros DICOM locais.
-                Ferramentas de W/L, zoom, pan, medidas e layouts multi-viewport incluídas.
-              </p>
-            </div>
-            <div className="hero-stats">
-              <div>
-                <strong>{studies.length}</strong>
-                <span>estudos</span>
-              </div>
-              <div>
-                <strong>{studies.reduce((n, s) => n + s.series.reduce((a, se) => a + se.frames.length, 0), 0)}</strong>
-                <span>imagens</span>
-              </div>
-              <div>
-                <strong>4</strong>
-                <span>modalidades demo</span>
-              </div>
-            </div>
-          </section>
-
-          <section className="filters">
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Pesquisar paciente, ID, accession…"
-            />
-            <select value={modalityFilter} onChange={(e) => setModalityFilter(e.target.value)}>
-              <option value="ALL">Todas modalidades</option>
-              <option value="CT">CT</option>
-              <option value="MR">MR</option>
-              <option value="CR">CR/DX</option>
-              <option value="US">US</option>
-            </select>
-            <button className="ghost" onClick={() => fileRef.current?.click()}>
-              Arrastar DICOM para aqui
-            </button>
-          </section>
-
-          <section className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Paciente</th>
-                  <th>ID</th>
-                  <th>Modalidade</th>
-                  <th>Descrição</th>
-                  <th>Data</th>
-                  <th>Accession</th>
-                  <th>Séries</th>
-                  <th>Origem</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((s) => (
-                  <tr
-                    key={s.id}
-                    className={selectedStudyId === s.id ? 'selected' : ''}
-                    onClick={() => setSelectedStudyId(s.id)}
-                    onDoubleClick={() => openStudy(s)}
-                  >
-                    <td>
-                      <div className="patient-cell">
-                        <strong>{displayName(s.patientName)}</strong>
-                        <span>
-                          {s.patientSex} · {s.patientAge || '—'}
-                        </span>
-                      </div>
-                    </td>
-                    <td>{s.patientId}</td>
-                    <td>
-                      <span className={`mod mod-${s.modality}`}>{s.modality}</span>
-                    </td>
-                    <td>{s.studyDescription}</td>
-                    <td>
-                      {formatDicomDate(s.studyDate)}
-                      <div className="muted">{formatDicomTime(s.studyTime)}</div>
-                    </td>
-                    <td>{s.accessionNumber || '—'}</td>
-                    <td>{s.series.length}</td>
-                    <td>{s.source === 'demo' ? 'Demo' : 'Local'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </section>
-
-          <footer className="worklist-footer">
-            <div>
-              {selectedStudyId
-                ? `Selecionado: ${displayName(studies.find((s) => s.id === selectedStudyId)?.patientName || '')}`
-                : 'Selecione um estudo e clique Abrir, ou faça duplo clique.'}
-            </div>
+        <div className="tb-group" title="Ação do botão esquerdo do rato">
+          {mouseTools.map((t) => (
             <button
-              className="primary"
-              disabled={!selectedStudyId}
+              key={t.id}
+              className={tool === t.id ? 'on' : ''}
+              title={`${t.label} [${t.key}]`}
               onClick={() => {
-                const s = studies.find((x) => x.id === selectedStudyId)
-                if (s) openStudy(s)
+                setTool(t.id)
+                setCine(t.id === 'cine')
               }}
             >
-              Abrir no visualizador
+              {t.label}
             </button>
-          </footer>
-        </main>
-      ) : (
-        <main className="viewer">
-          <aside className="series-rail">
-            <div className="rail-head">
-              <strong>Séries</strong>
-              <span>{activeStudy?.series.length ?? 0}</span>
+          ))}
+        </div>
+
+        <div className="tb-group">
+          {LAYOUTS.map((l) => (
+            <button
+              key={l.id}
+              className={activeTab?.layout === l.id ? 'on' : ''}
+              disabled={!activeTab}
+              onClick={() => changeLayout(l.id)}
+            >
+              {l.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="tb-group">
+          <button className={sync ? 'on' : ''} onClick={() => setSync((v) => !v)} title="Sincronizar W/L">
+            Sync
+          </button>
+          <button
+            disabled={!activeTab || !activePane || !activeSeries}
+            onClick={() => {
+              if (!activeTab || !activePane || !activeSeries) return
+              updatePane(activeTab.activePane, {
+                viewport: defaultViewport(activeSeries.frames[activePane.frameIndex]),
+                measurements: [],
+              })
+            }}
+          >
+            Reset
+          </button>
+          <button
+            disabled={!activePane}
+            onClick={() =>
+              activeTab &&
+              activePane &&
+              updatePane(activeTab.activePane, {
+                viewport: { ...activePane.viewport, invert: !activePane.viewport.invert },
+              })
+            }
+          >
+            Invert
+          </button>
+          <button
+            disabled={!activePane}
+            onClick={() =>
+              activeTab &&
+              activePane &&
+              updatePane(activeTab.activePane, {
+                viewport: {
+                  ...activePane.viewport,
+                  rotation: (activePane.viewport.rotation + 90) % 360,
+                },
+              })
+            }
+          >
+            90°
+          </button>
+          <button
+            disabled={!activePane}
+            onClick={() =>
+              activeTab &&
+              activePane &&
+              updatePane(activeTab.activePane, {
+                viewport: { ...activePane.viewport, hflip: !activePane.viewport.hflip },
+              })
+            }
+          >
+            Flip H
+          </button>
+        </div>
+
+        <div className="tb-group lut">
+          {Object.entries(WL_PRESETS).map(([name, wl]) => (
+            <button
+              key={name}
+              disabled={!activePane}
+              onClick={() =>
+                activeTab &&
+                activePane &&
+                updatePane(activeTab.activePane, {
+                  viewport: { ...activePane.viewport, wl: { ...wl } },
+                })
+              }
+            >
+              {name}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="workspace">
+        <aside className="dicom-explorer">
+          <div className="explorer-head">DICOM Explorer</div>
+          <label className="patient-select">
+            <span>Paciente</span>
+            <select
+              value={currentPatient?.key || ''}
+              onChange={(e) => {
+                setSelectedPatient(e.target.value)
+                const p = patients.find((x) => x.key === e.target.value)
+                setSelectedStudyId(p?.studies[0]?.id ?? null)
+              }}
+            >
+              {patients.map((p) => (
+                <option key={p.key} value={p.key}>
+                  {p.name} ({p.id})
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <div className="explorer-body">
+            {currentStudies.map((study) => (
+              <div
+                key={study.id}
+                className={`study-block ${selectedStudyId === study.id ? 'selected' : ''}`}
+              >
+                <button
+                  className="study-head"
+                  onClick={() => setSelectedStudyId(study.id)}
+                  onDoubleClick={() => openSeries(study, study.series[0].id, 'replace')}
+                >
+                  <strong>
+                    {study.modality} · {study.studyDescription}
+                  </strong>
+                  <span>
+                    {formatDicomDate(study.studyDate)} {formatDicomTime(study.studyTime)}
+                  </span>
+                  <span>{study.accessionNumber || 'sem accession'}</span>
+                </button>
+                <div className="series-thumbs">
+                  {study.series.map((series) => {
+                    const mid = series.frames[Math.floor(series.frames.length / 2)]
+                    const opened = activeTab?.panes.some((p) => p.seriesId === series.id)
+                    return (
+                      <button
+                        key={series.id}
+                        className={`series-thumb ${opened ? 'open' : ''}`}
+                        title="Duplo clique: abrir · Arrastar para o viewport"
+                        draggable
+                        onDragStart={(e) => {
+                          e.dataTransfer.setData(
+                            'application/ams-series',
+                            JSON.stringify({ studyId: study.id, seriesId: series.id }),
+                          )
+                        }}
+                        onClick={() => setSelectedStudyId(study.id)}
+                        onDoubleClick={() => openSeries(study, series.id, 'replace')}
+                        onContextMenu={(e) => {
+                          e.preventDefault()
+                          const choice = window.prompt(
+                            'Abrir série:\n1 = substituir vista\n2 = novo separador\n3 = adicionar ao layout',
+                            '1',
+                          )
+                          if (choice === '2') openSeries(study, series.id, 'new')
+                          else if (choice === '3') openSeries(study, series.id, 'add')
+                          else openSeries(study, series.id, 'replace')
+                        }}
+                      >
+                        <SeriesThumb frame={mid} wl={defaultViewport(mid).wl} />
+                        <div className="thumb-meta">
+                          <strong>
+                            {series.modality} S{series.seriesNumber}
+                          </strong>
+                          <span>{series.seriesDescription}</span>
+                        </div>
+                        <em className="count">{series.frames.length}</em>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="explorer-foot">
+            Arraste uma série para o viewport · Duplo clique para abrir
+          </div>
+        </aside>
+
+        <section className="main-area">
+          <div className="tab-bar">
+            {tabs.length === 0 && <div className="tab empty">Nenhum visualizador aberto</div>}
+            {tabs.map((tab) => (
+              <button
+                key={tab.id}
+                className={`tab ${tab.id === activeTabId ? 'on' : ''}`}
+                onClick={() => setActiveTabId(tab.id)}
+              >
+                <span>{tab.title}</span>
+                <i
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setTabs((prev) => {
+                      const next = prev.filter((t) => t.id !== tab.id)
+                      if (activeTabId === tab.id) setActiveTabId(next[next.length - 1]?.id ?? null)
+                      return next
+                    })
+                  }}
+                >
+                  ×
+                </i>
+              </button>
+            ))}
+          </div>
+
+          {!activeTab || !activeStudy ? (
+            <div className="empty-stage">
+              <h2>DICOM 2D Viewer</h2>
+              <p>
+                Abra uma série no <strong>DICOM Explorer</strong> (duplo clique ou arrastar), ou
+                importe ficheiros DICOM.
+              </p>
+              <div className="empty-actions">
+                <button
+                  className="primary"
+                  onClick={() => {
+                    const s = currentStudies[0] || studies[0]
+                    if (s) openSeries(s, s.series[0].id, 'new')
+                  }}
+                >
+                  Abrir primeiro estudo demo
+                </button>
+                <button onClick={() => fileRef.current?.click()}>Importar DICOM</button>
+              </div>
+              <ul className="hints">
+                <li>Botão esquerdo: ferramenta ativa (padrão W/L)</li>
+                <li>Botão do meio: Pan</li>
+                <li>Roda: navegar cortes da série</li>
+                <li>Botão direito: menu contextual</li>
+              </ul>
             </div>
-            <div className="series-list">
-              {activeStudy?.series.map((series) => {
-                const thumb = series.frames[Math.floor(series.frames.length / 2)]
-                const selected = activePaneState?.seriesId === series.id
-                return (
-                  <button
-                    key={series.id}
-                    className={`series-card ${selected ? 'on' : ''}`}
-                    onClick={() => {
-                      if (!activePaneState) return
-                      updatePane(activePane, {
+          ) : (
+            <div className="viewer-body">
+              <div
+                className="viewport-grid"
+                style={{
+                  gridTemplateColumns: `repeat(${LAYOUTS.find((l) => l.id === activeTab.layout)?.cols}, 1fr)`,
+                  gridTemplateRows: `repeat(${LAYOUTS.find((l) => l.id === activeTab.layout)?.rows}, 1fr)`,
+                }}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault()
+                  const raw = e.dataTransfer.getData('application/ams-series')
+                  if (!raw || !activeTab) return
+                  const { studyId, seriesId } = JSON.parse(raw) as {
+                    studyId: string
+                    seriesId: string
+                  }
+                  const study = studies.find((s) => s.id === studyId)
+                  if (!study) return
+                  openSeries(study, seriesId, 'replace')
+                }}
+              >
+                {activeTab.panes.map((pane, index) => {
+                  const series = activeStudy.series.find((s) => s.id === pane.seriesId)
+                  const frame = series?.frames[pane.frameIndex]
+                  if (!series || !frame) return <div key={index} className="viewport empty" />
+                  return (
+                    <Viewport
+                      key={`${pane.seriesId}-${index}`}
+                      frame={frame}
+                      viewport={pane.viewport}
+                      tool={tool === 'scroll' ? 'wl' : tool}
+                      active={activeTab.activePane === index}
+                      measurements={pane.measurements}
+                      showAnnotations={showAnnotations}
+                      overlay={{
+                        patientName: displayName(activeStudy.patientName),
+                        patientId: activeStudy.patientId,
+                        sex: activeStudy.patientSex,
+                        age: activeStudy.patientAge,
+                        studyDesc: activeStudy.studyDescription,
+                        seriesDesc: series.seriesDescription,
+                        modality: series.modality,
+                        date: `${formatDicomDate(activeStudy.studyDate)} ${formatDicomTime(activeStudy.studyTime)}`,
+                        institution: activeStudy.institution,
+                        index: pane.frameIndex + 1,
+                        total: series.frames.length,
+                      }}
+                      onActivate={() => updateActiveTab({ activePane: index })}
+                      onViewportChange={(viewport) => updatePane(index, { viewport })}
+                      onMeasurementsChange={(measurements) => updatePane(index, { measurements })}
+                      onScrollFrame={(delta) => {
+                        const next = Math.min(
+                          series.frames.length - 1,
+                          Math.max(0, pane.frameIndex + delta),
+                        )
+                        updatePane(index, { frameIndex: next })
+                      }}
+                      onContextAction={(action) => {
+                        if (action === 'reset') {
+                          updatePane(index, {
+                            viewport: defaultViewport(frame),
+                            measurements: [],
+                          })
+                          return
+                        }
+                        if (action === 'invert') {
+                          updatePane(index, {
+                            viewport: { ...pane.viewport, invert: !pane.viewport.invert },
+                          })
+                          return
+                        }
+                        setTool(action as Tool)
+                      }}
+                    />
+                  )
+                })}
+              </div>
+
+              <aside className="mini-tool">
+                <div className="mini-head">Mini-tool</div>
+                <label>
+                  Série
+                  <select
+                    value={activePane?.seriesId || ''}
+                    onChange={(e) => {
+                      const series = activeStudy.series.find((s) => s.id === e.target.value)
+                      if (!series || !activeTab) return
+                      updatePane(activeTab.activePane, {
                         seriesId: series.id,
                         frameIndex: 0,
                         viewport: defaultViewport(series.frames[0]),
@@ -338,266 +752,92 @@ export default function App() {
                       })
                     }}
                   >
-                    <SeriesThumb frame={thumb} wl={defaultViewport(thumb).wl} />
-                    <div>
-                      <strong>
-                        {series.modality} · S{series.seriesNumber}
-                      </strong>
-                      <span>{series.seriesDescription}</span>
-                      <em>{series.frames.length} imgs</em>
-                    </div>
-                  </button>
-                )
-              })}
-            </div>
-          </aside>
-
-          <section className="viewer-stage">
-            <div className="toolbar">
-              <div className="tool-group">
-                {tools.map((t) => (
-                  <button
-                    key={t.id}
-                    title={t.hint}
-                    className={tool === t.id ? 'on' : ''}
-                    onClick={() => {
-                      setTool(t.id)
-                      setCine(t.id === 'cine')
-                    }}
-                  >
-                    {t.label}
-                  </button>
-                ))}
-              </div>
-              <div className="tool-group">
-                {LAYOUTS.map((l) => (
-                  <button
-                    key={l.id}
-                    className={layout === l.id ? 'on' : ''}
-                    onClick={() => setLayout(l.id)}
-                  >
-                    {l.label}
-                  </button>
-                ))}
-              </div>
-              <div className="tool-group presets">
-                {Object.entries(WL_PRESETS).map(([name, wl]) => (
-                  <button
-                    key={name}
-                    onClick={() =>
-                      activePaneState &&
-                      updatePane(activePane, {
-                        viewport: { ...activePaneState.viewport, wl: { ...wl } },
+                    {activeStudy.series.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        S{s.seriesNumber} · {s.seriesDescription}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Imagem
+                  <input
+                    type="range"
+                    min={0}
+                    max={Math.max(0, (activeSeries?.frames.length || 1) - 1)}
+                    value={activePane?.frameIndex || 0}
+                    onChange={(e) =>
+                      activeTab &&
+                      updatePane(activeTab.activePane, { frameIndex: Number(e.target.value) })
+                    }
+                  />
+                  <span>
+                    {(activePane?.frameIndex || 0) + 1}/{activeSeries?.frames.length || 0}
+                  </span>
+                </label>
+                <label>
+                  Zoom
+                  <input
+                    type="range"
+                    min={20}
+                    max={800}
+                    value={Math.round((activePane?.viewport.scale || 1) * 100)}
+                    onChange={(e) =>
+                      activeTab &&
+                      activePane &&
+                      updatePane(activeTab.activePane, {
+                        viewport: {
+                          ...activePane.viewport,
+                          scale: Number(e.target.value) / 100,
+                        },
                       })
                     }
-                  >
-                    {name}
-                  </button>
-                ))}
-              </div>
-              <div className="tool-group">
-                <button
-                  onClick={() =>
-                    activePaneState &&
-                    updatePane(activePane, {
-                      viewport: {
-                        ...activePaneState.viewport,
-                        invert: !activePaneState.viewport.invert,
-                      },
-                    })
-                  }
-                >
-                  Invert
-                </button>
-                <button
-                  onClick={() =>
-                    activePaneState &&
-                    updatePane(activePane, {
-                      viewport: {
-                        ...activePaneState.viewport,
-                        rotation: (activePaneState.viewport.rotation + 90) % 360,
-                      },
-                    })
-                  }
-                >
-                  Rodar
-                </button>
-                <button
-                  onClick={() =>
-                    activePaneState &&
-                    updatePane(activePane, {
-                      viewport: {
-                        ...activePaneState.viewport,
-                        hflip: !activePaneState.viewport.hflip,
-                      },
-                    })
-                  }
-                >
-                  Flip H
-                </button>
-                <button
-                  onClick={() =>
-                    activePaneState &&
-                    updatePane(activePane, {
-                      viewport: {
-                        ...activePaneState.viewport,
-                        vflip: !activePaneState.viewport.vflip,
-                      },
-                    })
-                  }
-                >
-                  Flip V
-                </button>
-                <button
-                  onClick={() => {
-                    if (!activeSeries) return
-                    updatePane(activePane, {
-                      viewport: defaultViewport(activeSeries.frames[activePaneState.frameIndex]),
-                      measurements: [],
-                    })
-                  }}
-                >
-                  Reset
-                </button>
-                <button
-                  onClick={() =>
-                    activePaneState && updatePane(activePane, { measurements: [] })
-                  }
-                >
-                  Limpar medidas
-                </button>
-              </div>
-            </div>
-
-            <div
-              className="viewport-grid"
-              style={{
-                gridTemplateColumns: `repeat(${LAYOUTS.find((l) => l.id === layout)?.cols}, 1fr)`,
-                gridTemplateRows: `repeat(${LAYOUTS.find((l) => l.id === layout)?.rows}, 1fr)`,
-              }}
-            >
-              {panes.map((pane, index) => {
-                const series = activeStudy?.series.find((s) => s.id === pane.seriesId)
-                const frame = series?.frames[pane.frameIndex]
-                if (!series || !frame || !activeStudy) return <div key={index} className="viewport empty" />
-                return (
-                  <Viewport
-                    key={`${pane.seriesId}-${index}`}
-                    frame={frame}
-                    viewport={pane.viewport}
-                    tool={tool}
-                    active={activePane === index}
-                    measurements={pane.measurements}
-                    overlay={{
-                      patientName: displayName(activeStudy.patientName),
-                      patientId: activeStudy.patientId,
-                      sex: activeStudy.patientSex,
-                      age: activeStudy.patientAge,
-                      studyDesc: activeStudy.studyDescription,
-                      seriesDesc: series.seriesDescription,
-                      modality: series.modality,
-                      date: `${formatDicomDate(activeStudy.studyDate)} ${formatDicomTime(activeStudy.studyTime)}`,
-                      institution: activeStudy.institution,
-                      index: pane.frameIndex + 1,
-                      total: series.frames.length,
-                    }}
-                    onActivate={() => setActivePane(index)}
-                    onViewportChange={(viewport) => updatePane(index, { viewport })}
-                    onMeasurementsChange={(measurements) => updatePane(index, { measurements })}
-                    onScrollFrame={(delta) => {
-                      const next = Math.min(
-                        series.frames.length - 1,
-                        Math.max(0, pane.frameIndex + delta),
-                      )
-                      updatePane(index, { frameIndex: next })
-                    }}
                   />
-                )
-              })}
+                </label>
+                <div className="meta-block">
+                  <div>
+                    <span>Paciente</span>
+                    <strong>{displayName(activeStudy.patientName)}</strong>
+                  </div>
+                  <div>
+                    <span>Estudo</span>
+                    <strong>{activeStudy.studyDescription}</strong>
+                  </div>
+                  <div>
+                    <span>Modalidade</span>
+                    <strong>{activeStudy.modality}</strong>
+                  </div>
+                  <div>
+                    <span>Ferramenta</span>
+                    <strong>{mouseTools.find((t) => t.id === tool)?.label}</strong>
+                  </div>
+                </div>
+                <p className="note">
+                  Estilo Weasis · Core Dark. Não é um dispositivo médico certificado.
+                </p>
+              </aside>
             </div>
-
-            <div className="filmstrip">
-              {activeSeries?.frames.map((frame, i) => (
-                <button
-                  key={frame.id}
-                  className={i === activePaneState?.frameIndex ? 'on' : ''}
-                  onClick={() => updatePane(activePane, { frameIndex: i })}
-                >
-                  <SeriesThumb frame={frame} wl={activePaneState?.viewport.wl || defaultViewport(frame).wl} />
-                  <span>{i + 1}</span>
-                </button>
-              ))}
-            </div>
-          </section>
-
-          <aside className="info-rail">
-            <div className="rail-head">
-              <strong>Estudo</strong>
-            </div>
-            {activeStudy && (
-              <dl className="meta">
-                <div>
-                  <dt>Paciente</dt>
-                  <dd>{displayName(activeStudy.patientName)}</dd>
-                </div>
-                <div>
-                  <dt>ID</dt>
-                  <dd>{activeStudy.patientId}</dd>
-                </div>
-                <div>
-                  <dt>Sexo / Idade</dt>
-                  <dd>
-                    {activeStudy.patientSex} / {activeStudy.patientAge || '—'}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Exame</dt>
-                  <dd>{activeStudy.studyDescription}</dd>
-                </div>
-                <div>
-                  <dt>Modalidade</dt>
-                  <dd>{activeStudy.modality}</dd>
-                </div>
-                <div>
-                  <dt>Data</dt>
-                  <dd>
-                    {formatDicomDate(activeStudy.studyDate)} {formatDicomTime(activeStudy.studyTime)}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Accession</dt>
-                  <dd>{activeStudy.accessionNumber || '—'}</dd>
-                </div>
-                <div>
-                  <dt>Médico</dt>
-                  <dd>{activeStudy.referringPhysician || '—'}</dd>
-                </div>
-                <div>
-                  <dt>Instituição</dt>
-                  <dd>{activeStudy.institution}</dd>
-                </div>
-                <div>
-                  <dt>Ferramenta</dt>
-                  <dd>{tools.find((t) => t.id === tool)?.label}</dd>
-                </div>
-              </dl>
-            )}
-            <div className="hint-box">
-              <strong>Atalhos</strong>
-              <p>Scroll: navegar cortes · Ctrl+scroll: zoom · Arrastar com W/L ativo: janela/nível</p>
-              <p className="note">
-                Dados demo sintéticos para CT/MR/CR/US. Importação DICOM local suporta pixel data não comprimido
-                (Explicit VR Little Endian típico).
-              </p>
-            </div>
-            <button className="ghost full" onClick={() => setScreen('worklist')}>
-              Voltar à worklist
-            </button>
-          </aside>
-        </main>
-      )}
+          )}
+        </section>
+      </div>
     </div>
   )
+
+  function changeLayout(layout: LayoutId) {
+    if (!activeTab || !activeStudy) return
+    const count = paneCount(layout)
+    const panes = [...activeTab.panes]
+    while (panes.length < count) {
+      const series = activeStudy.series[Math.min(panes.length, activeStudy.series.length - 1)]
+      panes.push({
+        seriesId: series.id,
+        frameIndex: 0,
+        viewport: defaultViewport(series.frames[0]),
+        measurements: [],
+      })
+    }
+    updateActiveTab({ layout, panes: panes.slice(0, count), activePane: 0 })
+  }
 }
 
 function SeriesThumb({
@@ -613,8 +853,8 @@ function SeriesThumb({
     if (!canvas) return
     const ctx = canvas.getContext('2d')
     if (!ctx) return
-    const w = 72
-    const h = 72
+    const w = 64
+    const h = 64
     canvas.width = w
     canvas.height = h
     const img = ctx.createImageData(w, h)
