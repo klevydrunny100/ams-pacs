@@ -34,6 +34,10 @@ interface Props {
   onMeasurementsChange: (next: Measurement[]) => void
   onScrollFrame: (delta: number) => void
   onContextAction?: (action: string) => void
+  labels?: {
+    annotatePrompt: string
+    items: { id: string; label: string }[]
+  }
 }
 
 export function Viewport({
@@ -49,7 +53,19 @@ export function Viewport({
   onMeasurementsChange,
   onScrollFrame,
   onContextAction,
+  labels,
 }: Props) {
+  const ctxItems = labels?.items ?? [
+    { id: 'wl', label: 'Window/Level' },
+    { id: 'pan', label: 'Pan' },
+    { id: 'zoom', label: 'Zoom' },
+    { id: 'length', label: 'Measure' },
+    { id: 'angle', label: 'Angle' },
+    { id: 'probe', label: 'Probe HU' },
+    { id: 'reset', label: 'Reset' },
+    { id: 'invert', label: 'Invert' },
+  ]
+  const annotatePrompt = labels?.annotatePrompt ?? 'Annotation text:'
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const draftRef = useRef<Measurement | null>(null)
   const dragRef = useRef<{
@@ -135,7 +151,7 @@ export function Viewport({
     if (tool === 'annotate') {
       const img = canvasToImage(canvas, frame, viewport, e.clientX, e.clientY)
       if (!img) return
-      const text = window.prompt('Texto da anotação:')
+      const text = window.prompt(annotatePrompt)
       if (!text) return
       onMeasurementsChange([
         ...measurements,
@@ -307,16 +323,7 @@ export function Viewport({
           style={{ left: menu.x, top: menu.y }}
           onMouseLeave={() => setMenu(null)}
         >
-          {[
-            ['wl', 'Window/Level'],
-            ['pan', 'Pan'],
-            ['zoom', 'Zoom'],
-            ['length', 'Medir distância'],
-            ['angle', 'Medir ângulo'],
-            ['probe', 'Probe HU'],
-            ['reset', 'Reset'],
-            ['invert', 'Invert'],
-          ].map(([id, label]) => (
+          {ctxItems.map(({ id, label }) => (
             <button
               key={id}
               onClick={() => {

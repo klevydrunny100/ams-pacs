@@ -1,6 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Viewport } from './components/Viewport'
 import { loadDicomFiles } from './lib/dicomLoader'
+import {
+  LANGS,
+  detectLang,
+  langLabel,
+  t,
+  type Lang,
+  type MsgKey,
+} from './lib/i18n'
 import { buildDemoStudies } from './lib/phantoms'
 import { displayName, formatDicomDate, formatDicomTime } from './lib/render'
 import {
@@ -56,9 +64,27 @@ export default function App() {
   const [sync, setSync] = useState(true)
   const [cine, setCine] = useState(false)
   const [showAnnotations, setShowAnnotations] = useState(true)
-  const [status, setStatus] = useState('AMS Universal · dados de demonstração')
+  const [lang, setLang] = useState<Lang>(() => detectLang())
+  const [status, setStatus] = useState(() => t(detectLang(), 'statusDemo'))
   const [menuOpen, setMenuOpen] = useState<string | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
+
+  const tr = (key: MsgKey, vars?: Record<string, string | number>) => t(lang, key, vars)
+
+  const setLanguage = (next: Lang) => {
+    setLang(next)
+    try {
+      localStorage.setItem('ams.lang', next)
+    } catch {
+      /* ignore */
+    }
+    document.documentElement.lang = next === 'pt' ? 'pt' : next
+    setStatus(t(next, 'langChanged', { lang: langLabel(next) }))
+  }
+
+  useEffect(() => {
+    document.documentElement.lang = lang === 'pt' ? 'pt' : lang
+  }, [lang])
 
   const patients = useMemo(() => {
     const map = new Map<string, { key: string; name: string; id: string; studies: Study[] }>()
@@ -231,16 +257,16 @@ export default function App() {
 
   const onImport = async (fileList: FileList | null) => {
     if (!fileList?.length) return
-    setStatus(`A importar ${fileList.length} ficheiro(s)…`)
+    setStatus(tr('statusImporting', { n: fileList.length }))
     const loaded = await loadDicomFiles([...fileList])
     if (!loaded.length) {
-      setStatus('Nenhum DICOM válido (pixel data não comprimido neste protótipo)')
+      setStatus(tr('statusNoDicom'))
       return
     }
     setStudies((prev) => [...loaded, ...prev])
     setSelectedPatient(patientKey(loaded[0]))
     setSelectedStudyId(loaded[0].id)
-    setStatus(`${loaded.length} estudo(s) importado(s)`)
+    setStatus(tr('statusImported', { n: loaded.length }))
   }
 
   const exportView = () => {
@@ -256,16 +282,16 @@ export default function App() {
   const activeSeries = activeStudy?.series.find((s) => s.id === activePane?.seriesId)
 
   const mouseTools: { id: Tool; label: string; key: string }[] = [
-    { id: 'wl', label: 'W/L', key: 'W' },
-    { id: 'pan', label: 'Pan', key: 'T' },
-    { id: 'zoom', label: 'Zoom', key: 'Z' },
-    { id: 'scroll', label: 'Scroll', key: 'S' },
-    { id: 'rotate', label: 'Rodar', key: 'R' },
-    { id: 'length', label: 'Medir', key: 'M' },
-    { id: 'angle', label: 'Ângulo', key: 'A' },
-    { id: 'probe', label: 'Probe', key: 'P' },
-    { id: 'annotate', label: 'Desenhar', key: 'G' },
-    { id: 'cine', label: 'Cine', key: 'C' },
+    { id: 'wl', label: tr('toolWl'), key: 'W' },
+    { id: 'pan', label: tr('toolPan'), key: 'T' },
+    { id: 'zoom', label: tr('toolZoom'), key: 'Z' },
+    { id: 'scroll', label: tr('toolScroll'), key: 'S' },
+    { id: 'rotate', label: tr('toolRotate'), key: 'R' },
+    { id: 'length', label: tr('toolLength'), key: 'M' },
+    { id: 'angle', label: tr('toolAngle'), key: 'A' },
+    { id: 'probe', label: tr('toolProbe'), key: 'P' },
+    { id: 'annotate', label: tr('toolAnnotate'), key: 'G' },
+    { id: 'cine', label: tr('toolCine'), key: 'C' },
   ]
 
   useEffect(() => {
@@ -283,10 +309,10 @@ export default function App() {
         g: 'annotate',
         c: 'cine',
       }
-      const t = map[e.key.toLowerCase()]
-      if (t) {
-        setTool(t)
-        setCine(t === 'cine')
+      const nextTool = map[e.key.toLowerCase()]
+      if (nextTool) {
+        setTool(nextTool)
+        setCine(nextTool === 'cine')
       }
       if (e.key === 'Escape' && activeTab && activePane && activeSeries) {
         updatePane(activeTab.activePane, {
@@ -333,40 +359,57 @@ export default function App() {
           {[
             {
               id: 'file',
-              label: 'Ficheiro',
+              label: tr('menuFile'),
               items: [
-                { label: 'Importar DICOM…', action: () => fileRef.current?.click() },
-                { label: 'Exportar vista (PNG)', action: exportView },
-                { label: 'Fechar separador', action: () => {
-                  if (!activeTab) return
-                  setTabs((prev) => {
-                    const next = prev.filter((t) => t.id !== activeTab.id)
-                    setActiveTabId(next[next.length - 1]?.id ?? null)
-                    return next
-                  })
-                }},
+                { label: tr('importDicom'), action: () => fileRef.current?.click() },
+                { label: tr('exportPng'), action: exportView },
+                {
+                  label: tr('closeTab'),
+                  action: () => {
+                    if (!activeTab) return
+                    setTabs((prev) => {
+                      const next = prev.filter((tab) => tab.id !== activeTab.id)
+                      setActiveTabId(next[next.length - 1]?.id ?? null)
+                      return next
+                    })
+                  },
+                },
               ],
             },
             {
               id: 'view',
-              label: 'Ver',
+              label: tr('menuView'),
               items: [
-                { label: showAnnotations ? 'Ocultar anotações DICOM' : 'Mostrar anotações DICOM', action: () => setShowAnnotations((v) => !v) },
-                { label: sync ? 'Desativar sincronização' : 'Ativar sincronização', action: () => setSync((v) => !v) },
-                { label: 'Layout 1×1', action: () => changeLayout('1x1') },
-                { label: 'Layout 1×2', action: () => changeLayout('1x2') },
-                { label: 'Layout 2×2', action: () => changeLayout('2x2') },
+                {
+                  label: showAnnotations ? tr('hideAnnotations') : tr('showAnnotations'),
+                  action: () => setShowAnnotations((v) => !v),
+                },
+                {
+                  label: sync ? tr('syncOff') : tr('syncOn'),
+                  action: () => setSync((v) => !v),
+                },
+                { label: tr('layout', { id: '1×1' }), action: () => changeLayout('1x1') },
+                { label: tr('layout', { id: '1×2' }), action: () => changeLayout('1x2') },
+                { label: tr('layout', { id: '2×2' }), action: () => changeLayout('2x2') },
               ],
             },
             {
               id: 'tools',
-              label: 'Ferramentas',
-              items: mouseTools.map((t) => ({
-                label: `${t.label} (${t.key})`,
+              label: tr('menuTools'),
+              items: mouseTools.map((toolItem) => ({
+                label: `${toolItem.label} (${toolItem.key})`,
                 action: () => {
-                  setTool(t.id)
-                  setCine(t.id === 'cine')
+                  setTool(toolItem.id)
+                  setCine(toolItem.id === 'cine')
                 },
+              })),
+            },
+            {
+              id: 'lang',
+              label: `${tr('menuLang')} · ${lang.toUpperCase()}`,
+              items: LANGS.map((l) => ({
+                label: `${l.native} — ${l.label}`,
+                action: () => setLanguage(l.id),
               })),
             },
           ].map((menu) => (
@@ -398,16 +441,28 @@ export default function App() {
             </div>
           ))}
         </nav>
+        <div className="lang-switch" onClick={(e) => e.stopPropagation()}>
+          {LANGS.map((l) => (
+            <button
+              key={l.id}
+              className={lang === l.id ? 'on' : ''}
+              title={l.label}
+              onClick={() => setLanguage(l.id)}
+            >
+              {l.native}
+            </button>
+          ))}
+        </div>
         <div className="status-line">{status}</div>
       </header>
 
       <div className="toolbar-row">
         <div className="tb-group">
-          <button title="Importar DICOM" onClick={() => fileRef.current?.click()}>
-            Importar
+          <button title={tr('importDicom')} onClick={() => fileRef.current?.click()}>
+            {tr('import')}
           </button>
-          <button title="Exportar PNG" onClick={exportView} disabled={!activeTab}>
-            Exportar
+          <button title={tr('exportPng')} onClick={exportView} disabled={!activeTab}>
+            {tr('export')}
           </button>
           <input
             ref={fileRef}
@@ -449,8 +504,8 @@ export default function App() {
         </div>
 
         <div className="tb-group">
-          <button className={sync ? 'on' : ''} onClick={() => setSync((v) => !v)} title="Sincronizar W/L">
-            Sync
+          <button className={sync ? 'on' : ''} onClick={() => setSync((v) => !v)} title={tr('sync')}>
+            {tr('sync')}
           </button>
           <button
             disabled={!activeTab || !activePane || !activeSeries}
@@ -462,7 +517,7 @@ export default function App() {
               })
             }}
           >
-            Reset
+            {tr('reset')}
           </button>
           <button
             disabled={!activePane}
@@ -474,7 +529,7 @@ export default function App() {
               })
             }
           >
-            Invert
+            {tr('invert')}
           </button>
           <button
             disabled={!activePane}
@@ -489,7 +544,7 @@ export default function App() {
               })
             }
           >
-            90°
+            {tr('rotate90')}
           </button>
           <button
             disabled={!activePane}
@@ -501,7 +556,7 @@ export default function App() {
               })
             }
           >
-            Flip H
+            {tr('flipH')}
           </button>
         </div>
 
@@ -526,9 +581,9 @@ export default function App() {
 
       <div className="workspace">
         <aside className="dicom-explorer">
-          <div className="explorer-head">Explorador DICOM</div>
+          <div className="explorer-head">{tr('explorer')}</div>
           <label className="patient-select">
-            <span>Paciente</span>
+            <span>{tr('patient')}</span>
             <select
               value={currentPatient?.key || ''}
               onChange={(e) => {
@@ -572,7 +627,7 @@ export default function App() {
                       <button
                         key={series.id}
                         className={`series-thumb ${opened ? 'open' : ''}`}
-                        title="Duplo clique: abrir · Arrastar para o viewport"
+                        title={tr('seriesTitle')}
                         draggable
                         onDragStart={(e) => {
                           e.dataTransfer.setData(
@@ -584,10 +639,7 @@ export default function App() {
                         onDoubleClick={() => openSeries(study, series.id, 'replace')}
                         onContextMenu={(e) => {
                           e.preventDefault()
-                          const choice = window.prompt(
-                            'Abrir série:\n1 = substituir vista\n2 = novo separador\n3 = adicionar ao layout',
-                            '1',
-                          )
+                          const choice = window.prompt(tr('openSeriesPrompt'), '1')
                           if (choice === '2') openSeries(study, series.id, 'new')
                           else if (choice === '3') openSeries(study, series.id, 'add')
                           else openSeries(study, series.id, 'replace')
@@ -609,14 +661,12 @@ export default function App() {
             ))}
           </div>
 
-          <div className="explorer-foot">
-            Arraste uma série para o viewport · Duplo clique para abrir
-          </div>
+          <div className="explorer-foot">{tr('dragSeries')}</div>
         </aside>
 
         <section className="main-area">
           <div className="tab-bar">
-            {tabs.length === 0 && <div className="tab empty">Nenhum visualizador aberto</div>}
+            {tabs.length === 0 && <div className="tab empty">{tr('noViewer')}</div>}
             {tabs.map((tab) => (
               <button
                 key={tab.id}
@@ -643,13 +693,9 @@ export default function App() {
           {!activeTab || !activeStudy ? (
             <div className="empty-stage">
               <img className="empty-logo" src="/ams-pacs-logo.png" alt="AMS PACS" />
-              <h2>AMS Universal</h2>
-              <p className="tagline">Cada exame, em foco.</p>
-              <p>
-                Workstation DICOM profissional. Abra uma série no{' '}
-                <strong>DICOM Explorer</strong> (duplo clique ou arrastar) ou importe ficheiros
-                locais.
-              </p>
+              <h2>{tr('emptyTitle')}</h2>
+              <p className="tagline">{tr('emptyTagline')}</p>
+              <p>{tr('emptyBody')}</p>
               <div className="empty-actions">
                 <button
                   className="primary"
@@ -658,15 +704,15 @@ export default function App() {
                     if (s) openSeries(s, s.series[0].id, 'new')
                   }}
                 >
-                  Abrir estudo demo
+                  {tr('openDemo')}
                 </button>
-                <button onClick={() => fileRef.current?.click()}>Importar DICOM</button>
+                <button onClick={() => fileRef.current?.click()}>{tr('importDicomBtn')}</button>
               </div>
               <ul className="hints">
-                <li>Botão esquerdo: ferramenta ativa (padrão W/L)</li>
-                <li>Botão do meio: Pan</li>
-                <li>Roda: navegar cortes da série</li>
-                <li>Botão direito: menu contextual</li>
+                <li>{tr('hintLeft')}</li>
+                <li>{tr('hintMiddle')}</li>
+                <li>{tr('hintWheel')}</li>
+                <li>{tr('hintRight')}</li>
               </ul>
             </div>
           ) : (
@@ -743,15 +789,28 @@ export default function App() {
                         }
                         setTool(action as Tool)
                       }}
+                      labels={{
+                        annotatePrompt: tr('annotatePrompt'),
+                        items: [
+                          { id: 'wl', label: tr('ctxWl') },
+                          { id: 'pan', label: tr('ctxPan') },
+                          { id: 'zoom', label: tr('ctxZoom') },
+                          { id: 'length', label: tr('ctxLength') },
+                          { id: 'angle', label: tr('ctxAngle') },
+                          { id: 'probe', label: tr('ctxProbe') },
+                          { id: 'reset', label: tr('ctxReset') },
+                          { id: 'invert', label: tr('ctxInvert') },
+                        ],
+                      }}
                     />
                   )
                 })}
               </div>
 
               <aside className="mini-tool">
-                <div className="mini-head">Mini-tool</div>
+                <div className="mini-head">{tr('miniTool')}</div>
                 <label>
-                  Série
+                  {tr('series')}
                   <select
                     value={activePane?.seriesId || ''}
                     onChange={(e) => {
@@ -773,7 +832,7 @@ export default function App() {
                   </select>
                 </label>
                 <label>
-                  Imagem
+                  {tr('image')}
                   <input
                     type="range"
                     min={0}
@@ -789,7 +848,7 @@ export default function App() {
                   </span>
                 </label>
                 <label>
-                  Zoom
+                  {tr('zoom')}
                   <input
                     type="range"
                     min={20}
@@ -809,26 +868,23 @@ export default function App() {
                 </label>
                 <div className="meta-block">
                   <div>
-                    <span>Paciente</span>
+                    <span>{tr('patient')}</span>
                     <strong>{displayName(activeStudy.patientName)}</strong>
                   </div>
                   <div>
-                    <span>Estudo</span>
+                    <span>{tr('study')}</span>
                     <strong>{activeStudy.studyDescription}</strong>
                   </div>
                   <div>
-                    <span>Modalidade</span>
+                    <span>{tr('modality')}</span>
                     <strong>{activeStudy.modality}</strong>
                   </div>
                   <div>
-                    <span>Ferramenta</span>
-                    <strong>{mouseTools.find((t) => t.id === tool)?.label}</strong>
+                    <span>{tr('tool')}</span>
+                    <strong>{mouseTools.find((toolItem) => toolItem.id === tool)?.label}</strong>
                   </div>
                 </div>
-                <p className="note">
-                  AMS PACS · Anytech Medical Service. Protótipo de demonstração — não é um
-                  dispositivo médico certificado.
-                </p>
+                <p className="note">{tr('disclaimer')}</p>
               </aside>
             </div>
           )}
