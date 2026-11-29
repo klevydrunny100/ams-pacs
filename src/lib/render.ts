@@ -1,0 +1,241 @@
+import type { DicomFrame, Measurement, ViewportState } from './types'
+
+const lutCache = new Map<string, Uint8ClampedArray>()
+
+function getLut(width: number, center: number, invert: boolean) {
+  const key = `${width}|${center}|${invert ? 1 : 0}`
+  const cached = lutCache.get(key)
+  if (cached) return cached
+
+  const lut = new Uint8ClampedArray(65536)
+  const yMin = center - width / 2
+  const yMax = center + width / 2
+  for (let i = 0; i < 65536; i++) {
+    const hu = i - 32768
+    let g: number
+    if (hu <= yMin) g = 0
+    else if (hu >= yMax) g = 255
+    else g = ((hu - yMin) / width) * 255
+    if (invert) g = 255 - g
+    lut[i] = g
+  }
+  if (lutCache.size > 40) lutCache.clear()
+  lutCache.set(key, lut)
+  return lut
+}
+
+export function renderFrame(
+  canvas: HTMLCanvasElement,
+  frame: DicomFrame,
+  viewport: ViewportState,
+) {
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+
+  const dpr = window.devicePixelRatio || 1
+  const cssW = canvas.clientWidth
+  const cssH = canvas.clientHeight
+  const w = Math.max(1, Math.floor(cssW * dpr))
+  const h = Math.max(1, Math.floor(cssH * dpr))
+  if (canvas.width !== w || canvas.height !== h) {
+    canvas.width = w
+    canvas.height = h
+  }
+
+  ctx.setTransform(1, 0, 0, 1, 0, 0)
+  ctx.fillStyle = '#05080f'
+  ctx.fillRect(0, 0, w, h)
+
+  const off = document.createElement('canvas')
+  off.width = frame.columns
+  off.height = frame.rows
+  const octx = off.getContext('2d')
+  if (!octx) return
+  const img = octx.createImageData(frame.columns, frame.rows)
+  const lut = getLut(viewport.wl.width, viewport.wl.center, viewport.invert)
+  const data = img.data
+  const px = frame.pixels
+  for (let i = 0; i < px.length; i++) {
+    const idx = Math.max(0, Math.min(65535, Math.round(px[i]) + 32768))
+    const g = lut[idx]
+    const o = i * 4
+    data[o] = g
+    data[o + 1] = g
+    data[o + 2] = g
+    data[o + 3] = 255
+  }
+  octx.putImageData(img, 0, 0)
+
+  const fit = Math.min(w / frame.columns, h / frame.rows)
+  const scale = fit * viewport.scale
+  ctx.save()
+  ctx.translate(w / 2 + viewport.translation.x * dpr, h / 2 + viewport.translation.y * dpr)
+  ctx.rotate((viewport.rotation * Math.PI) / 180)
+  ctx.scale(viewport.hflip ? -scale : scale, viewport.vflip ? -scale : scale)
+  ctx.imageSmoothingEnabled = false
+  ctx.drawImage(off, -frame.columns / 2, -frame.rows / 2)
+  ctx.restore()
+}
+
+export function canvasToImage(
+  canvas: HTMLCanvasElement,
+  frame: DicomFrame,
+  viewport: ViewportState,
+  clientX: number,
+  clientY: number,
+): { x: number; y: number } | null {
+  const rect = canvas.getBoundingClientRect()
+  const dpr = window.devicePixelRatio || 1
+  const w = canvas.width
+  const h = canvas.height
+  const x = (clientX - rect.left) * dpr
+  const y = (clientY - rect.top) * dpr
+
+  const fit = Math.min(w / frame.columns, h / frame.rows)
+  const scale = fit * viewport.scale
+  let lx = x - (w / 2 + viewport.translation.x * dpr)
+  let ly = y - (h / 2 + viewport.translation.y * dpr)
+
+  const rad = (-viewport.rotation * Math.PI) / 180
+  const rx = lx * Math.cos(rad) - ly * Math.sin(rad)
+  const ry = lx * Math.sin(rad) + ly * Math.cos(rad)
+  lx = rx / (viewport.hflip ? -scale : scale)
+  ly = ry / (viewport.vflip ? -scale : scale)
+
+  const ix = lx + frame.columns / 2
+  const iy = ly + frame.rows / 2
+  if (ix < 0 || iy < 0 || ix >= frame.columns || iy >= frame.rows) return null
+  return { x: ix, y: iy }
+}
+
+export function sampleHu(frame: DicomFrame, x: number, y: number) {
+  const c = Math.floor(x)
+  const r = Math.floor(y)
+  if (c < 0 || r < 0 || c >= frame.columns || r >= frame.rows) return null
+  return frame.pixels[r * frame.columns + c]
+}
+
+export function distanceMm(
+  frame: DicomFrame,
+  a: { x: number; y: number },
+  b: { x: number; y: number },
+) {
+  const dx = (b.x - a.x) * frame.pixelSpacing[1]
+  const dy = (b.y - a.y) * frame.pixelSpacing[0]
+  return Math.hypot(dx, dy)
+}
+
+export function angleDeg(
+  a: { x: number; y: number },
+  b: { x: number; y: number },
+  c: { x: number; y: number },
+) {
+  const v1x = a.x - b.x
+  const v1y = a.y - b.y
+  const v2x = c.x - b.x
+  const v2y = c.y - b.y
+  const dot = v1x * v2x + v1y * v2y
+  const n = Math.hypot(v1x, v1y) * Math.hypot(v2x, v2y)
+  if (n === 0) return 0
+  return (Math.acos(Math.min(1, Math.max(-1, dot / n))) * 180) / Math.PI
+}
+
+export function drawMeasurements(
+  canvas: HTMLCanvasElement,
+  frame: DicomFrame,
+  viewport: ViewportState,
+  measurements: Measurement[],
+  draft?: Measurement | null,
+) {
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+  const dpr = window.devicePixelRatio || 1
+  const w = canvas.width
+  const h = canvas.height
+  const fit = Math.min(w / frame.columns, h / frame.rows)
+  const scale = fit * viewport.scale
+
+  const toCanvas = (p: { x: number; y: number }) => {
+    let lx = p.x - frame.columns / 2
+    let ly = p.y - frame.rows / 2
+    lx *= viewport.hflip ? -scale : scale
+    ly *= viewport.vflip ? -scale : scale
+    const rad = (viewport.rotation * Math.PI) / 180
+    const rx = lx * Math.cos(rad) - ly * Math.sin(rad)
+    const ry = lx * Math.sin(rad) + ly * Math.cos(rad)
+    return {
+      x: rx + w / 2 + viewport.translation.x * dpr,
+      y: ry + h / 2 + viewport.translation.y * dpr,
+    }
+  }
+
+  const all = draft ? [...measurements, draft] : measurements
+  ctx.save()
+  ctx.lineWidth = 1.5 * dpr
+  ctx.font = `${12 * dpr}px "IBM Plex Mono", monospace`
+  for (const m of all) {
+    ctx.strokeStyle = '#5eead4'
+    ctx.fillStyle = '#5eead4'
+    if (m.type === 'probe' && m.points[0]) {
+      const p = toCanvas(m.points[0])
+      ctx.beginPath()
+      ctx.arc(p.x, p.y, 4 * dpr, 0, Math.PI * 2)
+      ctx.stroke()
+      if (m.value) ctx.fillText(m.value, p.x + 8 * dpr, p.y - 8 * dpr)
+    }
+    if (m.type === 'length' && m.points.length >= 1) {
+      const a = toCanvas(m.points[0])
+      const b = toCanvas(m.points[m.points.length - 1] || m.points[0])
+      ctx.beginPath()
+      ctx.moveTo(a.x, a.y)
+      ctx.lineTo(b.x, b.y)
+      ctx.stroke()
+      ;[a, b].forEach((p) => {
+        ctx.beginPath()
+        ctx.arc(p.x, p.y, 3 * dpr, 0, Math.PI * 2)
+        ctx.fill()
+      })
+      if (m.value) {
+        ctx.fillText(m.value, (a.x + b.x) / 2 + 6 * dpr, (a.y + b.y) / 2 - 6 * dpr)
+      }
+    }
+    if (m.type === 'angle' && m.points.length >= 2) {
+      const pts = m.points.map(toCanvas)
+      ctx.beginPath()
+      ctx.moveTo(pts[0].x, pts[0].y)
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y)
+      ctx.stroke()
+      pts.forEach((p) => {
+        ctx.beginPath()
+        ctx.arc(p.x, p.y, 3 * dpr, 0, Math.PI * 2)
+        ctx.fill()
+      })
+      if (m.value && pts[1]) ctx.fillText(m.value, pts[1].x + 8 * dpr, pts[1].y - 8 * dpr)
+    }
+    if (m.type === 'text' && m.points[0] && m.text) {
+      const p = toCanvas(m.points[0])
+      ctx.fillText(m.text, p.x, p.y)
+    }
+  }
+  ctx.restore()
+}
+
+export function formatDicomDate(raw: string) {
+  if (!raw || raw.length < 8) return raw || '—'
+  return `${raw.slice(6, 8)}/${raw.slice(4, 6)}/${raw.slice(0, 4)}`
+}
+
+export function formatDicomTime(raw: string) {
+  if (!raw || raw.length < 4) return raw || ''
+  const hh = raw.slice(0, 2)
+  const mm = raw.slice(2, 4)
+  const ss = raw.length >= 6 ? raw.slice(4, 6) : '00'
+  return `${hh}:${mm}:${ss}`
+}
+
+export function displayName(dicomName: string) {
+  const parts = dicomName.split('^').filter(Boolean)
+  if (parts.length === 0) return dicomName
+  if (parts.length === 1) return parts[0]
+  return `${parts.slice(1).join(' ')} ${parts[0]}`.trim()
+}

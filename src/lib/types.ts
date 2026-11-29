@@ -1,0 +1,102 @@
+export type Modality = 'CT' | 'MR' | 'CR' | 'DX' | 'US' | 'MG' | 'PT' | 'XA' | 'OT'
+
+export type Tool =
+  | 'wl'
+  | 'zoom'
+  | 'pan'
+  | 'probe'
+  | 'length'
+  | 'angle'
+  | 'annotate'
+  | 'cine'
+
+export type LayoutId = '1x1' | '1x2' | '2x2'
+
+export interface WindowLevel {
+  width: number
+  center: number
+}
+
+export interface ViewportState {
+  scale: number
+  translation: { x: number; y: number }
+  rotation: number
+  hflip: boolean
+  vflip: boolean
+  invert: boolean
+  wl: WindowLevel
+}
+
+export interface Measurement {
+  id: string
+  type: 'length' | 'angle' | 'probe' | 'text'
+  points: { x: number; y: number }[]
+  value?: string
+  text?: string
+}
+
+export interface DicomFrame {
+  id: string
+  rows: number
+  columns: number
+  bitsAllocated: number
+  pixelRepresentation: number
+  slope: number
+  intercept: number
+  pixelSpacing: [number, number]
+  windowCenter: number
+  windowWidth: number
+  pixels: Float32Array
+  min: number
+  max: number
+}
+
+export interface Series {
+  id: string
+  seriesNumber: number
+  seriesDescription: string
+  modality: Modality
+  frames: DicomFrame[]
+}
+
+export interface Study {
+  id: string
+  patientName: string
+  patientId: string
+  patientSex: 'M' | 'F' | 'O'
+  patientAge: string
+  studyDate: string
+  studyTime: string
+  studyDescription: string
+  accessionNumber: string
+  modality: Modality
+  referringPhysician: string
+  institution: string
+  series: Series[]
+  source: 'demo' | 'local'
+}
+
+export const WL_PRESETS: Record<string, WindowLevel> = {
+  Abdomen: { width: 400, center: 40 },
+  Pulmão: { width: 1500, center: -600 },
+  Osso: { width: 2000, center: 300 },
+  Cérebro: { width: 80, center: 40 },
+  Mediastino: { width: 350, center: 50 },
+  Fígado: { width: 150, center: 30 },
+  Soft: { width: 400, center: 40 },
+}
+
+export function defaultViewport(frame?: DicomFrame): ViewportState {
+  return {
+    scale: 1,
+    translation: { x: 0, y: 0 },
+    rotation: 0,
+    hflip: false,
+    vflip: false,
+    invert: false,
+    wl: {
+      width: frame?.windowWidth ?? 400,
+      center: frame?.windowCenter ?? 40,
+    },
+  }
+}
