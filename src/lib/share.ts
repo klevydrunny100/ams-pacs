@@ -58,6 +58,11 @@ export function openTelegram(text: string) {
   window.open(url, '_blank', 'noopener,noreferrer')
 }
 
+export function openGmail(subject: string, body: string) {
+  const url = `https://mail.google.com/mail/?view=cm&fs=1&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
+  window.open(url, '_blank', 'noopener,noreferrer')
+}
+
 export function openEmail(subject: string, body: string) {
   const url = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
   window.location.href = url

@@ -145,9 +145,9 @@ const FAQ: Faq[] = [
   {
     keys: ['export', 'png', 'partilh', 'share', 'whatsapp', 'gmail', 'telegram', 'email'],
     answer: {
-      pt: 'Use Partilhar na barra (ou Ficheiro): WhatsApp, Telegram, Email, copiar texto, ou «Partilhar…» para o menu nativo do sistema. A imagem PNG é descarregada; ative Anonimizar dados antes de enviar.',
-      en: 'Use Share on the toolbar (or File): WhatsApp, Telegram, Email, copy text, or “Share…” for the system sheet. The PNG is downloaded; enable Anonymize data before sending.',
-      fr: 'Utilisez Partager dans la barre (ou Fichier) : WhatsApp, Telegram, E-mail, copier, ou « Partager… » pour le menu système. Le PNG est téléchargé ; activez Anonymiser avant l’envoi.',
+      pt: 'Use Partilhar na barra (ou Ficheiro): WhatsApp ou Gmail. O PNG é descarregado para anexar; ative Anonimizar dados antes de enviar.',
+      en: 'Use Share on the toolbar (or File): WhatsApp or Gmail. The PNG is downloaded to attach; enable Anonymize data before sending.',
+      fr: 'Utilisez Partager dans la barre (ou Fichier) : WhatsApp ou Gmail. Le PNG est téléchargé pour joindre ; activez Anonymiser avant l’envoi.',
     },
   },
 ]

@@ -564,6 +564,11 @@ input {
   accent-color: var(--teal);
 }
 
+.share-menu {
+  z-index: 130;
+  min-width: 220px;
+}
+
 .toolbar-row button {
   padding: 0.38rem 0.7rem;
   background: var(--btn);

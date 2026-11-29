@@ -12,14 +12,7 @@ import {
 } from './lib/i18n'
 import { buildDemoStudies } from './lib/phantoms'
 import { buildHistogram, displayName, formatDicomDate, formatDicomTime } from './lib/render'
-import {
-  buildShareText,
-  copyText,
-  openEmail,
-  openTelegram,
-  openWhatsApp,
-  shareWithApps,
-} from './lib/share'
+import { buildShareText, openGmail, openWhatsApp } from './lib/share'
 import {
   WL_PRESETS,
   defaultViewport,
@@ -374,48 +367,21 @@ export default function App() {
     }
   }
 
-  const shareNative = async () => {
+  const shareVia = (channel: 'whatsapp' | 'gmail') => {
     const ctx = getShareContext()
     if (!ctx) {
       setStatus(tr('shareNeedView'))
-      return
-    }
-    try {
-      const result = await shareWithApps({
-        title: ctx.title,
-        text: ctx.text,
-        fileName: ctx.fileName,
-        canvas: ctx.canvas,
-      })
-      if (result === 'cancelled') setStatus(tr('shareCancelled'))
-      else setStatus(tr('shareOk'))
-    } catch {
-      setStatus(tr('shareNeedView'))
-    }
-    setTbMenu(null)
-  }
-
-  const shareVia = async (channel: 'whatsapp' | 'telegram' | 'email' | 'copy') => {
-    const ctx = getShareContext()
-    if (!ctx) {
-      setStatus(tr('shareNeedView'))
-      return
-    }
-    if (channel === 'copy') {
-      await copyText(ctx.text)
-      setStatus(tr('shareCopied'))
       setTbMenu(null)
       return
     }
-    // Download PNG so it can be attached in WhatsApp / Telegram / Email
+    // Download PNG so it can be attached in WhatsApp / Gmail
     const a = document.createElement('a')
     a.href = ctx.canvas.toDataURL('image/png')
     a.download = ctx.fileName
     a.click()
 
     if (channel === 'whatsapp') openWhatsApp(ctx.text)
-    else if (channel === 'telegram') openTelegram(ctx.text)
-    else if (channel === 'email') openEmail(ctx.title, ctx.text)
+    else openGmail(ctx.title, ctx.text)
     setStatus(tr('shareOk'))
     setTbMenu(null)
   }
@@ -519,7 +485,7 @@ export default function App() {
     >
       <header className="menu-bar">
         <div className="app-title">
-          <img className="brand-logo" src="/ams-pacs-logo-header.png?v=6" alt="AMS PACS" />
+          <img className="brand-logo" src="/ams-pacs-logo-header.png?v=7" alt="AMS PACS" />
         </div>
         <nav className="menus">
           {[
@@ -529,10 +495,8 @@ export default function App() {
               items: [
                 { label: tr('importDicom'), action: () => fileRef.current?.click() },
                 { label: tr('exportPng'), action: exportView },
-                { label: tr('shareNative'), action: () => void shareNative() },
-                { label: tr('shareWhatsApp'), action: () => void shareVia('whatsapp') },
-                { label: tr('shareTelegram'), action: () => void shareVia('telegram') },
-                { label: tr('shareEmail'), action: () => void shareVia('email') },
+                { label: tr('shareWhatsApp'), action: () => shareVia('whatsapp') },
+                { label: tr('shareGmail'), action: () => shareVia('gmail') },
                 {
                   label: tr('closeTab'),
                   action: () => {
@@ -702,6 +666,7 @@ export default function App() {
               title={tr('share')}
               onClick={(e) => {
                 e.stopPropagation()
+                e.preventDefault()
                 toggleTb('share')
               }}
             >
@@ -711,7 +676,11 @@ export default function App() {
               </span>
             </button>
             {tbMenu === 'share' && (
-              <div className="tb-dropdown" onClick={(e) => e.stopPropagation()}>
+              <div
+                className="tb-dropdown share-menu"
+                onMouseDown={(e) => e.stopPropagation()}
+                onClick={(e) => e.stopPropagation()}
+              >
                 <label className="share-anon">
                   <input
                     type="checkbox"
@@ -720,11 +689,12 @@ export default function App() {
                   />
                   {tr('shareAnon')}
                 </label>
-                <button onClick={() => void shareNative()}>{tr('shareNative')}</button>
-                <button onClick={() => void shareVia('whatsapp')}>{tr('shareWhatsApp')}</button>
-                <button onClick={() => void shareVia('telegram')}>{tr('shareTelegram')}</button>
-                <button onClick={() => void shareVia('email')}>{tr('shareEmail')}</button>
-                <button onClick={() => void shareVia('copy')}>{tr('shareCopy')}</button>
+                <button type="button" onClick={() => shareVia('whatsapp')}>
+                  {tr('shareWhatsApp')}
+                </button>
+                <button type="button" onClick={() => shareVia('gmail')}>
+                  {tr('shareGmail')}
+                </button>
               </div>
             )}
           </div>
@@ -1192,7 +1162,7 @@ export default function App() {
 
           {!activeTab || !activeStudy ? (
             <div className="empty-stage">
-              <img className="empty-logo" src="/ams-pacs-logo-header.png?v=6" alt="AMS PACS" />
+              <img className="empty-logo" src="/ams-pacs-logo-header.png?v=7" alt="AMS PACS" />
               <h2>{tr('emptyTitle')}</h2>
               <p className="tagline">{tr('emptyTagline')}</p>
               <p>{tr('emptyBody')}</p>
