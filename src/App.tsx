@@ -75,23 +75,27 @@ export default function App() {
   const [infoOpen, setInfoOpen] = useState(false)
   const [cineFps, setCineFps] = useState(8)
   const [crosshair, setCrosshair] = useState<{ x: number; y: number } | null>(null)
+  const DEFAULT_UI_ZOOM = 1.35
   const [uiZoom, setUiZoom] = useState(() => {
     try {
       const raw = Number(localStorage.getItem('ams.uiZoom'))
-      if (Number.isFinite(raw) && raw >= 0.75 && raw <= 1.75) return raw
+      // Migrate old default 100% → comfortable 135% for readability
+      if (raw === 1) return DEFAULT_UI_ZOOM
+      if (Number.isFinite(raw) && raw >= 0.9 && raw <= 1.9) return raw
     } catch {
       /* ignore */
     }
-    return 1
+    return DEFAULT_UI_ZOOM
   })
+  const [tbMenu, setTbMenu] = useState<string | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
   const tr = (key: MsgKey, vars?: Record<string, string | number>) => t(lang, key, vars)
 
-  const UI_ZOOM_STEPS = [0.85, 1, 1.1, 1.25, 1.4, 1.55, 1.7]
+  const UI_ZOOM_STEPS = [1, 1.15, 1.25, 1.35, 1.5, 1.65, 1.8]
 
   const applyUiZoom = (next: number) => {
-    const clamped = Math.max(0.75, Math.min(1.75, Math.round(next * 100) / 100))
+    const clamped = Math.max(0.9, Math.min(1.9, Math.round(next * 100) / 100))
     setUiZoom(clamped)
     try {
       localStorage.setItem('ams.uiZoom', String(clamped))
@@ -135,7 +139,7 @@ export default function App() {
         bumpUiZoom(-1)
       } else if (e.key === '0') {
         e.preventDefault()
-        applyUiZoom(1)
+        applyUiZoom(DEFAULT_UI_ZOOM)
       }
     }
     window.addEventListener('keydown', onKey)
@@ -355,6 +359,26 @@ export default function App() {
     { id: 'cine', label: tr('toolCine'), key: 'C' },
   ]
 
+  const primaryTools = mouseTools.filter((t) =>
+    ['wl', 'pan', 'zoom', 'scroll', 'length'].includes(t.id),
+  )
+  const measureTools = mouseTools.filter((t) =>
+    ['angle', 'ellipse', 'rectangle', 'probe', 'annotate'].includes(t.id),
+  )
+  const moreTools = mouseTools.filter((t) =>
+    ['rotate', 'magnifier', 'crosshair', 'cine'].includes(t.id),
+  )
+  const primaryLayouts = LAYOUTS.filter((l) => ['1x1', '1x2', '2x2'].includes(l.id))
+  const extraLayouts = LAYOUTS.filter((l) => ['1x3', '2x3'].includes(l.id))
+
+  const toggleTb = (id: string) => setTbMenu((cur) => (cur === id ? null : id))
+
+  const pickTool = (id: Tool) => {
+    setTool(id)
+    setCine(id === 'cine')
+    setTbMenu(null)
+  }
+
   const hist =
     activeSeries && activePane
       ? buildHistogram(activeSeries.frames[activePane.frameIndex] || activeSeries.frames[0])
@@ -410,7 +434,10 @@ export default function App() {
         e.preventDefault()
         onImport(e.dataTransfer.files)
       }}
-      onClick={() => setMenuOpen(null)}
+      onClick={() => {
+        setMenuOpen(null)
+        setTbMenu(null)
+      }}
     >
       <header className="menu-bar">
         <div className="app-title">
@@ -469,7 +496,7 @@ export default function App() {
                 },
                 { label: tr('uiZoomIn'), action: () => bumpUiZoom(1) },
                 { label: tr('uiZoomOut'), action: () => bumpUiZoom(-1) },
-                { label: tr('uiZoomReset'), action: () => applyUiZoom(1) },
+                { label: tr('uiZoomReset'), action: () => applyUiZoom(DEFAULT_UI_ZOOM) },
                 { label: tr('layout', { id: '1×1' }), action: () => changeLayout('1x1') },
                 { label: tr('layout', { id: '1×2' }), action: () => changeLayout('1x2') },
                 { label: tr('layout', { id: '1×3' }), action: () => changeLayout('1x3') },
@@ -551,7 +578,12 @@ export default function App() {
           <button type="button" onClick={() => bumpUiZoom(-1)} title={`${tr('uiZoomOut')} (Ctrl+-)`}>
             A−
           </button>
-          <button type="button" className="ui-zoom-value" onClick={() => applyUiZoom(1)} title={tr('uiZoomReset')}>
+          <button
+            type="button"
+            className="ui-zoom-value"
+            onClick={() => applyUiZoom(DEFAULT_UI_ZOOM)}
+            title={tr('uiZoomReset')}
+          >
             {Math.round(uiZoom * 100)}%
           </button>
           <button type="button" onClick={() => bumpUiZoom(1)} title={`${tr('uiZoomIn')} (Ctrl+=)`}>
@@ -590,24 +622,95 @@ export default function App() {
           />
         </div>
 
-        <div className="tb-group" title="Ação do botão esquerdo do rato">
-          {mouseTools.map((t) => (
+        <div className="tb-group" title={tr('menuTools')}>
+          {primaryTools.map((t) => (
             <button
               key={t.id}
               className={tool === t.id ? 'on' : ''}
               title={`${t.label} [${t.key}]`}
-              onClick={() => {
-                setTool(t.id)
-                setCine(t.id === 'cine')
-              }}
+              onClick={() => pickTool(t.id)}
             >
               {t.label}
             </button>
           ))}
+
+          <div className="tb-flyout">
+            <button
+              type="button"
+              className={`tb-menu-btn ${tbMenu === 'measure' || measureTools.some((t) => t.id === tool) ? 'on' : ''}`}
+              onClick={(e) => {
+                e.stopPropagation()
+                toggleTb('measure')
+              }}
+            >
+              {tr('tbMeasure')} ▾
+            </button>
+            {tbMenu === 'measure' && (
+              <div className="tb-dropdown" onClick={(e) => e.stopPropagation()}>
+                {measureTools.map((t) => (
+                  <button
+                    key={t.id}
+                    className={tool === t.id ? 'on' : ''}
+                    onClick={() => pickTool(t.id)}
+                  >
+                    {t.label} <kbd>{t.key}</kbd>
+                  </button>
+                ))}
+                <button
+                  disabled={!activePane}
+                  onClick={() => {
+                    if (activeTab && activePane) {
+                      updatePane(activeTab.activePane, { measurements: [] })
+                    }
+                    setTbMenu(null)
+                  }}
+                >
+                  {tr('clearMeasures')}
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className="tb-flyout">
+            <button
+              type="button"
+              className={`tb-menu-btn ${tbMenu === 'more' || moreTools.some((t) => t.id === tool) ? 'on' : ''}`}
+              onClick={(e) => {
+                e.stopPropagation()
+                toggleTb('more')
+              }}
+            >
+              {tr('tbMore')} ▾
+            </button>
+            {tbMenu === 'more' && (
+              <div className="tb-dropdown" onClick={(e) => e.stopPropagation()}>
+                {moreTools.map((t) => (
+                  <button
+                    key={t.id}
+                    className={tool === t.id ? 'on' : ''}
+                    onClick={() => pickTool(t.id)}
+                  >
+                    {t.label} <kbd>{t.key}</kbd>
+                  </button>
+                ))}
+                <label className="cine-fps tb-cine" title={tr('cineFps')}>
+                  {tr('cineFps')}
+                  <input
+                    type="range"
+                    min={2}
+                    max={24}
+                    value={cineFps}
+                    onChange={(e) => setCineFps(Number(e.target.value))}
+                  />
+                  <span>{cineFps}</span>
+                </label>
+              </div>
+            )}
+          </div>
         </div>
 
         <div className="tb-group">
-          {LAYOUTS.map((l) => (
+          {primaryLayouts.map((l) => (
             <button
               key={l.id}
               className={activeTab?.layout === l.id ? 'on' : ''}
@@ -617,6 +720,35 @@ export default function App() {
               {l.label}
             </button>
           ))}
+          <div className="tb-flyout">
+            <button
+              type="button"
+              className={`tb-menu-btn ${tbMenu === 'layout' || extraLayouts.some((l) => l.id === activeTab?.layout) ? 'on' : ''}`}
+              disabled={!activeTab}
+              onClick={(e) => {
+                e.stopPropagation()
+                toggleTb('layout')
+              }}
+            >
+              {tr('tbLayout')} ▾
+            </button>
+            {tbMenu === 'layout' && (
+              <div className="tb-dropdown" onClick={(e) => e.stopPropagation()}>
+                {extraLayouts.map((l) => (
+                  <button
+                    key={l.id}
+                    className={activeTab?.layout === l.id ? 'on' : ''}
+                    onClick={() => {
+                      changeLayout(l.id)
+                      setTbMenu(null)
+                    }}
+                  >
+                    {l.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
 
         <div className="tb-group">
@@ -635,144 +767,197 @@ export default function App() {
           >
             {tr('reset')}
           </button>
-          <button
-            disabled={!activePane}
-            onClick={() =>
-              activeTab &&
-              activePane &&
-              updatePane(activeTab.activePane, {
-                viewport: { ...activePane.viewport, scale: 1, translation: { x: 0, y: 0 } },
-              })
-            }
-            title={tr('fit')}
-          >
-            {tr('fit')}
-          </button>
-          <button
-            disabled={!activePane}
-            onClick={() =>
-              activeTab &&
-              activePane &&
-              updatePane(activeTab.activePane, {
-                viewport: { ...activePane.viewport, scale: 2.2, translation: { x: 0, y: 0 } },
-              })
-            }
-            title={tr('actualSize')}
-          >
-            {tr('actualSize')}
-          </button>
-          <button
-            disabled={!activePane}
-            onClick={() =>
-              activeTab &&
-              activePane &&
-              updatePane(activeTab.activePane, {
-                viewport: { ...activePane.viewport, invert: !activePane.viewport.invert },
-              })
-            }
-          >
-            {tr('invert')}
-          </button>
-          <button
-            disabled={!activePane}
-            onClick={() =>
-              activeTab &&
-              activePane &&
-              updatePane(activeTab.activePane, {
-                viewport: {
-                  ...activePane.viewport,
-                  rotation: (activePane.viewport.rotation + 90) % 360,
-                },
-              })
-            }
-          >
-            {tr('rotate90')}
-          </button>
-          <button
-            disabled={!activePane}
-            onClick={() =>
-              activeTab &&
-              activePane &&
-              updatePane(activeTab.activePane, {
-                viewport: { ...activePane.viewport, hflip: !activePane.viewport.hflip },
-              })
-            }
-          >
-            {tr('flipH')}
-          </button>
-          <button
-            disabled={!activePane}
-            onClick={() =>
-              activeTab &&
-              activePane &&
-              updatePane(activeTab.activePane, {
-                viewport: { ...activePane.viewport, vflip: !activePane.viewport.vflip },
-              })
-            }
-          >
-            {tr('flipV')}
-          </button>
-          <button
-            disabled={!activePane}
-            onClick={() =>
-              activeTab &&
-              activePane &&
-              updatePane(activeTab.activePane, { measurements: [] })
-            }
-          >
-            {tr('clearMeasures')}
-          </button>
-          <button
-            className={explorerOpen ? 'on' : ''}
-            onClick={() => setExplorerOpen((v) => !v)}
-            title={tr('explorerToggle')}
-          >
-            {tr('explorerToggle')}
-          </button>
-          <button
-            className={infoOpen ? 'on' : ''}
-            onClick={() => setInfoOpen((v) => !v)}
-            title={tr('infoPanel')}
-          >
-            {tr('infoPanel')}
-          </button>
-          <button
-            onClick={() => {
-              if (!document.fullscreenElement) document.documentElement.requestFullscreen?.()
-              else document.exitFullscreen?.()
-            }}
-          >
-            {tr('fullscreen')}
-          </button>
-        </div>
 
-        <div className="tb-group lut">
-          {Object.entries(WL_PRESETS).map(([name, wl]) => (
+          <div className="tb-flyout">
             <button
-              key={name}
-              disabled={!activePane}
-              onClick={() =>
-                activeTab &&
-                activePane &&
-                updatePane(activeTab.activePane, {
-                  viewport: { ...activePane.viewport, wl: { ...wl } },
-                })
-              }
+              type="button"
+              className={`tb-menu-btn ${tbMenu === 'transform' ? 'on' : ''}`}
+              onClick={(e) => {
+                e.stopPropagation()
+                toggleTb('transform')
+              }}
             >
-              {name}
+              {tr('tbTransform')} ▾
             </button>
-          ))}
-          <label className="cine-fps" title={tr('cineFps')}>
-            {tr('cineFps')}
-            <input
-              type="range"
-              min={2}
-              max={24}
-              value={cineFps}
-              onChange={(e) => setCineFps(Number(e.target.value))}
-            />
-            <span>{cineFps}</span>
-          </label>
+            {tbMenu === 'transform' && (
+              <div className="tb-dropdown" onClick={(e) => e.stopPropagation()}>
+                <button
+                  disabled={!activePane}
+                  onClick={() => {
+                    if (activeTab && activePane) {
+                      updatePane(activeTab.activePane, {
+                        viewport: { ...activePane.viewport, scale: 1, translation: { x: 0, y: 0 } },
+                      })
+                    }
+                    setTbMenu(null)
+                  }}
+                >
+                  {tr('fit')}
+                </button>
+                <button
+                  disabled={!activePane}
+                  onClick={() => {
+                    if (activeTab && activePane) {
+                      updatePane(activeTab.activePane, {
+                        viewport: {
+                          ...activePane.viewport,
+                          scale: 2.2,
+                          translation: { x: 0, y: 0 },
+                        },
+                      })
+                    }
+                    setTbMenu(null)
+                  }}
+                >
+                  {tr('actualSize')}
+                </button>
+                <button
+                  disabled={!activePane}
+                  onClick={() => {
+                    if (activeTab && activePane) {
+                      updatePane(activeTab.activePane, {
+                        viewport: {
+                          ...activePane.viewport,
+                          invert: !activePane.viewport.invert,
+                        },
+                      })
+                    }
+                    setTbMenu(null)
+                  }}
+                >
+                  {tr('invert')}
+                </button>
+                <button
+                  disabled={!activePane}
+                  onClick={() => {
+                    if (activeTab && activePane) {
+                      updatePane(activeTab.activePane, {
+                        viewport: {
+                          ...activePane.viewport,
+                          rotation: (activePane.viewport.rotation + 90) % 360,
+                        },
+                      })
+                    }
+                    setTbMenu(null)
+                  }}
+                >
+                  {tr('rotate90')}
+                </button>
+                <button
+                  disabled={!activePane}
+                  onClick={() => {
+                    if (activeTab && activePane) {
+                      updatePane(activeTab.activePane, {
+                        viewport: {
+                          ...activePane.viewport,
+                          hflip: !activePane.viewport.hflip,
+                        },
+                      })
+                    }
+                    setTbMenu(null)
+                  }}
+                >
+                  {tr('flipH')}
+                </button>
+                <button
+                  disabled={!activePane}
+                  onClick={() => {
+                    if (activeTab && activePane) {
+                      updatePane(activeTab.activePane, {
+                        viewport: {
+                          ...activePane.viewport,
+                          vflip: !activePane.viewport.vflip,
+                        },
+                      })
+                    }
+                    setTbMenu(null)
+                  }}
+                >
+                  {tr('flipV')}
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className="tb-flyout">
+            <button
+              type="button"
+              className={`tb-menu-btn ${tbMenu === 'presets' ? 'on' : ''}`}
+              disabled={!activePane}
+              onClick={(e) => {
+                e.stopPropagation()
+                toggleTb('presets')
+              }}
+            >
+              {tr('tbPresets')} ▾
+            </button>
+            {tbMenu === 'presets' && (
+              <div className="tb-dropdown" onClick={(e) => e.stopPropagation()}>
+                {Object.entries(WL_PRESETS).map(([name, wl]) => (
+                  <button
+                    key={name}
+                    onClick={() => {
+                      if (activeTab && activePane) {
+                        updatePane(activeTab.activePane, {
+                          viewport: { ...activePane.viewport, wl: { ...wl } },
+                        })
+                      }
+                      setTbMenu(null)
+                    }}
+                  >
+                    {name}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="tb-flyout">
+            <button
+              type="button"
+              className={`tb-menu-btn ${tbMenu === 'panels' || explorerOpen || infoOpen ? 'on' : ''}`}
+              onClick={(e) => {
+                e.stopPropagation()
+                toggleTb('panels')
+              }}
+            >
+              {tr('tbView')} ▾
+            </button>
+            {tbMenu === 'panels' && (
+              <div className="tb-dropdown" onClick={(e) => e.stopPropagation()}>
+                <button
+                  className={explorerOpen ? 'on' : ''}
+                  onClick={() => {
+                    setExplorerOpen((v) => !v)
+                    setTbMenu(null)
+                  }}
+                >
+                  {tr('explorerToggle')}
+                </button>
+                <button
+                  className={infoOpen ? 'on' : ''}
+                  onClick={() => {
+                    setInfoOpen((v) => !v)
+                    setTbMenu(null)
+                  }}
+                >
+                  {tr('infoPanel')}
+                </button>
+                <button
+                  onClick={() => {
+                    if (!document.fullscreenElement) {
+                      document.documentElement.requestFullscreen?.()
+                    } else {
+                      document.exitFullscreen?.()
+                    }
+                    setTbMenu(null)
+                  }}
+                >
+                  {tr('fullscreen')}
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
