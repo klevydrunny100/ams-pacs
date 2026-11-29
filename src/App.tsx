@@ -93,6 +93,7 @@ export default function App() {
   })
   const [tbMenu, setTbMenu] = useState<string | null>(null)
   const [shareAnon, setShareAnon] = useState(true)
+  const [mobileNav, setMobileNav] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
 
   const tr = (key: MsgKey, vars?: Record<string, string | number>) => t(lang, key, vars)
@@ -132,6 +133,21 @@ export default function App() {
   useEffect(() => {
     document.documentElement.lang = lang === 'pt' ? 'pt' : lang
   }, [lang])
+
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 720px)')
+    const apply = () => {
+      if (mq.matches) {
+        setExplorerOpen(false)
+        setInfoOpen(false)
+        applyUiZoom(1)
+        setMobileNav(false)
+      }
+    }
+    apply()
+    mq.addEventListener('change', apply)
+    return () => mq.removeEventListener('change', apply)
+  }, [])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -202,7 +218,8 @@ export default function App() {
     const existing = tabs.find((t) => t.patientKey === key)
 
     if (mode === 'new' || !existing) {
-      const layout: LayoutId = study.series.length > 1 ? '1x2' : '1x1'
+      const mobile = window.matchMedia('(max-width: 720px)').matches
+      const layout: LayoutId = mobile ? '1x1' : study.series.length > 1 ? '1x2' : '1x1'
       const tab: ViewerTab = {
         id: crypto.randomUUID(),
         patientKey: key,
@@ -481,13 +498,27 @@ export default function App() {
       onClick={() => {
         setMenuOpen(null)
         setTbMenu(null)
+        setMobileNav(false)
       }}
     >
       <header className="menu-bar">
         <div className="app-title">
           <img className="brand-logo" src="/ams-pacs-logo-header.png?v=7" alt="AMS PACS" />
         </div>
-        <nav className="menus">
+        <button
+          type="button"
+          className={`nav-burger ${mobileNav ? 'on' : ''}`}
+          aria-label="Menu"
+          onClick={(e) => {
+            e.stopPropagation()
+            setMobileNav((v) => !v)
+            setMenuOpen(null)
+            setTbMenu(null)
+          }}
+        >
+          ☰
+        </button>
+        <nav className={`menus ${mobileNav ? 'open' : ''}`} onClick={(e) => e.stopPropagation()}>
           {[
             {
               id: 'file',
@@ -598,6 +629,7 @@ export default function App() {
                       onClick={() => {
                         item.action()
                         setMenuOpen(null)
+                        setMobileNav(false)
                       }}
                     >
                       {item.label}
@@ -607,8 +639,38 @@ export default function App() {
               )}
             </div>
           ))}
+          <div className="mobile-nav-extras">
+            <div className="lang-switch" onClick={(e) => e.stopPropagation()}>
+              {LANGS.map((l) => (
+                <button
+                  key={l.id}
+                  className={lang === l.id ? 'on' : ''}
+                  title={l.label}
+                  onClick={() => setLanguage(l.id)}
+                >
+                  {l.native}
+                </button>
+              ))}
+            </div>
+            <div className="ui-zoom" onClick={(e) => e.stopPropagation()} title={tr('uiZoom')}>
+              <button type="button" onClick={() => bumpUiZoom(-1)} title={tr('uiZoomOut')}>
+                A−
+              </button>
+              <button
+                type="button"
+                className="ui-zoom-value"
+                onClick={() => applyUiZoom(DEFAULT_UI_ZOOM)}
+                title={tr('uiZoomReset')}
+              >
+                {Math.round(uiZoom * 100)}%
+              </button>
+              <button type="button" onClick={() => bumpUiZoom(1)} title={tr('uiZoomIn')}>
+                A+
+              </button>
+            </div>
+          </div>
         </nav>
-        <div className="lang-switch" onClick={(e) => e.stopPropagation()}>
+        <div className="lang-switch desktop-only" onClick={(e) => e.stopPropagation()}>
           {LANGS.map((l) => (
             <button
               key={l.id}
@@ -620,7 +682,7 @@ export default function App() {
             </button>
           ))}
         </div>
-        <div className="ui-zoom" onClick={(e) => e.stopPropagation()} title={tr('uiZoom')}>
+        <div className="ui-zoom desktop-only" onClick={(e) => e.stopPropagation()} title={tr('uiZoom')}>
           <button type="button" onClick={() => bumpUiZoom(-1)} title={`${tr('uiZoomOut')} (Ctrl+-)`}>
             A−
           </button>
