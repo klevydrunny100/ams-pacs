@@ -349,7 +349,7 @@ export default function App() {
     >
       <header className="menu-bar">
         <div className="app-title">
-          <img className="brand-logo" src="/ams-pacs-logo.png" alt="AMS PACS" />
+          <img className="brand-logo" src="/ams-pacs-logo-clear.png?v=4" alt="AMS PACS" />
           <div className="brand-copy">
             <strong>
               <span className="ams">AMS</span> <span className="pacs">Universal</span>
@@ -715,7 +715,7 @@ export default function App() {
 
           {!activeTab || !activeStudy ? (
             <div className="empty-stage">
-              <img className="empty-logo" src="/ams-pacs-logo.png" alt="AMS PACS" />
+              <img className="empty-logo" src="/ams-pacs-logo-clear.png?v=4" alt="AMS PACS" />
               <h2>{tr('emptyTitle')}</h2>
               <p className="tagline">{tr('emptyTagline')}</p>
               <p>{tr('emptyBody')}</p>

@@ -57,7 +57,8 @@ input {
   height: 36px;
   width: auto;
   display: block;
-  border-radius: 6px;
+  border-radius: 0;
+  background: transparent;
 }
 
 .brand-copy {
@@ -657,7 +658,9 @@ input {
   background: transparent;
   padding: 0;
   object-fit: contain;
-  filter: drop-shadow(0 8px 28px rgba(0, 0, 0, 0.35));
+  mix-blend-mode: normal;
+  box-shadow: none;
+  filter: none;
 }
 
 .empty-stage h2 {
