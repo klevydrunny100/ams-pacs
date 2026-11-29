@@ -33,9 +33,11 @@ input {
 }
 
 .menu-bar {
+  position: relative;
+  z-index: 50;
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: 0.75rem;
   padding: 0.35rem 0.85rem;
   min-height: 88px;
   height: auto;
@@ -43,6 +45,7 @@ input {
   border-bottom: 1px solid var(--line);
   backdrop-filter: blur(12px);
   flex-shrink: 0;
+  overflow: visible;
 }
 
 .app-title {
@@ -91,6 +94,7 @@ input {
   padding: 0.35rem 0.65rem;
   border-radius: 6px;
   color: var(--muted);
+  white-space: nowrap;
 }
 
 .menu > button:hover,
@@ -107,8 +111,9 @@ input {
   background: #101a26;
   border: 1px solid var(--line);
   border-radius: 8px;
-  z-index: 50;
+  z-index: 120;
   padding: 0.3rem;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
 }
 
 .menu-dropdown button {
@@ -219,13 +224,14 @@ input {
 }
 
 .status-line {
-  margin-left: 0.55rem;
+  margin-left: 0.45rem;
   color: var(--muted);
   font-size: 11px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 28vw;
+  max-width: min(220px, 18vw);
+  flex: 0 1 auto;
   padding: 0.3rem 0.65rem;
   border: 1px solid var(--line);
   border-radius: 999px;
@@ -416,6 +422,8 @@ input {
 }
 
 .toolbar-row {
+  position: relative;
+  z-index: 40;
   display: flex;
   flex-wrap: wrap;
   gap: 0.45rem;
@@ -424,6 +432,7 @@ input {
   background: rgba(14, 22, 32, 0.95);
   border-bottom: 1px solid var(--line);
   flex-shrink: 0;
+  overflow: visible;
 }
 
 .tb-group {
@@ -434,6 +443,7 @@ input {
   padding-right: 0.5rem;
   margin-right: 0.1rem;
   border-right: 1px solid var(--line);
+  overflow: visible;
 }
 
 .tb-group:last-child {
@@ -442,18 +452,44 @@ input {
 
 .tb-flyout {
   position: relative;
+  z-index: 1;
+}
+
+.tb-flyout:has(.tb-dropdown) {
+  z-index: 90;
 }
 
 .tb-menu-btn {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 0.45rem;
   font-weight: 650;
+  white-space: nowrap;
+}
+
+.tb-menu-btn .tb-label {
+  display: inline-block;
+  line-height: 1.2;
+}
+
+.tb-menu-btn .tb-caret {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 1em;
+  opacity: 0.8;
+  font-size: 0.85em;
+  line-height: 1;
 }
 
 .tb-dropdown {
   position: absolute;
   top: calc(100% + 5px);
   left: 0;
-  z-index: 60;
-  min-width: 200px;
+  z-index: 100;
+  min-width: 210px;
+  max-width: min(280px, calc(100vw - 24px));
   max-height: min(70vh, 420px);
   overflow: auto;
   padding: 0.35rem;
@@ -465,10 +501,16 @@ input {
   gap: 2px;
 }
 
+.tb-flyout.end .tb-dropdown {
+  left: auto;
+  right: 0;
+}
+
 .tb-dropdown button {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 0.75rem;
   width: 100%;
   text-align: left;
   padding: 0.5rem 0.65rem;
@@ -478,6 +520,7 @@ input {
   color: var(--text);
   cursor: pointer;
   font-size: 13px;
+  white-space: nowrap;
 }
 
 .tb-dropdown button:hover:not(:disabled),
@@ -506,12 +549,14 @@ input {
 }
 
 .toolbar-row button {
-  padding: 0.38rem 0.65rem;
+  padding: 0.38rem 0.7rem;
   background: var(--btn);
   border: 1px solid rgba(148, 180, 210, 0.16);
   border-radius: 7px;
   font-size: 13px;
   color: var(--text);
+  white-space: nowrap;
+  line-height: 1.25;
 }
 
 .toolbar-row button:hover:not(:disabled) {

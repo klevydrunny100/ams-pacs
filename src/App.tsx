@@ -646,7 +646,7 @@ export default function App() {
                 toggleTb('measure')
               }}
             >
-              {tr('tbMeasure')} ▾
+              <span className="tb-label">{tr('tbMeasure')}</span><span className="tb-caret" aria-hidden>▾</span>
             </button>
             {tbMenu === 'measure' && (
               <div className="tb-dropdown" onClick={(e) => e.stopPropagation()}>
@@ -683,7 +683,7 @@ export default function App() {
                 toggleTb('more')
               }}
             >
-              {tr('tbMore')} ▾
+              <span className="tb-label">{tr('tbMore')}</span><span className="tb-caret" aria-hidden>▾</span>
             </button>
             {tbMenu === 'more' && (
               <div className="tb-dropdown" onClick={(e) => e.stopPropagation()}>
@@ -733,7 +733,7 @@ export default function App() {
                 toggleTb('layout')
               }}
             >
-              {tr('tbLayout')} ▾
+              <span className="tb-label">{tr('tbLayout')}</span><span className="tb-caret" aria-hidden>▾</span>
             </button>
             {tbMenu === 'layout' && (
               <div className="tb-dropdown" onClick={(e) => e.stopPropagation()}>
@@ -771,7 +771,7 @@ export default function App() {
             {tr('reset')}
           </button>
 
-          <div className="tb-flyout">
+          <div className="tb-flyout end">
             <button
               type="button"
               className={`tb-menu-btn ${tbMenu === 'transform' ? 'on' : ''}`}
@@ -780,7 +780,7 @@ export default function App() {
                 toggleTb('transform')
               }}
             >
-              {tr('tbTransform')} ▾
+              <span className="tb-label">{tr('tbTransform')}</span><span className="tb-caret" aria-hidden>▾</span>
             </button>
             {tbMenu === 'transform' && (
               <div className="tb-dropdown" onClick={(e) => e.stopPropagation()}>
@@ -882,7 +882,7 @@ export default function App() {
             )}
           </div>
 
-          <div className="tb-flyout">
+          <div className="tb-flyout end">
             <button
               type="button"
               className={`tb-menu-btn ${tbMenu === 'presets' ? 'on' : ''}`}
@@ -892,7 +892,7 @@ export default function App() {
                 toggleTb('presets')
               }}
             >
-              {tr('tbPresets')} ▾
+              <span className="tb-label">{tr('tbPresets')}</span><span className="tb-caret" aria-hidden>▾</span>
             </button>
             {tbMenu === 'presets' && (
               <div className="tb-dropdown" onClick={(e) => e.stopPropagation()}>
@@ -915,7 +915,7 @@ export default function App() {
             )}
           </div>
 
-          <div className="tb-flyout">
+          <div className="tb-flyout end">
             <button
               type="button"
               className={`tb-menu-btn ${tbMenu === 'panels' || explorerOpen || infoOpen ? 'on' : ''}`}
@@ -924,7 +924,7 @@ export default function App() {
                 toggleTb('panels')
               }}
             >
-              {tr('tbView')} ▾
+              <span className="tb-label">{tr('tbView')}</span><span className="tb-caret" aria-hidden>▾</span>
             </button>
             {tbMenu === 'panels' && (
               <div className="tb-dropdown" onClick={(e) => e.stopPropagation()}>
