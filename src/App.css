@@ -803,6 +803,7 @@ input {
   flex: 1;
   display: grid;
   place-content: center;
+  justify-items: center;
   gap: 0.75rem;
   text-align: center;
   color: var(--muted);
@@ -831,19 +832,28 @@ input {
   font-weight: 700;
   font-size: 1.45rem;
   letter-spacing: 0.02em;
+  text-align: center;
+  width: 100%;
 }
 
 .empty-stage .tagline {
-  margin: 0;
+  margin: 0 auto;
   color: var(--teal);
   font-size: 0.95rem;
   letter-spacing: 0.04em;
+  text-align: center;
+  justify-self: center;
+  max-width: 46ch;
+  width: 100%;
 }
 
 .empty-stage p {
-  margin: 0;
+  margin: 0 auto;
   max-width: 46ch;
+  width: 100%;
   line-height: 1.5;
+  text-align: center;
+  justify-self: center;
 }
 
 .empty-actions {
