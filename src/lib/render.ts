@@ -174,10 +174,10 @@ export function drawMeasurements(
   ctx.lineWidth = 1.75 * dpr
   ctx.font = `${12 * dpr}px "IBM Plex Mono", monospace`
   for (const m of all) {
-    ctx.strokeStyle = '#5eead4'
-    ctx.fillStyle = '#ecfeff'
-    ctx.shadowColor = 'rgba(0,0,0,0.85)'
-    ctx.shadowBlur = 4 * dpr
+    ctx.strokeStyle = '#00c4bb'
+    ctx.fillStyle = '#e8fffc'
+    ctx.shadowColor = 'rgba(0,0,0,0.9)'
+    ctx.shadowBlur = 5 * dpr
     if (m.type === 'probe' && m.points[0]) {
       const p = toCanvas(m.points[0])
       ctx.beginPath()

@@ -56,7 +56,7 @@ export default function App() {
   const [sync, setSync] = useState(true)
   const [cine, setCine] = useState(false)
   const [showAnnotations, setShowAnnotations] = useState(true)
-  const [status, setStatus] = useState('Weasis-style · dados de demonstração')
+  const [status, setStatus] = useState('AMS Universal · dados de demonstração')
   const [menuOpen, setMenuOpen] = useState<string | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
@@ -321,9 +321,13 @@ export default function App() {
     >
       <header className="menu-bar">
         <div className="app-title">
-          <span className="logo">AMS</span>
-          <strong>Universal</strong>
-          <em>Weasis-style Viewer</em>
+          <img className="brand-logo" src="/ams-pacs-logo.png" alt="AMS PACS" />
+          <div className="brand-copy">
+            <strong>
+              <span className="ams">AMS</span> <span className="pacs">Universal</span>
+            </strong>
+            <em>Anytech Medical Service</em>
+          </div>
         </div>
         <nav className="menus">
           {[
@@ -522,7 +526,7 @@ export default function App() {
 
       <div className="workspace">
         <aside className="dicom-explorer">
-          <div className="explorer-head">DICOM Explorer</div>
+          <div className="explorer-head">Explorador DICOM</div>
           <label className="patient-select">
             <span>Paciente</span>
             <select
@@ -638,10 +642,13 @@ export default function App() {
 
           {!activeTab || !activeStudy ? (
             <div className="empty-stage">
-              <h2>DICOM 2D Viewer</h2>
+              <img className="empty-logo" src="/ams-pacs-logo.png" alt="AMS PACS" />
+              <h2>AMS Universal</h2>
+              <p className="tagline">Cada exame, em foco.</p>
               <p>
-                Abra uma série no <strong>DICOM Explorer</strong> (duplo clique ou arrastar), ou
-                importe ficheiros DICOM.
+                Workstation DICOM profissional. Abra uma série no{' '}
+                <strong>DICOM Explorer</strong> (duplo clique ou arrastar) ou importe ficheiros
+                locais.
               </p>
               <div className="empty-actions">
                 <button
@@ -651,7 +658,7 @@ export default function App() {
                     if (s) openSeries(s, s.series[0].id, 'new')
                   }}
                 >
-                  Abrir primeiro estudo demo
+                  Abrir estudo demo
                 </button>
                 <button onClick={() => fileRef.current?.click()}>Importar DICOM</button>
               </div>
@@ -819,7 +826,8 @@ export default function App() {
                   </div>
                 </div>
                 <p className="note">
-                  Estilo Weasis · Core Dark. Não é um dispositivo médico certificado.
+                  AMS PACS · Anytech Medical Service. Protótipo de demonstração — não é um
+                  dispositivo médico certificado.
                 </p>
               </aside>
             </div>
