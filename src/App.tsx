@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { AssistantPanel } from './components/AssistantPanel'
 import { Viewport } from './components/Viewport'
 import { loadDicomFiles } from './lib/dicomLoader'
 import {
@@ -67,6 +68,7 @@ export default function App() {
   const [lang, setLang] = useState<Lang>(() => detectLang())
   const [status, setStatus] = useState(() => t(detectLang(), 'statusDemo'))
   const [menuOpen, setMenuOpen] = useState<string | null>(null)
+  const [aiOpen, setAiOpen] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
 
   const tr = (key: MsgKey, vars?: Record<string, string | number>) => t(lang, key, vars)
@@ -412,6 +414,16 @@ export default function App() {
                 action: () => setLanguage(l.id),
               })),
             },
+            {
+              id: 'ai',
+              label: tr('menuAi'),
+              items: [
+                {
+                  label: tr('aiTitle'),
+                  action: () => setAiOpen(true),
+                },
+              ],
+            },
           ].map((menu) => (
             <div key={menu.id} className="menu">
               <button
@@ -453,6 +465,17 @@ export default function App() {
             </button>
           ))}
         </div>
+        <button
+          type="button"
+          className={`ai-launch ${aiOpen ? 'on' : ''}`}
+          onClick={(e) => {
+            e.stopPropagation()
+            setAiOpen((v) => !v)
+          }}
+          title={tr('menuAi')}
+        >
+          {tr('ai')}
+        </button>
         <div className="status-line">{status}</div>
       </header>
 
@@ -890,6 +913,20 @@ export default function App() {
           )}
         </section>
       </div>
+
+      <AssistantPanel
+        lang={lang}
+        open={aiOpen}
+        onClose={() => setAiOpen(false)}
+        labels={{
+          title: tr('aiTitle'),
+          subtitle: tr('aiSubtitle'),
+          placeholder: tr('aiPlaceholder'),
+          send: tr('aiSend'),
+          disclaimer: tr('aiDisclaimer'),
+          suggestions: tr('aiSuggestions'),
+        }}
+      />
     </div>
   )
 

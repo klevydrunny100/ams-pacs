@@ -181,6 +181,28 @@ input {
   color: #b8fffb;
 }
 
+.ai-launch {
+  margin-left: 0.45rem;
+  min-width: 42px;
+  padding: 0.32rem 0.7rem;
+  border: 1px solid rgba(0, 165, 158, 0.45);
+  border-radius: 8px;
+  background: linear-gradient(180deg, rgba(0, 165, 158, 0.22), rgba(11, 58, 103, 0.35));
+  color: #b8fffb;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  flex-shrink: 0;
+}
+
+.ai-launch:hover,
+.ai-launch.on {
+  border-color: var(--focus);
+  background: linear-gradient(180deg, rgba(0, 196, 187, 0.35), rgba(11, 58, 103, 0.5));
+  color: #fff;
+}
+
 .status-line {
   margin-left: 0.55rem;
   color: var(--muted);
@@ -188,11 +210,178 @@ input {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 36vw;
+  max-width: 28vw;
   padding: 0.3rem 0.65rem;
   border: 1px solid var(--line);
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.02);
+}
+
+.ai-panel {
+  position: fixed;
+  top: 60px;
+  right: 12px;
+  width: min(360px, calc(100vw - 24px));
+  height: min(560px, calc(100vh - 80px));
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  background:
+    linear-gradient(165deg, rgba(18, 28, 40, 0.98), rgba(8, 14, 22, 0.98));
+  border: 1px solid rgba(0, 165, 158, 0.35);
+  border-radius: 14px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+}
+
+.ai-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 0.95rem 0.65rem;
+  border-bottom: 1px solid var(--line);
+  background: linear-gradient(90deg, rgba(11, 58, 103, 0.45), rgba(0, 165, 158, 0.12));
+}
+
+.ai-head strong {
+  display: block;
+  font-size: 13px;
+  letter-spacing: 0.03em;
+}
+
+.ai-head span {
+  display: block;
+  margin-top: 0.2rem;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.ai-close {
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--btn);
+  cursor: pointer;
+  font-size: 16px;
+  line-height: 1;
+  color: var(--muted);
+}
+
+.ai-close:hover {
+  color: var(--text);
+  background: var(--btn-hover);
+}
+
+.ai-suggestions {
+  padding: 0.55rem 0.85rem 0.35rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+}
+
+.ai-suggestions em {
+  display: block;
+  font-style: normal;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 0.35rem;
+}
+
+.ai-suggestions > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.ai-suggestions button {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text);
+  padding: 0.22rem 0.55rem;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.ai-suggestions button:hover {
+  border-color: rgba(0, 165, 158, 0.55);
+  background: var(--teal-dim);
+}
+
+.ai-messages {
+  flex: 1;
+  overflow: auto;
+  padding: 0.75rem 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.ai-bubble {
+  max-width: 92%;
+  padding: 0.55rem 0.7rem;
+  border-radius: 12px;
+  line-height: 1.45;
+  font-size: 12px;
+  white-space: pre-wrap;
+}
+
+.ai-bubble.assistant {
+  align-self: flex-start;
+  background: rgba(11, 58, 103, 0.45);
+  border: 1px solid rgba(110, 182, 232, 0.2);
+}
+
+.ai-bubble.user {
+  align-self: flex-end;
+  background: rgba(0, 165, 158, 0.22);
+  border: 1px solid rgba(0, 165, 158, 0.35);
+}
+
+.ai-input {
+  display: flex;
+  gap: 0.4rem;
+  padding: 0.55rem 0.75rem 0.35rem;
+  border-top: 1px solid var(--line);
+}
+
+.ai-input input {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.25);
+  padding: 0.45rem 0.6rem;
+  outline: none;
+}
+
+.ai-input input:focus {
+  border-color: var(--focus);
+}
+
+.ai-input button {
+  border: 1px solid rgba(0, 165, 158, 0.45);
+  border-radius: 8px;
+  background: rgba(0, 165, 158, 0.28);
+  color: #b8fffb;
+  padding: 0.45rem 0.7rem;
+  cursor: pointer;
+  font-weight: 650;
+}
+
+.ai-input button:hover {
+  background: rgba(0, 196, 187, 0.4);
+  color: #fff;
+}
+
+.ai-disclaimer {
+  margin: 0;
+  padding: 0 0.85rem 0.7rem;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.4;
 }
 
 .toolbar-row {
@@ -464,9 +653,11 @@ input {
   width: min(420px, 86vw);
   height: auto;
   margin: 0 auto 0.4rem;
-  border-radius: 12px;
-  background: #fff;
-  padding: 0.75rem 1rem;
+  border-radius: 0;
+  background: transparent;
+  padding: 0;
+  object-fit: contain;
+  filter: drop-shadow(0 8px 28px rgba(0, 0, 0, 0.35));
 }
 
 .empty-stage h2 {

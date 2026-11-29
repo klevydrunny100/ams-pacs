@@ -78,6 +78,15 @@ const dict = {
     ctxInvert: 'Invert',
     annotatePrompt: 'Texto da anotação:',
     langChanged: 'Idioma: {lang}',
+    ai: 'IA',
+    aiTitle: 'AMS Assistant',
+    aiSubtitle: 'Guia de ferramentas e navegação',
+    aiPlaceholder: 'Pergunte como usar uma ferramenta…',
+    aiSend: 'Enviar',
+    aiSuggestions: 'Sugestões',
+    aiDisclaimer:
+      'Assistente de produto — não faz diagnóstico. Validação clínica por profissionais de saúde.',
+    menuAi: 'Assistente IA',
   },
   en: {
     statusDemo: 'AMS Universal · demonstration data',
@@ -150,6 +159,15 @@ const dict = {
     ctxInvert: 'Invert',
     annotatePrompt: 'Annotation text:',
     langChanged: 'Language: {lang}',
+    ai: 'AI',
+    aiTitle: 'AMS Assistant',
+    aiSubtitle: 'Tool and navigation guide',
+    aiPlaceholder: 'Ask how to use a tool…',
+    aiSend: 'Send',
+    aiSuggestions: 'Suggestions',
+    aiDisclaimer:
+      'Product assistant — not for diagnosis. Clinical validation by healthcare professionals.',
+    menuAi: 'AI Assistant',
   },
   fr: {
     statusDemo: 'AMS Universal · données de démonstration',
@@ -222,6 +240,15 @@ const dict = {
     ctxInvert: 'Inverser',
     annotatePrompt: 'Texte de l’annotation :',
     langChanged: 'Langue : {lang}',
+    ai: 'IA',
+    aiTitle: 'AMS Assistant',
+    aiSubtitle: 'Guide des outils et de la navigation',
+    aiPlaceholder: 'Demandez comment utiliser un outil…',
+    aiSend: 'Envoyer',
+    aiSuggestions: 'Suggestions',
+    aiDisclaimer:
+      'Assistant produit — pas de diagnostic. Validation clinique par des professionnels de santé.',
+    menuAi: 'Assistant IA',
   },
 } as const
 
