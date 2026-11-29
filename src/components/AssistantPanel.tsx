@@ -1,10 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import {
-  SUGGESTIONS,
-  answerAssistant,
-  greeting,
-  type ChatMessage,
-} from '../lib/assistant'
+import { askAi } from '../lib/aiChat'
+import { SUGGESTIONS, greeting, type ChatMessage } from '../lib/assistant'
 import type { Lang } from '../lib/i18n'
 
 interface Props {
@@ -18,14 +14,29 @@ interface Props {
     send: string
     disclaimer: string
     suggestions: string
+    thinking: string
   }
+}
+
+function formatChatText(text: string) {
+  // Light markdown: **bold**, line breaks
+  const parts = text.split(/(\*\*[^*]+\*\*|\n)/g)
+  return parts.map((part, i) => {
+    if (part === '\n') return <br key={i} />
+    if (part.startsWith('**') && part.endsWith('**')) {
+      return <strong key={i}>{part.slice(2, -2)}</strong>
+    }
+    return <span key={i}>{part}</span>
+  })
 }
 
 export function AssistantPanel({ lang, open, onClose, labels }: Props) {
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [input, setInput] = useState('')
+  const [busy, setBusy] = useState(false)
   const listRef = useRef<HTMLDivElement>(null)
   const seeded = useRef<Lang | null>(null)
+  const abortRef = useRef(0)
 
   useEffect(() => {
     if (!open) return
@@ -42,21 +53,44 @@ export function AssistantPanel({ lang, open, onClose, labels }: Props) {
 
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' })
-  }, [messages, open])
+  }, [messages, open, busy])
 
   if (!open) return null
 
-  const send = (text: string) => {
+  const send = async (text: string) => {
     const q = text.trim()
-    if (!q) return
+    if (!q || busy) return
+    const prior = messages
     const userMsg: ChatMessage = { id: crypto.randomUUID(), role: 'user', text: q }
-    const reply: ChatMessage = {
-      id: crypto.randomUUID(),
-      role: 'assistant',
-      text: answerAssistant(lang, q),
-    }
-    setMessages((prev) => [...prev, userMsg, reply])
+    setMessages([...prior, userMsg])
     setInput('')
+    setBusy(true)
+    const ticket = ++abortRef.current
+    try {
+      const answer = await askAi(lang, prior, q)
+      if (ticket !== abortRef.current) return
+      setMessages((prev) => [
+        ...prev,
+        { id: crypto.randomUUID(), role: 'assistant', text: answer },
+      ])
+    } catch {
+      if (ticket !== abortRef.current) return
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: crypto.randomUUID(),
+          role: 'assistant',
+          text:
+            lang === 'pt'
+              ? 'Não consegui contactar a IA agora. Tente novamente dentro de momentos.'
+              : lang === 'fr'
+                ? 'Impossible de joindre l’IA pour le moment. Réessayez bientôt.'
+                : 'Could not reach the AI right now. Please try again in a moment.',
+        },
+      ])
+    } finally {
+      if (ticket === abortRef.current) setBusy(false)
+    }
   }
 
   return (
@@ -75,7 +109,7 @@ export function AssistantPanel({ lang, open, onClose, labels }: Props) {
         <em>{labels.suggestions}</em>
         <div>
           {SUGGESTIONS[lang].map((s) => (
-            <button key={s} type="button" onClick={() => send(s)}>
+            <button key={s} type="button" disabled={busy} onClick={() => void send(s)}>
               {s}
             </button>
           ))}
@@ -85,24 +119,28 @@ export function AssistantPanel({ lang, open, onClose, labels }: Props) {
       <div className="ai-messages" ref={listRef}>
         {messages.map((m) => (
           <div key={m.id} className={`ai-bubble ${m.role}`}>
-            {m.text}
+            {formatChatText(m.text)}
           </div>
         ))}
+        {busy && <div className="ai-bubble assistant thinking">{labels.thinking}</div>}
       </div>
 
       <form
         className="ai-input"
         onSubmit={(e) => {
           e.preventDefault()
-          send(input)
+          void send(input)
         }}
       >
         <input
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder={labels.placeholder}
+          disabled={busy}
         />
-        <button type="submit">{labels.send}</button>
+        <button type="submit" disabled={busy || !input.trim()}>
+          {labels.send}
+        </button>
       </form>
       <p className="ai-disclaimer">{labels.disclaimer}</p>
     </aside>

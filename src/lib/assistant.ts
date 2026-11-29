@@ -153,9 +153,9 @@ const FAQ: Faq[] = [
 ]
 
 const GREETING: Record<Lang, string> = {
-  pt: 'Olá — sou o AMS Assistant. Pergunte como usar W/L, zoom, medidas, importar DICOM, layouts ou idiomas. Não substituo validação clínica.',
-  en: 'Hi — I am AMS Assistant. Ask how to use W/L, zoom, measurements, DICOM import, layouts or languages. I do not replace clinical validation.',
-  fr: 'Bonjour — je suis AMS Assistant. Demandez W/L, zoom, mesures, import DICOM, dispositions ou langues. Je ne remplace pas la validation clinique.',
+  pt: 'Olá — sou o AMS Assistant com IA. Pode perguntar o que quiser: ferramentas do AMS PACS, DICOM, ou qualquer outro tema. Em medicina não faço diagnóstico — isso fica com profissionais de saúde.',
+  en: 'Hi — I am AMS Assistant with AI. Ask me anything: AMS PACS tools, DICOM, or any other topic. I do not give clinical diagnoses — that stays with healthcare professionals.',
+  fr: 'Bonjour — je suis AMS Assistant avec IA. Posez n’importe quelle question : outils AMS PACS, DICOM, ou tout autre sujet. Je ne pose pas de diagnostic clinique.',
 }
 
 const FALLBACK: Record<Lang, string> = {
@@ -199,7 +199,22 @@ export function answerAssistant(lang: Lang, question: string): string {
 }
 
 export const SUGGESTIONS: Record<Lang, string[]> = {
-  pt: ['Como uso W/L?', 'Como medir?', 'Como importar DICOM?', 'O que é o Sync?'],
-  en: ['How do I use W/L?', 'How do I measure?', 'How do I import DICOM?', 'What is Sync?'],
-  fr: ['Comment utiliser W/L ?', 'Comment mesurer ?', 'Comment importer DICOM ?', 'Qu’est-ce que Sync ?'],
+  pt: [
+    'Como uso W/L?',
+    'Explica o que é DICOM',
+    'Qual a capital de Portugal?',
+    'Ajuda-me a comparar layouts 1×2 e 2×2',
+  ],
+  en: [
+    'How do I use W/L?',
+    'Explain what DICOM is',
+    'What is the capital of Portugal?',
+    'Help me compare 1×2 and 2×2 layouts',
+  ],
+  fr: [
+    'Comment utiliser W/L ?',
+    'Explique ce qu’est le DICOM',
+    'Quelle est la capitale du Portugal ?',
+    'Compare les layouts 1×2 et 2×2',
+  ],
 }

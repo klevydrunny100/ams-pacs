@@ -1186,6 +1186,7 @@ export default function App() {
           send: tr('aiSend'),
           disclaimer: tr('aiDisclaimer'),
           suggestions: tr('aiSuggestions'),
+          thinking: tr('aiThinking'),
         }}
       />
     </div>

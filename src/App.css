@@ -355,6 +355,22 @@ input {
   border: 1px solid rgba(0, 165, 158, 0.35);
 }
 
+.ai-bubble.thinking {
+  opacity: 0.85;
+  font-style: italic;
+  animation: ai-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes ai-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
 .ai-input {
   display: flex;
   gap: 0.4rem;
