@@ -143,11 +143,11 @@ const FAQ: Faq[] = [
     },
   },
   {
-    keys: ['export', 'png', 'partilh', 'share', 'whatsapp', 'gmail'],
+    keys: ['export', 'png', 'partilh', 'share', 'whatsapp', 'gmail', 'telegram', 'email'],
     answer: {
-      pt: 'Exportar vista (PNG) está em Ficheiro → Exportar. Partilha WhatsApp/Gmail com anonimização faz parte das fases seguintes do produto.',
-      en: 'Export view (PNG) is under File → Export. WhatsApp/Gmail sharing with anonymization is planned in later phases.',
-      fr: 'Exporter la vue (PNG) : Fichier → Exporter. Le partage WhatsApp/Gmail avec anonymisation arrive dans les prochaines phases.',
+      pt: 'Use Partilhar na barra (ou Ficheiro): WhatsApp, Telegram, Email, copiar texto, ou «Partilhar…» para o menu nativo do sistema. A imagem PNG é descarregada; ative Anonimizar dados antes de enviar.',
+      en: 'Use Share on the toolbar (or File): WhatsApp, Telegram, Email, copy text, or “Share…” for the system sheet. The PNG is downloaded; enable Anonymize data before sending.',
+      fr: 'Utilisez Partager dans la barre (ou Fichier) : WhatsApp, Telegram, E-mail, copier, ou « Partager… » pour le menu système. Le PNG est téléchargé ; activez Anonymiser avant l’envoi.',
     },
   },
 ]

@@ -13,6 +13,14 @@ import {
 import { buildDemoStudies } from './lib/phantoms'
 import { buildHistogram, displayName, formatDicomDate, formatDicomTime } from './lib/render'
 import {
+  buildShareText,
+  copyText,
+  openEmail,
+  openTelegram,
+  openWhatsApp,
+  shareWithApps,
+} from './lib/share'
+import {
   WL_PRESETS,
   defaultViewport,
   type LayoutId,
@@ -91,6 +99,7 @@ export default function App() {
     return DEFAULT_UI_ZOOM
   })
   const [tbMenu, setTbMenu] = useState<string | null>(null)
+  const [shareAnon, setShareAnon] = useState(true)
   const fileRef = useRef<HTMLInputElement>(null)
 
   const tr = (key: MsgKey, vars?: Record<string, string | number>) => t(lang, key, vars)
@@ -345,6 +354,72 @@ export default function App() {
   const activePane = activeTab?.panes[activeTab.activePane]
   const activeSeries = activeStudy?.series.find((s) => s.id === activePane?.seriesId)
 
+  const getShareContext = () => {
+    const canvas = document.querySelector('.viewport.active canvas') as HTMLCanvasElement | null
+    if (!canvas || !activeStudy || !activeSeries) return null
+    const text = buildShareText({
+      lang,
+      modality: activeSeries.modality,
+      studyDesc: activeStudy.studyDescription,
+      seriesDesc: activeSeries.seriesDescription,
+      institution: activeStudy.institution,
+      anonymize: shareAnon,
+      patientLabel: displayName(activeStudy.patientName),
+    })
+    return {
+      canvas,
+      text,
+      title: 'AMS PACS',
+      fileName: `ams-pacs-${shareAnon ? 'anon' : 'view'}-${Date.now()}.png`,
+    }
+  }
+
+  const shareNative = async () => {
+    const ctx = getShareContext()
+    if (!ctx) {
+      setStatus(tr('shareNeedView'))
+      return
+    }
+    try {
+      const result = await shareWithApps({
+        title: ctx.title,
+        text: ctx.text,
+        fileName: ctx.fileName,
+        canvas: ctx.canvas,
+      })
+      if (result === 'cancelled') setStatus(tr('shareCancelled'))
+      else setStatus(tr('shareOk'))
+    } catch {
+      setStatus(tr('shareNeedView'))
+    }
+    setTbMenu(null)
+  }
+
+  const shareVia = async (channel: 'whatsapp' | 'telegram' | 'email' | 'copy') => {
+    const ctx = getShareContext()
+    if (!ctx) {
+      setStatus(tr('shareNeedView'))
+      return
+    }
+    if (channel === 'copy') {
+      await copyText(ctx.text)
+      setStatus(tr('shareCopied'))
+      setTbMenu(null)
+      return
+    }
+    // Download PNG so it can be attached in WhatsApp / Telegram / Email
+    const a = document.createElement('a')
+    a.href = ctx.canvas.toDataURL('image/png')
+    a.download = ctx.fileName
+    a.click()
+
+    if (channel === 'whatsapp') openWhatsApp(ctx.text)
+    else if (channel === 'telegram') openTelegram(ctx.text)
+    else if (channel === 'email') openEmail(ctx.title, ctx.text)
+    setStatus(tr('shareOk'))
+    setTbMenu(null)
+  }
+
   const mouseTools: { id: Tool; label: string; key: string }[] = [
     { id: 'wl', label: tr('toolWl'), key: 'W' },
     { id: 'pan', label: tr('toolPan'), key: 'T' },
@@ -454,6 +529,10 @@ export default function App() {
               items: [
                 { label: tr('importDicom'), action: () => fileRef.current?.click() },
                 { label: tr('exportPng'), action: exportView },
+                { label: tr('shareNative'), action: () => void shareNative() },
+                { label: tr('shareWhatsApp'), action: () => void shareVia('whatsapp') },
+                { label: tr('shareTelegram'), action: () => void shareVia('telegram') },
+                { label: tr('shareEmail'), action: () => void shareVia('email') },
                 {
                   label: tr('closeTab'),
                   action: () => {
@@ -615,6 +694,40 @@ export default function App() {
           <button title={tr('exportPng')} onClick={exportView} disabled={!activeTab}>
             {tr('export')}
           </button>
+          <div className="tb-flyout">
+            <button
+              type="button"
+              className={`tb-menu-btn ${tbMenu === 'share' ? 'on' : ''}`}
+              disabled={!activeTab}
+              title={tr('share')}
+              onClick={(e) => {
+                e.stopPropagation()
+                toggleTb('share')
+              }}
+            >
+              <span className="tb-label">{tr('share')}</span>
+              <span className="tb-caret" aria-hidden>
+                ▾
+              </span>
+            </button>
+            {tbMenu === 'share' && (
+              <div className="tb-dropdown" onClick={(e) => e.stopPropagation()}>
+                <label className="share-anon">
+                  <input
+                    type="checkbox"
+                    checked={shareAnon}
+                    onChange={(e) => setShareAnon(e.target.checked)}
+                  />
+                  {tr('shareAnon')}
+                </label>
+                <button onClick={() => void shareNative()}>{tr('shareNative')}</button>
+                <button onClick={() => void shareVia('whatsapp')}>{tr('shareWhatsApp')}</button>
+                <button onClick={() => void shareVia('telegram')}>{tr('shareTelegram')}</button>
+                <button onClick={() => void shareVia('email')}>{tr('shareEmail')}</button>
+                <button onClick={() => void shareVia('copy')}>{tr('shareCopy')}</button>
+              </div>
+            )}
+          </div>
           <input
             ref={fileRef}
             type="file"

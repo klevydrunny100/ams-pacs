@@ -548,6 +548,22 @@ input {
   border-top: 1px solid var(--line);
 }
 
+.share-anon {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.45rem 0.65rem 0.55rem;
+  margin-bottom: 0.15rem;
+  border-bottom: 1px solid var(--line);
+  color: var(--text);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.share-anon input {
+  accent-color: var(--teal);
+}
+
 .toolbar-row button {
   padding: 0.38rem 0.7rem;
   background: var(--btn);
