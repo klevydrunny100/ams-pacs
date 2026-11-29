@@ -75,13 +75,11 @@ export default function App() {
   const [infoOpen, setInfoOpen] = useState(false)
   const [cineFps, setCineFps] = useState(8)
   const [crosshair, setCrosshair] = useState<{ x: number; y: number } | null>(null)
-  const DEFAULT_UI_ZOOM = 1.15
+  const DEFAULT_UI_ZOOM = 1
   const [uiZoom, setUiZoom] = useState(() => {
     try {
       const raw = Number(localStorage.getItem('ams.uiZoom'))
-      // Migrate oversized/undersized defaults to the new comfortable size
-      if (raw === 1 || raw === 1.35) return DEFAULT_UI_ZOOM
-      if (Number.isFinite(raw) && raw >= 0.9 && raw <= 1.9) return raw
+      if (Number.isFinite(raw) && raw >= 0.75 && raw <= 1.75) return raw
     } catch {
       /* ignore */
     }
@@ -92,10 +90,10 @@ export default function App() {
 
   const tr = (key: MsgKey, vars?: Record<string, string | number>) => t(lang, key, vars)
 
-  const UI_ZOOM_STEPS = [1, 1.15, 1.25, 1.35, 1.5, 1.65, 1.8]
+  const UI_ZOOM_STEPS = [0.85, 1, 1.1, 1.25, 1.4, 1.55, 1.7]
 
   const applyUiZoom = (next: number) => {
-    const clamped = Math.max(0.9, Math.min(1.9, Math.round(next * 100) / 100))
+    const clamped = Math.max(0.75, Math.min(1.75, Math.round(next * 100) / 100))
     setUiZoom(clamped)
     try {
       localStorage.setItem('ams.uiZoom', String(clamped))
