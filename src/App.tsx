@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { AssistantPanel } from './components/AssistantPanel'
 import { Viewport } from './components/Viewport'
 import { loadDicomFiles } from './lib/dicomLoader'
@@ -75,9 +75,39 @@ export default function App() {
   const [infoOpen, setInfoOpen] = useState(false)
   const [cineFps, setCineFps] = useState(8)
   const [crosshair, setCrosshair] = useState<{ x: number; y: number } | null>(null)
+  const [uiZoom, setUiZoom] = useState(() => {
+    try {
+      const raw = Number(localStorage.getItem('ams.uiZoom'))
+      if (Number.isFinite(raw) && raw >= 0.75 && raw <= 1.75) return raw
+    } catch {
+      /* ignore */
+    }
+    return 1
+  })
   const fileRef = useRef<HTMLInputElement>(null)
 
   const tr = (key: MsgKey, vars?: Record<string, string | number>) => t(lang, key, vars)
+
+  const UI_ZOOM_STEPS = [0.85, 1, 1.1, 1.25, 1.4, 1.55, 1.7]
+
+  const applyUiZoom = (next: number) => {
+    const clamped = Math.max(0.75, Math.min(1.75, Math.round(next * 100) / 100))
+    setUiZoom(clamped)
+    try {
+      localStorage.setItem('ams.uiZoom', String(clamped))
+    } catch {
+      /* ignore */
+    }
+  }
+
+  const bumpUiZoom = (dir: 1 | -1) => {
+    const idx = UI_ZOOM_STEPS.reduce(
+      (best, step, i) => (Math.abs(step - uiZoom) < Math.abs(UI_ZOOM_STEPS[best] - uiZoom) ? i : best),
+      0,
+    )
+    const next = UI_ZOOM_STEPS[Math.max(0, Math.min(UI_ZOOM_STEPS.length - 1, idx + dir))]
+    applyUiZoom(next)
+  }
 
   const setLanguage = (next: Lang) => {
     setLang(next)
@@ -93,6 +123,24 @@ export default function App() {
   useEffect(() => {
     document.documentElement.lang = lang === 'pt' ? 'pt' : lang
   }, [lang])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey)) return
+      if (e.key === '=' || e.key === '+') {
+        e.preventDefault()
+        bumpUiZoom(1)
+      } else if (e.key === '-') {
+        e.preventDefault()
+        bumpUiZoom(-1)
+      } else if (e.key === '0') {
+        e.preventDefault()
+        applyUiZoom(1)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [uiZoom])
 
   const patients = useMemo(() => {
     const map = new Map<string, { key: string; name: string; id: string; studies: Study[] }>()
@@ -356,6 +404,7 @@ export default function App() {
   return (
     <div
       className="weasis-app"
+      style={{ zoom: uiZoom } as CSSProperties}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault()
@@ -418,6 +467,9 @@ export default function App() {
                     }
                   },
                 },
+                { label: tr('uiZoomIn'), action: () => bumpUiZoom(1) },
+                { label: tr('uiZoomOut'), action: () => bumpUiZoom(-1) },
+                { label: tr('uiZoomReset'), action: () => applyUiZoom(1) },
                 { label: tr('layout', { id: '1×1' }), action: () => changeLayout('1x1') },
                 { label: tr('layout', { id: '1×2' }), action: () => changeLayout('1x2') },
                 { label: tr('layout', { id: '1×3' }), action: () => changeLayout('1x3') },
@@ -494,6 +546,17 @@ export default function App() {
               {l.native}
             </button>
           ))}
+        </div>
+        <div className="ui-zoom" onClick={(e) => e.stopPropagation()} title={tr('uiZoom')}>
+          <button type="button" onClick={() => bumpUiZoom(-1)} title={`${tr('uiZoomOut')} (Ctrl+-)`}>
+            A−
+          </button>
+          <button type="button" className="ui-zoom-value" onClick={() => applyUiZoom(1)} title={tr('uiZoomReset')}>
+            {Math.round(uiZoom * 100)}%
+          </button>
+          <button type="button" onClick={() => bumpUiZoom(1)} title={`${tr('uiZoomIn')} (Ctrl+=)`}>
+            A+
+          </button>
         </div>
         <button
           type="button"

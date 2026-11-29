@@ -136,6 +136,43 @@ input {
   background: rgba(255, 255, 255, 0.02);
 }
 
+.ui-zoom {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 0.45rem;
+  padding: 2px;
+  border: 1px solid rgba(0, 165, 158, 0.35);
+  border-radius: 8px;
+  background: rgba(0, 165, 158, 0.08);
+  flex-shrink: 0;
+}
+
+.ui-zoom button {
+  min-width: 34px;
+  padding: 0.32rem 0.45rem;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.ui-zoom button:hover {
+  background: var(--teal-dim);
+  color: #b8fffb;
+}
+
+.ui-zoom .ui-zoom-value {
+  min-width: 52px;
+  color: #b8fffb;
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+}
+
 .lang-switch button {
   min-width: 36px;
   padding: 0.28rem 0.45rem;

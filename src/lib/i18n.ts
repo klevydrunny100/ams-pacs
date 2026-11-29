@@ -100,6 +100,10 @@ const dict = {
     aiDisclaimer:
       'Assistente de produto — não faz diagnóstico. Validação clínica por profissionais de saúde.',
     menuAi: 'Assistente IA',
+    uiZoom: 'Zoom UI',
+    uiZoomIn: 'Aumentar interface',
+    uiZoomOut: 'Diminuir interface',
+    uiZoomReset: 'Zoom interface 100%',
   },
   en: {
     statusDemo: 'AMS PACS · demonstration data',
@@ -194,6 +198,10 @@ const dict = {
     aiDisclaimer:
       'Product assistant — not for diagnosis. Clinical validation by healthcare professionals.',
     menuAi: 'AI Assistant',
+    uiZoom: 'UI Zoom',
+    uiZoomIn: 'Enlarge interface',
+    uiZoomOut: 'Shrink interface',
+    uiZoomReset: 'Interface zoom 100%',
   },
   fr: {
     statusDemo: 'AMS PACS · données de démonstration',
@@ -288,6 +296,10 @@ const dict = {
     aiDisclaimer:
       'Assistant produit — pas de diagnostic. Validation clinique par des professionnels de santé.',
     menuAi: 'Assistant IA',
+    uiZoom: 'Zoom UI',
+    uiZoomIn: 'Agrandir l’interface',
+    uiZoomOut: 'Réduire l’interface',
+    uiZoomReset: 'Zoom interface 100 %',
   },
 } as const
 
