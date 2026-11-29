@@ -171,11 +171,13 @@ export function drawMeasurements(
 
   const all = draft ? [...measurements, draft] : measurements
   ctx.save()
-  ctx.lineWidth = 1.5 * dpr
+  ctx.lineWidth = 1.75 * dpr
   ctx.font = `${12 * dpr}px "IBM Plex Mono", monospace`
   for (const m of all) {
     ctx.strokeStyle = '#5eead4'
-    ctx.fillStyle = '#5eead4'
+    ctx.fillStyle = '#ecfeff'
+    ctx.shadowColor = 'rgba(0,0,0,0.85)'
+    ctx.shadowBlur = 4 * dpr
     if (m.type === 'probe' && m.points[0]) {
       const p = toCanvas(m.points[0])
       ctx.beginPath()
