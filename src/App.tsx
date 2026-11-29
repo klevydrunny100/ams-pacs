@@ -79,6 +79,11 @@ export default function App() {
   const [uiZoom, setUiZoom] = useState(() => {
     try {
       const raw = Number(localStorage.getItem('ams.uiZoom'))
+      // Restore previous defaults forced by earlier experiments
+      if (raw === 1.15 || raw === 1.35) {
+        localStorage.setItem('ams.uiZoom', String(DEFAULT_UI_ZOOM))
+        return DEFAULT_UI_ZOOM
+      }
       if (Number.isFinite(raw) && raw >= 0.75 && raw <= 1.75) return raw
     } catch {
       /* ignore */
