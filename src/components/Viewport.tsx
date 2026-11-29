@@ -4,6 +4,9 @@ import {
   canvasToImage,
   distanceMm,
   drawMeasurements,
+  ellipseAreaMm2,
+  meanHuInRect,
+  rectAreaMm2,
   renderFrame,
   sampleHu,
 } from '../lib/render'
@@ -16,6 +19,8 @@ interface Props {
   active: boolean
   measurements: Measurement[]
   showAnnotations: boolean
+  crosshair?: { x: number; y: number } | null
+  onCrosshair?: (p: { x: number; y: number } | null) => void
   overlay: {
     patientName: string
     patientId: string
@@ -47,6 +52,8 @@ export function Viewport({
   active,
   measurements,
   showAnnotations,
+  crosshair,
+  onCrosshair,
   overlay,
   onActivate,
   onViewportChange,
@@ -69,19 +76,122 @@ export function Viewport({
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const draftRef = useRef<Measurement | null>(null)
   const dragRef = useRef<{
-    mode: 'wl' | 'zoom' | 'pan' | 'rotate'
+    mode: 'wl' | 'zoom' | 'pan' | 'rotate' | 'roi'
     x: number
     y: number
     viewport: ViewportState
+    startImg?: { x: number; y: number }
   } | null>(null)
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
+  const [loupe, setLoupe] = useState<{
+    cx: number
+    cy: number
+    imgX: number
+    imgY: number
+  } | null>(null)
 
   const paint = () => {
     const canvas = canvasRef.current
     if (!canvas) return
     renderFrame(canvas, frame, viewport)
     drawMeasurements(canvas, frame, viewport, measurements, draftRef.current)
+
+    if (crosshair || tool === 'crosshair') {
+      const ctx = canvas.getContext('2d')
+      if (ctx) {
+        const dpr = window.devicePixelRatio || 1
+        const pt = crosshair
+        if (pt) {
+          const w = canvas.width
+          const h = canvas.height
+          const fit = Math.min(w / frame.columns, h / frame.rows)
+          const scale = fit * viewport.scale
+          let lx = (pt.x - frame.columns / 2) * (viewport.hflip ? -scale : scale)
+          let ly = (pt.y - frame.rows / 2) * (viewport.vflip ? -scale : scale)
+          const rad = (viewport.rotation * Math.PI) / 180
+          const rx = lx * Math.cos(rad) - ly * Math.sin(rad)
+          const ry = lx * Math.sin(rad) + ly * Math.cos(rad)
+          const cx = rx + w / 2 + viewport.translation.x * dpr
+          const cy = ry + h / 2 + viewport.translation.y * dpr
+          ctx.save()
+          ctx.strokeStyle = 'rgba(0, 196, 187, 0.85)'
+          ctx.lineWidth = 1 * dpr
+          ctx.setLineDash([6 * dpr, 4 * dpr])
+          ctx.beginPath()
+          ctx.moveTo(0, cy)
+          ctx.lineTo(w, cy)
+          ctx.moveTo(cx, 0)
+          ctx.lineTo(cx, h)
+          ctx.stroke()
+          ctx.restore()
+        }
+      }
+    }
+
+    if (loupe && tool === 'magnifier') {
+      const ctx = canvas.getContext('2d')
+      if (ctx) {
+        const dpr = window.devicePixelRatio || 1
+        const r = 56 * dpr
+        const zoom = 3
+        const src = Math.max(8, Math.floor((r * 2) / zoom / dpr))
+        ctx.save()
+        ctx.beginPath()
+        ctx.arc(loupe.cx, loupe.cy, r, 0, Math.PI * 2)
+        ctx.clip()
+        ctx.fillStyle = '#05080f'
+        ctx.fillRect(loupe.cx - r, loupe.cy - r, r * 2, r * 2)
+        const off = document.createElement('canvas')
+        off.width = frame.columns
+        off.height = frame.rows
+        const octx = off.getContext('2d')
+        if (octx) {
+          // reuse main render by sampling from already painted? Draw raw crop
+          renderFrame(off as unknown as HTMLCanvasElement, frame, {
+            ...viewport,
+            scale: 1,
+            translation: { x: 0, y: 0 },
+            rotation: 0,
+            hflip: false,
+            vflip: false,
+          })
+          // Simpler: draw from frame pixels into loupe
+          const sx = Math.max(0, Math.min(frame.columns - src, Math.floor(loupe.imgX - src / 2)))
+          const sy = Math.max(0, Math.min(frame.rows - src, Math.floor(loupe.imgY - src / 2)))
+          const patch = octx.createImageData(src, src)
+          const yMin = viewport.wl.center - viewport.wl.width / 2
+          for (let y = 0; y < src; y++) {
+            for (let x = 0; x < src; x++) {
+              const v = frame.pixels[(sy + y) * frame.columns + (sx + x)]
+              let g = ((v - yMin) / viewport.wl.width) * 255
+              if (viewport.invert) g = 255 - g
+              g = Math.max(0, Math.min(255, g))
+              const i = (y * src + x) * 4
+              patch.data[i] = g
+              patch.data[i + 1] = g
+              patch.data[i + 2] = g
+              patch.data[i + 3] = 255
+            }
+          }
+          const tmp = document.createElement('canvas')
+          tmp.width = src
+          tmp.height = src
+          tmp.getContext('2d')!.putImageData(patch, 0, 0)
+          ctx.imageSmoothingEnabled = false
+          ctx.drawImage(tmp, loupe.cx - r, loupe.cy - r, r * 2, r * 2)
+        }
+        ctx.restore()
+        ctx.beginPath()
+        ctx.arc(loupe.cx, loupe.cy, r, 0, Math.PI * 2)
+        ctx.strokeStyle = '#00c4bb'
+        ctx.lineWidth = 2 * dpr
+        ctx.stroke()
+      }
+    }
   }
+
+  const paintRef = useRef(paint)
+  paintRef.current = paint
 
   useEffect(() => {
     paint()
@@ -90,14 +200,15 @@ export function Viewport({
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
-    const ro = new ResizeObserver(() => paint())
+    const ro = new ResizeObserver(() => paintRef.current())
     ro.observe(canvas)
     return () => ro.disconnect()
   }, [])
 
   const startDrag = (
-    mode: 'wl' | 'zoom' | 'pan' | 'rotate',
+    mode: 'wl' | 'zoom' | 'pan' | 'rotate' | 'roi',
     e: React.PointerEvent,
+    startImg?: { x: number; y: number },
   ) => {
     dragRef.current = {
       mode,
@@ -108,7 +219,26 @@ export function Viewport({
         translation: { ...viewport.translation },
         wl: { ...viewport.wl },
       },
+      startImg,
     }
+  }
+
+  const finishRoi = (end: { x: number; y: number }, type: 'ellipse' | 'rectangle') => {
+    const start = dragRef.current?.startImg
+    if (!start) return
+    if (Math.hypot(end.x - start.x, end.y - start.y) < 3) return
+    const area = type === 'ellipse' ? ellipseAreaMm2(frame, start, end) : rectAreaMm2(frame, start, end)
+    const mean = meanHuInRect(frame, start, end)
+    onMeasurementsChange([
+      ...measurements,
+      {
+        id: crypto.randomUUID(),
+        type,
+        points: [start, end],
+        value: `${area.toFixed(1)} mm² · μ ${mean.toFixed(0)} HU`,
+      },
+    ])
+    draftRef.current = null
   }
 
   const onPointerDown = (e: React.PointerEvent) => {
@@ -118,19 +248,27 @@ export function Viewport({
     if (!canvas) return
     canvas.setPointerCapture(e.pointerId)
 
-    // Middle button = pan (Weasis default)
     if (e.button === 1) {
       startDrag('pan', e)
       return
     }
 
-    // Right button = context menu
     if (e.button === 2) {
       setMenu({ x: e.clientX, y: e.clientY })
       return
     }
 
     if (e.button !== 0) return
+
+    if (tool === 'crosshair') {
+      const img = canvasToImage(canvas, frame, viewport, e.clientX, e.clientY)
+      onCrosshair?.(img)
+      return
+    }
+
+    if (tool === 'magnifier') {
+      return
+    }
 
     if (tool === 'probe') {
       const img = canvasToImage(canvas, frame, viewport, e.clientX, e.clientY)
@@ -157,6 +295,15 @@ export function Viewport({
         ...measurements,
         { id: crypto.randomUUID(), type: 'text', points: [img], text },
       ])
+      return
+    }
+
+    if (tool === 'ellipse' || tool === 'rectangle') {
+      const img = canvasToImage(canvas, frame, viewport, e.clientX, e.clientY)
+      if (!img) return
+      draftRef.current = { id: crypto.randomUUID(), type: tool, points: [img, img] }
+      startDrag('roi', e, img)
+      paint()
       return
     }
 
@@ -206,6 +353,28 @@ export function Viewport({
     const canvas = canvasRef.current
     if (!canvas) return
 
+    if (tool === 'magnifier') {
+      const rect = canvas.getBoundingClientRect()
+      const dpr = window.devicePixelRatio || 1
+      const img = canvasToImage(canvas, frame, viewport, e.clientX, e.clientY)
+      if (img) {
+        setLoupe({
+          cx: (e.clientX - rect.left) * dpr,
+          cy: (e.clientY - rect.top) * dpr,
+          imgX: img.x,
+          imgY: img.y,
+        })
+      } else {
+        setLoupe(null)
+      }
+      return
+    }
+
+    if (tool === 'crosshair' && e.buttons === 1) {
+      const img = canvasToImage(canvas, frame, viewport, e.clientX, e.clientY)
+      onCrosshair?.(img)
+    }
+
     if (draftRef.current && (tool === 'length' || tool === 'angle')) {
       const img = canvasToImage(canvas, frame, viewport, e.clientX, e.clientY)
       if (img) {
@@ -223,6 +392,15 @@ export function Viewport({
     const dx = e.clientX - drag.x
     const dy = e.clientY - drag.y
     const accel = e.ctrlKey ? (e.shiftKey ? 4 : 2) : 1
+
+    if (drag.mode === 'roi' && drag.startImg && draftRef.current) {
+      const img = canvasToImage(canvas, frame, viewport, e.clientX, e.clientY)
+      if (img) {
+        draftRef.current = { ...draftRef.current, points: [drag.startImg, img] }
+        paint()
+      }
+      return
+    }
 
     if (drag.mode === 'wl') {
       onViewportChange({
@@ -253,7 +431,14 @@ export function Viewport({
     }
   }
 
-  const onPointerUp = () => {
+  const onPointerUp = (e: React.PointerEvent) => {
+    if (dragRef.current?.mode === 'roi' && (tool === 'ellipse' || tool === 'rectangle')) {
+      const canvas = canvasRef.current
+      if (canvas) {
+        const img = canvasToImage(canvas, frame, viewport, e.clientX, e.clientY)
+        if (img) finishRoi(img, tool)
+      }
+    }
     dragRef.current = null
   }
 
@@ -268,7 +453,6 @@ export function Viewport({
       })
       return
     }
-    // Weasis default: wheel = series scroll
     onScrollFrame(e.deltaY > 0 ? 1 : -1)
   }
 
@@ -281,6 +465,9 @@ export function Viewport({
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
+        onPointerLeave={() => {
+          if (tool === 'magnifier') setLoupe(null)
+        }}
         onWheel={onWheel}
         onContextMenu={(e) => e.preventDefault()}
       />

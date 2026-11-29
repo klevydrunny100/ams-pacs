@@ -140,6 +140,56 @@ export function angleDeg(
   return (Math.acos(Math.min(1, Math.max(-1, dot / n))) * 180) / Math.PI
 }
 
+export function rectAreaMm2(
+  frame: DicomFrame,
+  a: { x: number; y: number },
+  b: { x: number; y: number },
+) {
+  const w = Math.abs(b.x - a.x) * frame.pixelSpacing[1]
+  const h = Math.abs(b.y - a.y) * frame.pixelSpacing[0]
+  return w * h
+}
+
+export function ellipseAreaMm2(
+  frame: DicomFrame,
+  a: { x: number; y: number },
+  b: { x: number; y: number },
+) {
+  return rectAreaMm2(frame, a, b) * Math.PI * 0.25
+}
+
+export function meanHuInRect(
+  frame: DicomFrame,
+  a: { x: number; y: number },
+  b: { x: number; y: number },
+) {
+  const x0 = Math.max(0, Math.floor(Math.min(a.x, b.x)))
+  const x1 = Math.min(frame.columns - 1, Math.ceil(Math.max(a.x, b.x)))
+  const y0 = Math.max(0, Math.floor(Math.min(a.y, b.y)))
+  const y1 = Math.min(frame.rows - 1, Math.ceil(Math.max(a.y, b.y)))
+  let sum = 0
+  let n = 0
+  for (let y = y0; y <= y1; y++) {
+    for (let x = x0; x <= x1; x++) {
+      sum += frame.pixels[y * frame.columns + x]
+      n++
+    }
+  }
+  return n ? sum / n : 0
+}
+
+export function buildHistogram(frame: DicomFrame, bins = 64) {
+  const hist = new Array(bins).fill(0)
+  const min = frame.min
+  const max = frame.max === frame.min ? frame.min + 1 : frame.max
+  for (let i = 0; i < frame.pixels.length; i++) {
+    const t = (frame.pixels[i] - min) / (max - min)
+    const b = Math.max(0, Math.min(bins - 1, Math.floor(t * bins)))
+    hist[b]++
+  }
+  return { hist, min, max }
+}
+
 export function drawMeasurements(
   canvas: HTMLCanvasElement,
   frame: DicomFrame,
@@ -176,8 +226,9 @@ export function drawMeasurements(
   for (const m of all) {
     ctx.strokeStyle = '#00c4bb'
     ctx.fillStyle = '#e8fffc'
-    ctx.shadowColor = 'rgba(0,0,0,0.9)'
-    ctx.shadowBlur = 5 * dpr
+    ctx.shadowColor = 'rgba(0,0,0,0.95)'
+    ctx.shadowBlur = 8 * dpr
+    ctx.lineJoin = 'round'
     if (m.type === 'probe' && m.points[0]) {
       const p = toCanvas(m.points[0])
       ctx.beginPath()
@@ -217,6 +268,22 @@ export function drawMeasurements(
     if (m.type === 'text' && m.points[0] && m.text) {
       const p = toCanvas(m.points[0])
       ctx.fillText(m.text, p.x, p.y)
+    }
+    if ((m.type === 'ellipse' || m.type === 'rectangle') && m.points.length >= 2) {
+      const a = toCanvas(m.points[0])
+      const b = toCanvas(m.points[m.points.length - 1])
+      const x = Math.min(a.x, b.x)
+      const y = Math.min(a.y, b.y)
+      const rw = Math.abs(b.x - a.x)
+      const rh = Math.abs(b.y - a.y)
+      ctx.beginPath()
+      if (m.type === 'ellipse') {
+        ctx.ellipse(x + rw / 2, y + rh / 2, rw / 2, rh / 2, 0, 0, Math.PI * 2)
+      } else {
+        ctx.rect(x, y, rw, rh)
+      }
+      ctx.stroke()
+      if (m.value) ctx.fillText(m.value, x + 6 * dpr, y - 6 * dpr)
     }
   }
   ctx.restore()

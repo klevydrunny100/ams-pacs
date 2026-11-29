@@ -55,6 +55,30 @@ const FAQ: Faq[] = [
     },
   },
   {
+    keys: ['elipse', 'ellipse', 'retang', 'rectang', 'roi', 'area', 'área'],
+    answer: {
+      pt: 'Elipse/Retângulo: arraste na imagem para criar um ROI. Mostra área (mm²) e média HU — como no Weasis.',
+      en: 'Ellipse/Rectangle: drag on the image to create an ROI. Shows area (mm²) and mean HU — Weasis-style.',
+      fr: 'Ellipse/Rectangle : glissez pour créer un ROI. Affiche aire (mm²) et HU moyen — comme Weasis.',
+    },
+  },
+  {
+    keys: ['lupa', 'magnif', 'loupe'],
+    answer: {
+      pt: 'Lupa: mova o rato sobre a imagem para ampliação local 3× (estilo Weasis).',
+      en: 'Magnifier: move the mouse over the image for a local 3× loupe (Weasis-style).',
+      fr: 'Loupe : déplacez la souris pour un zoom local ×3 (style Weasis).',
+    },
+  },
+  {
+    keys: ['cruz', 'crosshair', 'reticule', 'réticule'],
+    answer: {
+      pt: 'Cruz (crosshair): clique na imagem para marcar o ponto de referência com linhas tracejadas.',
+      en: 'Crosshair: click the image to place a reference point with dashed guide lines.',
+      fr: 'Réticule : cliquez pour placer un point de référence avec des lignes pointillées.',
+    },
+  },
+  {
     keys: ['ângulo', 'angulo', 'angle'],
     answer: {
       pt: 'Ângulo: clique em 3 pontos (extremidade–vértice–extremidade). O grau é calculado automaticamente.',

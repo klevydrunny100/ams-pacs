@@ -11,7 +11,7 @@ import {
   type MsgKey,
 } from './lib/i18n'
 import { buildDemoStudies } from './lib/phantoms'
-import { displayName, formatDicomDate, formatDicomTime } from './lib/render'
+import { buildHistogram, displayName, formatDicomDate, formatDicomTime } from './lib/render'
 import {
   WL_PRESETS,
   defaultViewport,
@@ -43,7 +43,9 @@ interface ViewerTab {
 const LAYOUTS: { id: LayoutId; cols: number; rows: number; label: string }[] = [
   { id: '1x1', cols: 1, rows: 1, label: '1×1' },
   { id: '1x2', cols: 2, rows: 1, label: '1×2' },
+  { id: '1x3', cols: 3, rows: 1, label: '1×3' },
   { id: '2x2', cols: 2, rows: 2, label: '2×2' },
+  { id: '2x3', cols: 3, rows: 2, label: '2×3' },
 ]
 
 function paneCount(layout: LayoutId) {
@@ -69,6 +71,10 @@ export default function App() {
   const [status, setStatus] = useState(() => t(detectLang(), 'statusDemo'))
   const [menuOpen, setMenuOpen] = useState<string | null>(null)
   const [aiOpen, setAiOpen] = useState(false)
+  const [explorerOpen, setExplorerOpen] = useState(true)
+  const [infoOpen, setInfoOpen] = useState(false)
+  const [cineFps, setCineFps] = useState(8)
+  const [crosshair, setCrosshair] = useState<{ x: number; y: number } | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
   const tr = (key: MsgKey, vars?: Record<string, string | number>) => t(lang, key, vars)
@@ -240,6 +246,7 @@ export default function App() {
 
   useEffect(() => {
     if (!cine || tool !== 'cine' || !activeTab || !activeStudy) return
+    const ms = Math.max(40, Math.round(1000 / Math.max(1, cineFps)))
     const id = window.setInterval(() => {
       setTabs((prev) =>
         prev.map((t) => {
@@ -253,9 +260,9 @@ export default function App() {
           return { ...t, panes }
         }),
       )
-    }, 120)
+    }, ms)
     return () => window.clearInterval(id)
-  }, [cine, tool, activeTabId, activeStudy])
+  }, [cine, tool, activeTabId, activeStudy, cineFps])
 
   const onImport = async (fileList: FileList | null) => {
     if (!fileList?.length) return
@@ -276,7 +283,7 @@ export default function App() {
     if (!canvas) return
     const a = document.createElement('a')
     a.href = canvas.toDataURL('image/png')
-    a.download = `ams-universal-${Date.now()}.png`
+    a.download = `ams-pacs-${Date.now()}.png`
     a.click()
   }
 
@@ -291,10 +298,19 @@ export default function App() {
     { id: 'rotate', label: tr('toolRotate'), key: 'R' },
     { id: 'length', label: tr('toolLength'), key: 'M' },
     { id: 'angle', label: tr('toolAngle'), key: 'A' },
+    { id: 'ellipse', label: tr('toolEllipse'), key: 'E' },
+    { id: 'rectangle', label: tr('toolRectangle'), key: 'B' },
     { id: 'probe', label: tr('toolProbe'), key: 'P' },
     { id: 'annotate', label: tr('toolAnnotate'), key: 'G' },
+    { id: 'magnifier', label: tr('toolMagnifier'), key: 'L' },
+    { id: 'crosshair', label: tr('toolCrosshair'), key: 'X' },
     { id: 'cine', label: tr('toolCine'), key: 'C' },
   ]
+
+  const hist =
+    activeSeries && activePane
+      ? buildHistogram(activeSeries.frames[activePane.frameIndex] || activeSeries.frames[0])
+      : null
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -349,13 +365,7 @@ export default function App() {
     >
       <header className="menu-bar">
         <div className="app-title">
-          <img className="brand-logo" src="/ams-pacs-logo-clear.png?v=4" alt="AMS PACS" />
-          <div className="brand-copy">
-            <strong>
-              <span className="ams">AMS</span> <span className="pacs">Universal</span>
-            </strong>
-            <em>Anytech Medical Service</em>
-          </div>
+          <img className="brand-logo" src="/ams-pacs-logo-clear.png?v=5" alt="AMS PACS" />
         </div>
         <nav className="menus">
           {[
@@ -390,9 +400,29 @@ export default function App() {
                   label: sync ? tr('syncOff') : tr('syncOn'),
                   action: () => setSync((v) => !v),
                 },
+                {
+                  label: tr('explorerToggle'),
+                  action: () => setExplorerOpen((v) => !v),
+                },
+                {
+                  label: tr('infoPanel'),
+                  action: () => setInfoOpen((v) => !v),
+                },
+                {
+                  label: tr('fullscreen'),
+                  action: () => {
+                    if (!document.fullscreenElement) {
+                      document.documentElement.requestFullscreen?.()
+                    } else {
+                      document.exitFullscreen?.()
+                    }
+                  },
+                },
                 { label: tr('layout', { id: '1×1' }), action: () => changeLayout('1x1') },
                 { label: tr('layout', { id: '1×2' }), action: () => changeLayout('1x2') },
+                { label: tr('layout', { id: '1×3' }), action: () => changeLayout('1x3') },
                 { label: tr('layout', { id: '2×2' }), action: () => changeLayout('2x2') },
+                { label: tr('layout', { id: '2×3' }), action: () => changeLayout('2x3') },
               ],
             },
             {
@@ -548,6 +578,32 @@ export default function App() {
               activeTab &&
               activePane &&
               updatePane(activeTab.activePane, {
+                viewport: { ...activePane.viewport, scale: 1, translation: { x: 0, y: 0 } },
+              })
+            }
+            title={tr('fit')}
+          >
+            {tr('fit')}
+          </button>
+          <button
+            disabled={!activePane}
+            onClick={() =>
+              activeTab &&
+              activePane &&
+              updatePane(activeTab.activePane, {
+                viewport: { ...activePane.viewport, scale: 2.2, translation: { x: 0, y: 0 } },
+              })
+            }
+            title={tr('actualSize')}
+          >
+            {tr('actualSize')}
+          </button>
+          <button
+            disabled={!activePane}
+            onClick={() =>
+              activeTab &&
+              activePane &&
+              updatePane(activeTab.activePane, {
                 viewport: { ...activePane.viewport, invert: !activePane.viewport.invert },
               })
             }
@@ -581,6 +637,50 @@ export default function App() {
           >
             {tr('flipH')}
           </button>
+          <button
+            disabled={!activePane}
+            onClick={() =>
+              activeTab &&
+              activePane &&
+              updatePane(activeTab.activePane, {
+                viewport: { ...activePane.viewport, vflip: !activePane.viewport.vflip },
+              })
+            }
+          >
+            {tr('flipV')}
+          </button>
+          <button
+            disabled={!activePane}
+            onClick={() =>
+              activeTab &&
+              activePane &&
+              updatePane(activeTab.activePane, { measurements: [] })
+            }
+          >
+            {tr('clearMeasures')}
+          </button>
+          <button
+            className={explorerOpen ? 'on' : ''}
+            onClick={() => setExplorerOpen((v) => !v)}
+            title={tr('explorerToggle')}
+          >
+            {tr('explorerToggle')}
+          </button>
+          <button
+            className={infoOpen ? 'on' : ''}
+            onClick={() => setInfoOpen((v) => !v)}
+            title={tr('infoPanel')}
+          >
+            {tr('infoPanel')}
+          </button>
+          <button
+            onClick={() => {
+              if (!document.fullscreenElement) document.documentElement.requestFullscreen?.()
+              else document.exitFullscreen?.()
+            }}
+          >
+            {tr('fullscreen')}
+          </button>
         </div>
 
         <div className="tb-group lut">
@@ -599,10 +699,22 @@ export default function App() {
               {name}
             </button>
           ))}
+          <label className="cine-fps" title={tr('cineFps')}>
+            {tr('cineFps')}
+            <input
+              type="range"
+              min={2}
+              max={24}
+              value={cineFps}
+              onChange={(e) => setCineFps(Number(e.target.value))}
+            />
+            <span>{cineFps}</span>
+          </label>
         </div>
       </div>
 
       <div className="workspace">
+        {explorerOpen && (
         <aside className="dicom-explorer">
           <div className="explorer-head">{tr('explorer')}</div>
           <label className="patient-select">
@@ -686,6 +798,7 @@ export default function App() {
 
           <div className="explorer-foot">{tr('dragSeries')}</div>
         </aside>
+        )}
 
         <section className="main-area">
           <div className="tab-bar">
@@ -715,7 +828,7 @@ export default function App() {
 
           {!activeTab || !activeStudy ? (
             <div className="empty-stage">
-              <img className="empty-logo" src="/ams-pacs-logo-clear.png?v=4" alt="AMS PACS" />
+              <img className="empty-logo" src="/ams-pacs-logo-clear.png?v=5" alt="AMS PACS" />
               <h2>{tr('emptyTitle')}</h2>
               <p className="tagline">{tr('emptyTagline')}</p>
               <p>{tr('emptyBody')}</p>
@@ -773,6 +886,8 @@ export default function App() {
                       active={activeTab.activePane === index}
                       measurements={pane.measurements}
                       showAnnotations={showAnnotations}
+                      crosshair={crosshair}
+                      onCrosshair={setCrosshair}
                       overlay={{
                         patientName: displayName(activeStudy.patientName),
                         patientId: activeStudy.patientId,
@@ -820,7 +935,11 @@ export default function App() {
                           { id: 'zoom', label: tr('ctxZoom') },
                           { id: 'length', label: tr('ctxLength') },
                           { id: 'angle', label: tr('ctxAngle') },
+                          { id: 'ellipse', label: tr('toolEllipse') },
+                          { id: 'rectangle', label: tr('toolRectangle') },
                           { id: 'probe', label: tr('ctxProbe') },
+                          { id: 'magnifier', label: tr('toolMagnifier') },
+                          { id: 'crosshair', label: tr('toolCrosshair') },
                           { id: 'reset', label: tr('ctxReset') },
                           { id: 'invert', label: tr('ctxInvert') },
                         ],
@@ -907,8 +1026,87 @@ export default function App() {
                     <strong>{mouseTools.find((toolItem) => toolItem.id === tool)?.label}</strong>
                   </div>
                 </div>
+                {hist && (
+                  <div className="hist-block">
+                    <div className="mini-head">{tr('histogram')}</div>
+                    <div className="hist-bars">
+                      {(() => {
+                        const peak = Math.max(...hist.hist, 1)
+                        return hist.hist.map((v, i) => (
+                          <i key={i} style={{ height: `${Math.max(4, (v / peak) * 100)}%` }} />
+                        ))
+                      })()}
+                    </div>
+                    <em>
+                      {hist.min.toFixed(0)} … {hist.max.toFixed(0)} HU
+                    </em>
+                  </div>
+                )}
                 <p className="note">{tr('disclaimer')}</p>
               </aside>
+              {infoOpen && (
+                <aside className="dicom-info">
+                  <div className="mini-head">{tr('infoPanel')}</div>
+                  <dl>
+                    {[
+                      ['PatientName', activeStudy.patientName],
+                      ['PatientID', activeStudy.patientId],
+                      ['PatientSex', activeStudy.patientSex],
+                      ['PatientAge', activeStudy.patientAge],
+                      ['StudyDate', activeStudy.studyDate],
+                      ['StudyTime', activeStudy.studyTime],
+                      ['StudyDescription', activeStudy.studyDescription],
+                      ['AccessionNumber', activeStudy.accessionNumber],
+                      ['Modality', activeStudy.modality],
+                      ['ReferringPhysician', activeStudy.referringPhysician],
+                      ['InstitutionName', activeStudy.institution],
+                      [
+                        'SeriesDescription',
+                        activeSeries?.seriesDescription || '—',
+                      ],
+                      [
+                        'Rows×Columns',
+                        activeSeries
+                          ? `${activeSeries.frames[activePane?.frameIndex || 0]?.rows}×${activeSeries.frames[activePane?.frameIndex || 0]?.columns}`
+                          : '—',
+                      ],
+                      [
+                        'PixelSpacing',
+                        activeSeries
+                          ? activeSeries.frames[activePane?.frameIndex || 0]?.pixelSpacing
+                              .map((n) => n.toFixed(3))
+                              .join('\\')
+                          : '—',
+                      ],
+                      [
+                        'WindowCenter',
+                        String(
+                          Math.round(
+                            activePane?.viewport.wl.center ??
+                              activeSeries?.frames[0]?.windowCenter ??
+                              0,
+                          ),
+                        ),
+                      ],
+                      [
+                        'WindowWidth',
+                        String(
+                          Math.round(
+                            activePane?.viewport.wl.width ??
+                              activeSeries?.frames[0]?.windowWidth ??
+                              0,
+                          ),
+                        ),
+                      ],
+                    ].map(([k, v]) => (
+                      <div key={k}>
+                        <dt>{k}</dt>
+                        <dd>{v}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </aside>
+              )}
             </div>
           )}
         </section>

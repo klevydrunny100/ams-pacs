@@ -8,11 +8,15 @@ export type Tool =
   | 'probe'
   | 'length'
   | 'angle'
+  | 'ellipse'
+  | 'rectangle'
   | 'annotate'
   | 'cine'
   | 'scroll'
+  | 'magnifier'
+  | 'crosshair'
 
-export type LayoutId = '1x1' | '1x2' | '2x2'
+export type LayoutId = '1x1' | '1x2' | '2x2' | '1x3' | '2x3'
 
 export interface WindowLevel {
   width: number
@@ -31,7 +35,7 @@ export interface ViewportState {
 
 export interface Measurement {
   id: string
-  type: 'length' | 'angle' | 'probe' | 'text'
+  type: 'length' | 'angle' | 'probe' | 'text' | 'ellipse' | 'rectangle'
   points: { x: number; y: number }[]
   value?: string
   text?: string
