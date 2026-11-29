@@ -35,9 +35,10 @@ input {
 .menu-bar {
   display: flex;
   align-items: center;
-  gap: 0.85rem;
-  padding: 0 0.75rem;
-  height: 64px;
+  gap: 1rem;
+  padding: 0.35rem 0.85rem;
+  min-height: 88px;
+  height: auto;
   background: rgba(8, 14, 22, 0.92);
   border-bottom: 1px solid var(--line);
   backdrop-filter: blur(12px);
@@ -48,19 +49,22 @@ input {
   display: flex;
   align-items: center;
   gap: 0;
-  padding-right: 1rem;
+  padding: 0.2rem 1.15rem 0.2rem 0.15rem;
   border-right: 1px solid var(--line);
   min-width: max-content;
+  flex-shrink: 0;
 }
 
 .brand-logo {
-  height: 52px;
+  height: clamp(84px, 11vh, 110px);
   width: auto;
-  max-width: min(340px, 42vw);
+  max-width: min(680px, 55vw);
   display: block;
   border-radius: 0;
   background: transparent;
   object-fit: contain;
+  object-position: left center;
+  image-rendering: -webkit-optimize-contrast;
 }
 
 .menus {
@@ -193,7 +197,7 @@ input {
 
 .ai-panel {
   position: fixed;
-  top: 60px;
+  top: 100px;
   right: 12px;
   width: min(360px, calc(100vw - 24px));
   height: min(560px, calc(100vh - 80px));
@@ -624,7 +628,7 @@ input {
 }
 
 .empty-logo {
-  width: min(520px, 92vw);
+  width: min(640px, 94vw);
   height: auto;
   margin: 0 auto 0.55rem;
   border-radius: 0;
