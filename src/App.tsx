@@ -186,18 +186,24 @@ export default function App() {
         if (t.id !== activeTab.id) return t
         const panes = t.panes.map((p, i) => {
           if (i === index) return { ...p, ...patch }
-          if (
-            sync &&
-            patch.viewport?.wl &&
-            p.seriesId &&
-            studies.find((s) => s.id === t.studyId)?.series.find((s) => s.id === p.seriesId)
-          ) {
-            // sync WL across panes when sync is on
-            if (patch.viewport) {
-              return { ...p, viewport: { ...p.viewport, wl: { ...patch.viewport.wl } } }
+          if (!sync) return p
+          // Weasis-like sync: shared W/L and matched scroll position
+          let next = p
+          if (patch.viewport?.wl) {
+            next = { ...next, viewport: { ...next.viewport, wl: { ...patch.viewport.wl } } }
+          }
+          if (typeof patch.frameIndex === 'number') {
+            const series = studies
+              .find((s) => s.id === t.studyId)
+              ?.series.find((s) => s.id === p.seriesId)
+            if (series) {
+              next = {
+                ...next,
+                frameIndex: Math.min(series.frames.length - 1, Math.max(0, patch.frameIndex)),
+              }
             }
           }
-          return p
+          return next
         })
         return { ...t, panes }
       }),
