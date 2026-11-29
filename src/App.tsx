@@ -75,12 +75,12 @@ export default function App() {
   const [infoOpen, setInfoOpen] = useState(false)
   const [cineFps, setCineFps] = useState(8)
   const [crosshair, setCrosshair] = useState<{ x: number; y: number } | null>(null)
-  const DEFAULT_UI_ZOOM = 1.35
+  const DEFAULT_UI_ZOOM = 1.15
   const [uiZoom, setUiZoom] = useState(() => {
     try {
       const raw = Number(localStorage.getItem('ams.uiZoom'))
-      // Migrate old default 100% → comfortable 135% for readability
-      if (raw === 1) return DEFAULT_UI_ZOOM
+      // Migrate oversized/undersized defaults to the new comfortable size
+      if (raw === 1 || raw === 1.35) return DEFAULT_UI_ZOOM
       if (Number.isFinite(raw) && raw >= 0.9 && raw <= 1.9) return raw
     } catch {
       /* ignore */

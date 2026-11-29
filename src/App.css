@@ -21,7 +21,7 @@
     var(--bg);
   color: var(--text);
   font-family: 'Outfit', 'Segoe UI', sans-serif;
-  font-size: 15px;
+  font-size: 14px;
   overflow: hidden;
 }
 
