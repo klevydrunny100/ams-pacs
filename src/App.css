@@ -799,15 +799,21 @@ input {
   cursor: default;
 }
 
+.workspace-empty {
+  grid-template-columns: 1fr !important;
+}
+
 .empty-stage {
   flex: 1;
-  display: grid;
-  place-content: center;
-  justify-items: center;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   gap: 0.75rem;
   text-align: center;
   color: var(--muted);
-  padding: 2rem;
+  padding: 2rem 1.25rem;
   background:
     radial-gradient(600px 280px at 50% 30%, rgba(0, 165, 158, 0.08), transparent 60%),
     #05090f;
@@ -826,42 +832,50 @@ input {
   filter: none;
 }
 
+.empty-stage h2,
+.empty-stage .tagline,
+.empty-stage > p,
+.empty-stage .empty-actions,
+.empty-stage .hints {
+  margin-left: auto;
+  margin-right: auto;
+  text-align: center;
+}
+
 .empty-stage h2 {
-  margin: 0;
+  margin-top: 0;
+  margin-bottom: 0;
   color: var(--text);
   font-weight: 700;
   font-size: 1.45rem;
   letter-spacing: 0.02em;
-  text-align: center;
-  width: 100%;
 }
 
 .empty-stage .tagline {
-  margin: 0 auto;
+  margin-top: 0;
+  margin-bottom: 0;
   color: var(--teal);
-  font-size: 0.95rem;
+  font-size: 1rem;
   letter-spacing: 0.04em;
-  text-align: center;
-  justify-self: center;
-  max-width: 46ch;
-  width: 100%;
+  max-width: 40rem;
 }
 
-.empty-stage p {
-  margin: 0 auto;
-  max-width: 46ch;
-  width: 100%;
+.empty-stage > p {
+  margin-top: 0;
+  margin-bottom: 0;
+  max-width: 40rem;
   line-height: 1.5;
-  text-align: center;
-  justify-self: center;
 }
 
 .empty-actions {
   display: flex;
   gap: 0.55rem;
   justify-content: center;
+  align-items: center;
   margin-top: 0.35rem;
   flex-wrap: wrap;
+  width: 100%;
+  max-width: 40rem;
 }
 
 .empty-actions button,
@@ -882,11 +896,18 @@ button.primary {
 }
 
 .hints {
-  text-align: left;
+  list-style: none;
+  text-align: center;
   margin: 0.9rem auto 0;
-  padding-left: 1.1rem;
+  padding: 0;
   font-size: 12px;
-  line-height: 1.55;
+  line-height: 1.7;
+  max-width: 40rem;
+  width: 100%;
+}
+
+.hints li {
+  text-align: center;
 }
 
 .viewer-body {

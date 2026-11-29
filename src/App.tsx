@@ -1047,8 +1047,8 @@ export default function App() {
         </div>
       </div>
 
-      <div className="workspace">
-        {explorerOpen && (
+      <div className={`workspace ${!activeTab || !activeStudy ? 'workspace-empty' : ''}`}>
+        {explorerOpen && activeTab && activeStudy && (
         <aside className="dicom-explorer">
           <div className="explorer-head">{tr('explorer')}</div>
           <label className="patient-select">
