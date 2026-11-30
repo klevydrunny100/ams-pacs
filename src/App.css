@@ -1480,7 +1480,13 @@ button.primary {
     margin-top: 0.35rem;
   }
 
-  .menus.open .mobile-nav-extras .lang-switch,
+  .menus.open .mobile-nav-extras .lang-switch {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin-left: 0;
+    width: 100%;
+  }
+
   .menus.open .mobile-nav-extras .ui-zoom {
     display: flex !important;
     margin-left: 0;
@@ -1493,6 +1499,12 @@ button.primary {
     flex: 1;
     min-height: 44px;
     font-size: 14px;
+  }
+
+  .toolbar-row .tb-anon-toggle {
+    width: 100%;
+    justify-content: center;
+    min-height: 56px;
   }
 
   .toolbar-row,
