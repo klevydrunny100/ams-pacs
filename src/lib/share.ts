@@ -117,33 +117,36 @@ function canShareFiles(file: File) {
   )
 }
 
+async function copyImageToClipboard(dataUrl: string): Promise<boolean> {
+  try {
+    if (!navigator.clipboard || typeof ClipboardItem === 'undefined') return false
+    const blob = await (await fetch(dataUrl)).blob()
+    await navigator.clipboard.write([new ClipboardItem({ [blob.type || 'image/png']: blob })])
+    return true
+  } catch {
+    return false
+  }
+}
+
 /**
- * Channel-aware share.
+ * Share image + patient/study text.
  *
- * Critical: open WhatsApp/Gmail in the same user-gesture turn (no await before
- * openExternal). Never navigate the AMS tab away. PNG is downloaded so the
- * user can attach it. On mobile, native Web Share with the image is used only
- * for the generic "native" channel — dedicated WhatsApp/Gmail buttons open
- * those apps directly with the text.
+ * 1) Mobile / supporting browsers: Web Share with PNG file + text (user picks
+ *    WhatsApp or Gmail — image goes with the message).
+ * 2) Desktop fallback: open WhatsApp/Gmail with text, copy PNG to clipboard
+ *    so the user can paste (Ctrl+V / Cmd+V / long-press → Paste).
+ * 3) Last resort: download PNG + open chat/compose with text.
+ * Never navigates the AMS tab away.
  */
 export async function shareViaChannel(
   channel: ShareChannel,
   payload: SharePayload,
-): Promise<'shared' | 'opened' | 'downloaded' | 'cancelled'> {
-  // Synchronous — keep user gesture for opening tabs
+): Promise<'shared' | 'opened' | 'copied' | 'downloaded' | 'cancelled'> {
   const dataUrl = payload.canvas.toDataURL('image/png')
   const file = dataUrlToFile(dataUrl, payload.fileName)
 
-  const tipWhatsApp =
-    payload.text +
-    '\n\n(Anexe a imagem PNG guardada no telemóvel/PC: ' +
-    payload.fileName +
-    ')'
-  const tipGmail =
-    payload.text + '\n\nAnexe a imagem PNG descarregada: ' + payload.fileName
-
-  // Generic native share sheet (image + text) — only when explicitly requested
-  if (channel === 'native' && file && canShareFiles(file)) {
+  // Best path: send image + text together via the system share sheet
+  if (file && canShareFiles(file)) {
     try {
       await navigator.share({
         title: payload.title,
@@ -153,54 +156,27 @@ export async function shareViaChannel(
       return 'shared'
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return 'cancelled'
-      // fall through to download
+      // fall through to clipboard / open
     }
-    downloadDataUrl(dataUrl, payload.fileName)
-    return 'downloaded'
   }
 
-  if (channel === 'whatsapp') {
-    // Open WhatsApp FIRST (same gesture), then download PNG for attachment
-    const opened = openWhatsApp(tipWhatsApp)
-    downloadDataUrl(dataUrl, payload.fileName)
+  const tip =
+    payload.text +
+    '\n\n(Cole a imagem da vista — Ctrl+V / toque longo → Colar — ou anexe o PNG ' +
+    payload.fileName +
+    ')'
 
-    // On phones: also offer the system share sheet with the image so the user
-    // can send the PNG into WhatsApp in one step (extra sheet — only if the
-    // direct open failed or as a follow-up when share is available).
-    if (!opened && file && canShareFiles(file)) {
-      try {
-        await navigator.share({
-          title: payload.title,
-          text: payload.text,
-          files: [file],
-        })
-        return 'shared'
-      } catch (err) {
-        if (err instanceof DOMException && err.name === 'AbortError') return 'cancelled'
-      }
-    }
-    return opened ? 'opened' : 'downloaded'
-  }
+  // Open the target app with text; then put the PNG on the clipboard so the
+  // user can paste it into the chat/compose window.
+  let opened = false
+  if (channel === 'whatsapp' || channel === 'native') opened = openWhatsApp(tip)
+  if (channel === 'gmail') opened = openGmail(payload.title, tip)
 
-  if (channel === 'gmail') {
-    const opened = openGmail(payload.title, tipGmail)
-    downloadDataUrl(dataUrl, payload.fileName)
-    if (!opened && file && canShareFiles(file)) {
-      try {
-        await navigator.share({
-          title: payload.title,
-          text: payload.text,
-          files: [file],
-        })
-        return 'shared'
-      } catch (err) {
-        if (err instanceof DOMException && err.name === 'AbortError') return 'cancelled'
-      }
-    }
-    return opened ? 'opened' : 'downloaded'
-  }
-
+  const copied = await copyImageToClipboard(dataUrl)
   downloadDataUrl(dataUrl, payload.fileName)
+
+  if (copied) return 'copied'
+  if (opened) return 'opened'
   return 'downloaded'
 }
 
@@ -210,7 +186,9 @@ export async function shareWithApps(
 ): Promise<'shared' | 'downloaded' | 'copied' | 'cancelled'> {
   const result = await shareViaChannel('native', payload)
   if (result === 'opened') return 'downloaded'
-  return result
+  if (result === 'cancelled') return 'cancelled'
+  if (result === 'shared' || result === 'copied') return result
+  return 'downloaded'
 }
 
 export function buildShareText(opts: {

@@ -718,6 +718,7 @@ export default function App() {
       })
       if (result === 'cancelled') setStatus(tr('shareCancelled'))
       else if (result === 'shared') setStatus(tr('shareOk'))
+      else if (result === 'copied') setStatus(tr('shareOkPaste'))
       else setStatus(tr('shareOkFallback'))
     } catch {
       setStatus(tr('shareNeedView'))
@@ -2050,7 +2051,8 @@ export default function App() {
             if (kind === 'printed') setStatus(tr('reportPrinted'))
             else if (kind === 'saved') setStatus(tr('reportSaved'))
             else if (kind === 'cancelled') setStatus(tr('shareCancelled'))
-            else setStatus(tr('shareOkFallback'))
+            else if (kind === 'shared') setStatus(tr('shareOk'))
+            else setStatus(tr('shareOkPaste'))
           }}
         />
       )}

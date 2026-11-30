@@ -6,7 +6,7 @@ import {
   reportShareText,
   type ReportData,
 } from '../lib/report'
-import { openGmail, openWhatsApp } from '../lib/share'
+import { shareViaChannel } from '../lib/share'
 
 interface Labels {
   title: string
@@ -45,6 +45,30 @@ export function ReportModal({ open, data, labels, onClose, onStatus }: Props) {
   })
 
   const makeHtml = () => buildReportHtml(full())
+
+  const shareReport = async (channel: 'whatsapp' | 'gmail') => {
+    const report = full()
+    const text = reportShareText(report)
+    const fileName = `ams-pacs-relatorio-${Date.now()}.png`
+    const img = new Image()
+    img.src = data.imageDataUrl
+    await img.decode().catch(() => null)
+    const canvas = document.createElement('canvas')
+    canvas.width = img.naturalWidth || 800
+    canvas.height = img.naturalHeight || 600
+    canvas.getContext('2d')?.drawImage(img, 0, 0)
+    const result = await shareViaChannel(channel, {
+      title: labels.title,
+      text,
+      fileName,
+      canvas,
+    })
+    if (result === 'cancelled') onStatus('cancelled')
+    else {
+      onStatus(result === 'shared' ? 'shared' : 'opened')
+      onClose()
+    }
+  }
 
   return (
     <div className="report-overlay" role="dialog" aria-modal="true" aria-label={labels.title}>
@@ -134,41 +158,10 @@ export function ReportModal({ open, data, labels, onClose, onStatus }: Props) {
           >
             {labels.download}
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              const report = full()
-              const text = reportShareText(report)
-              const fileName = `ams-pacs-relatorio-${Date.now()}.png`
-              // Open in the same tap (gesture), then download PNG for attach
-              openWhatsApp(
-                `${text}\n\n(Anexe a imagem PNG guardada: ${fileName})`,
-              )
-              const a = document.createElement('a')
-              a.href = data.imageDataUrl
-              a.download = fileName
-              a.click()
-              onStatus('opened')
-              onClose()
-            }}
-          >
+          <button type="button" onClick={() => void shareReport('whatsapp')}>
             {labels.shareWhatsApp}
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              const report = full()
-              const text = reportShareText(report)
-              const fileName = `ams-pacs-relatorio-${Date.now()}.png`
-              openGmail(labels.title, `${text}\n\nAnexe a imagem PNG: ${fileName}`)
-              const a = document.createElement('a')
-              a.href = data.imageDataUrl
-              a.download = fileName
-              a.click()
-              onStatus('opened')
-              onClose()
-            }}
-          >
+          <button type="button" onClick={() => void shareReport('gmail')}>
             {labels.shareGmail}
           </button>
           <button type="button" className="ghost" onClick={onClose}>
