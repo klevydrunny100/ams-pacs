@@ -432,10 +432,11 @@ input {
   z-index: 40;
   display: flex;
   flex-wrap: wrap;
-  gap: 0.45rem;
+  gap: 0.5rem;
+  row-gap: 0.45rem;
   align-items: center;
   padding: 0.5rem 0.75rem;
-  background: rgba(14, 22, 32, 0.95);
+  background: rgba(14, 22, 32, 0.98);
   border-bottom: 1px solid var(--line);
   flex-shrink: 0;
   overflow: visible;
@@ -444,21 +445,23 @@ input {
 .tb-group {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 6px;
   align-items: center;
-  padding-right: 0.5rem;
-  margin-right: 0.1rem;
+  padding-right: 0.55rem;
+  margin-right: 0.05rem;
   border-right: 1px solid var(--line);
   overflow: visible;
 }
 
 .tb-group:last-child {
   border-right: none;
+  padding-right: 0;
 }
 
 .tb-flyout {
   position: relative;
   z-index: 1;
+  flex: 0 0 auto;
 }
 
 .tb-flyout:has(.tb-dropdown) {
@@ -468,14 +471,19 @@ input {
 .tb-menu-btn {
   display: inline-flex !important;
   align-items: center;
-  gap: 0.45rem;
+  justify-content: center;
+  gap: 0.4rem;
   font-weight: 650;
   white-space: nowrap;
+  flex: 0 0 auto;
+  padding-right: 0.55rem !important;
 }
 
 .tb-menu-btn .tb-label {
   display: inline-block;
   line-height: 1.2;
+  position: relative;
+  z-index: 1;
 }
 
 .tb-menu-btn .tb-caret {
@@ -483,10 +491,12 @@ input {
   align-items: center;
   justify-content: center;
   flex: 0 0 auto;
-  width: 1em;
-  opacity: 0.8;
-  font-size: 0.85em;
+  width: 0.9em;
+  opacity: 0.85;
+  font-size: 0.8em;
   line-height: 1;
+  position: relative;
+  z-index: 1;
 }
 
 .tb-dropdown {
@@ -576,14 +586,25 @@ input {
 }
 
 .toolbar-row button {
-  padding: 0.38rem 0.7rem;
-  background: var(--btn);
-  border: 1px solid rgba(148, 180, 210, 0.16);
-  border-radius: 7px;
+  position: relative;
+  z-index: 1;
+  flex: 0 0 auto;
+  padding: 0.42rem 0.75rem;
+  background: #152231;
+  border: 1px solid rgba(148, 180, 210, 0.2);
+  border-radius: 8px;
   font-size: 13px;
   color: var(--text);
   white-space: nowrap;
   line-height: 1.25;
+  isolation: isolate;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.toolbar-row .tb-menu-btn {
+  overflow: visible;
 }
 
 .toolbar-row button:hover:not(:disabled) {
@@ -1296,46 +1317,48 @@ button.primary {
   }
 
   .toolbar-row {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    overflow-y: hidden;
-    gap: 0.35rem;
-    padding: 0.4rem 0.55rem;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-  }
-
-  .toolbar-row::-webkit-scrollbar {
-    display: none;
+    flex-wrap: wrap;
+    overflow: visible;
+    gap: 0.4rem;
+    row-gap: 0.4rem;
+    padding: 0.45rem 0.55rem;
   }
 
   .tb-group {
-    flex-wrap: nowrap;
-    padding-right: 0.45rem;
-    margin-right: 0.15rem;
-    border-right: 1px solid var(--line);
-    flex-shrink: 0;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding-right: 0.4rem;
+    margin-right: 0;
+    border-right: none;
+    flex: 1 1 auto;
   }
 
-  .tb-group:last-child {
-    border-right: none;
+  .tb-phone-hide {
+    display: none !important;
   }
 
   .toolbar-row button {
-    padding: 0.55rem 0.65rem;
+    padding: 0.5rem 0.7rem;
     font-size: 13px;
     min-height: 40px;
     white-space: nowrap;
   }
 
+  /* Full-width dropdown under the toolbar so labels never sit behind buttons */
+  .tb-flyout {
+    position: static;
+  }
+
   .tb-flyout .tb-dropdown,
   .tb-flyout.end .tb-dropdown {
-    left: 0;
-    right: auto;
-    max-width: calc(100vw - 24px);
-    width: max-content;
-    min-width: 180px;
-    z-index: 140;
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    top: calc(100% + 6px);
+    width: auto;
+    max-width: none;
+    min-width: 0;
+    z-index: 220;
   }
 
   .empty-logo {
@@ -1394,17 +1417,31 @@ button.primary {
 
   .overlay {
     font-size: 10px;
-    line-height: 1.3;
-  }
-
-  .overlay.top-right {
-    max-width: 44%;
+    line-height: 1.35;
+    max-width: 46%;
     overflow: hidden;
+    text-overflow: ellipsis;
+    pointer-events: none;
   }
 
   .overlay.top-left {
-    max-width: 52%;
+    max-width: 48%;
+  }
+
+  .overlay.top-right {
+    max-width: 46%;
+  }
+
+  .overlay.bottom-left,
+  .overlay.bottom-right {
+    max-width: 48%;
+  }
+
+  /* Avoid left/right DICOM labels colliding on narrow phones */
+  .viewport-grid .viewport .overlay > div {
     overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .ai-panel {

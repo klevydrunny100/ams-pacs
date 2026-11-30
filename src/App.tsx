@@ -729,7 +729,12 @@ export default function App() {
           <button title={tr('importDicom')} onClick={() => fileRef.current?.click()}>
             {tr('import')}
           </button>
-          <button title={tr('exportPng')} onClick={exportView} disabled={!activeTab}>
+          <button
+            className="tb-phone-hide"
+            title={tr('exportPng')}
+            onClick={exportView}
+            disabled={!activeTab}
+          >
             {tr('export')}
           </button>
           <div className="tb-flyout">
@@ -786,7 +791,7 @@ export default function App() {
           {primaryTools.map((t) => (
             <button
               key={t.id}
-              className={tool === t.id ? 'on' : ''}
+              className={`${tool === t.id ? 'on' : ''} ${t.id === 'scroll' ? 'tb-phone-hide' : ''}`}
               title={`${t.label} [${t.key}]`}
               onClick={() => pickTool(t.id)}
             >
@@ -803,7 +808,10 @@ export default function App() {
                 toggleTb('measure')
               }}
             >
-              <span className="tb-label">{tr('tbMeasure')}</span><span className="tb-caret" aria-hidden>▾</span>
+              <span className="tb-label">{tr('tbMeasure')}</span>
+              <span className="tb-caret" aria-hidden>
+                ▾
+              </span>
             </button>
             {tbMenu === 'measure' && (
               <div className="tb-dropdown" onClick={(e) => e.stopPropagation()}>
@@ -840,7 +848,10 @@ export default function App() {
                 toggleTb('more')
               }}
             >
-              <span className="tb-label">{tr('tbMore')}</span><span className="tb-caret" aria-hidden>▾</span>
+              <span className="tb-label">{tr('tbMore')}</span>
+              <span className="tb-caret" aria-hidden>
+                ▾
+              </span>
             </button>
             {tbMenu === 'more' && (
               <div className="tb-dropdown" onClick={(e) => e.stopPropagation()}>
@@ -873,7 +884,7 @@ export default function App() {
           {primaryLayouts.map((l) => (
             <button
               key={l.id}
-              className={activeTab?.layout === l.id ? 'on' : ''}
+              className={`tb-phone-hide ${activeTab?.layout === l.id ? 'on' : ''}`}
               disabled={!activeTab}
               onClick={() => changeLayout(l.id)}
             >
@@ -883,18 +894,21 @@ export default function App() {
           <div className="tb-flyout">
             <button
               type="button"
-              className={`tb-menu-btn ${tbMenu === 'layout' || extraLayouts.some((l) => l.id === activeTab?.layout) ? 'on' : ''}`}
+              className={`tb-menu-btn ${tbMenu === 'layout' || (activeTab && [...primaryLayouts, ...extraLayouts].some((l) => l.id === activeTab.layout)) ? 'on' : ''}`}
               disabled={!activeTab}
               onClick={(e) => {
                 e.stopPropagation()
                 toggleTb('layout')
               }}
             >
-              <span className="tb-label">{tr('tbLayout')}</span><span className="tb-caret" aria-hidden>▾</span>
+              <span className="tb-label">{tr('tbLayout')}</span>
+              <span className="tb-caret" aria-hidden>
+                ▾
+              </span>
             </button>
             {tbMenu === 'layout' && (
               <div className="tb-dropdown" onClick={(e) => e.stopPropagation()}>
-                {extraLayouts.map((l) => (
+                {[...primaryLayouts, ...extraLayouts].map((l) => (
                   <button
                     key={l.id}
                     className={activeTab?.layout === l.id ? 'on' : ''}
@@ -912,10 +926,15 @@ export default function App() {
         </div>
 
         <div className="tb-group">
-          <button className={sync ? 'on' : ''} onClick={() => setSync((v) => !v)} title={tr('sync')}>
+          <button
+            className={`tb-phone-hide ${sync ? 'on' : ''}`}
+            onClick={() => setSync((v) => !v)}
+            title={tr('sync')}
+          >
             {tr('sync')}
           </button>
           <button
+            className="tb-phone-hide"
             disabled={!activeTab || !activePane || !activeSeries}
             onClick={() => {
               if (!activeTab || !activePane || !activeSeries) return
@@ -937,7 +956,10 @@ export default function App() {
                 toggleTb('transform')
               }}
             >
-              <span className="tb-label">{tr('tbTransform')}</span><span className="tb-caret" aria-hidden>▾</span>
+              <span className="tb-label">{tr('tbTransform')}</span>
+              <span className="tb-caret" aria-hidden>
+                ▾
+              </span>
             </button>
             {tbMenu === 'transform' && (
               <div className="tb-dropdown" onClick={(e) => e.stopPropagation()}>
@@ -1049,7 +1071,10 @@ export default function App() {
                 toggleTb('presets')
               }}
             >
-              <span className="tb-label">{tr('tbPresets')}</span><span className="tb-caret" aria-hidden>▾</span>
+              <span className="tb-label">{tr('tbPresets')}</span>
+              <span className="tb-caret" aria-hidden>
+                ▾
+              </span>
             </button>
             {tbMenu === 'presets' && (
               <div className="tb-dropdown" onClick={(e) => e.stopPropagation()}>
@@ -1081,7 +1106,10 @@ export default function App() {
                 toggleTb('panels')
               }}
             >
-              <span className="tb-label">{tr('tbView')}</span><span className="tb-caret" aria-hidden>▾</span>
+              <span className="tb-label">{tr('tbView')}</span>
+              <span className="tb-caret" aria-hidden>
+                ▾
+              </span>
             </button>
             {tbMenu === 'panels' && (
               <div className="tb-dropdown" onClick={(e) => e.stopPropagation()}>
@@ -1102,6 +1130,37 @@ export default function App() {
                   }}
                 >
                   {tr('infoPanel')}
+                </button>
+                <button
+                  className={sync ? 'on' : ''}
+                  onClick={() => {
+                    setSync((v) => !v)
+                    setTbMenu(null)
+                  }}
+                >
+                  {tr('sync')}
+                </button>
+                <button
+                  disabled={!activeTab || !activePane || !activeSeries}
+                  onClick={() => {
+                    if (!activeTab || !activePane || !activeSeries) return
+                    updatePane(activeTab.activePane, {
+                      viewport: defaultViewport(activeSeries.frames[activePane.frameIndex]),
+                      measurements: [],
+                    })
+                    setTbMenu(null)
+                  }}
+                >
+                  {tr('reset')}
+                </button>
+                <button
+                  disabled={!activeTab}
+                  onClick={() => {
+                    exportView()
+                    setTbMenu(null)
+                  }}
+                >
+                  {tr('export')}
                 </button>
                 <button
                   onClick={() => {
