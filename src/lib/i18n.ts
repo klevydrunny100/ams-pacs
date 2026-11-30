@@ -25,7 +25,8 @@ const dict = {
     shareAnon: 'Anonimizar dados',
     shareNeedView: 'Abra uma série para partilhar a vista',
     shareOk: 'Vista partilhada (imagem + texto)',
-    shareOkFallback: 'PNG guardado — abra WhatsApp/Gmail e anexe a imagem se precisar',
+    shareOkFallback:
+      'WhatsApp/Gmail aberto com o texto. A imagem PNG foi guardada — anexe-a na conversa/email.',
     shareCancelled: 'Partilha cancelada',
     reportCreate: 'Relatório',
     reportTitle: 'Relatório de imagem',
@@ -165,7 +166,8 @@ const dict = {
     shareAnon: 'Anonymize data',
     shareNeedView: 'Open a series to share the view',
     shareOk: 'View shared (image + text)',
-    shareOkFallback: 'PNG saved — open WhatsApp/Gmail and attach the image if needed',
+    shareOkFallback:
+      'WhatsApp/Gmail opened with the text. PNG image was saved — attach it in the chat/email.',
     shareCancelled: 'Share cancelled',
     reportCreate: 'Report',
     reportTitle: 'Imaging report',
@@ -305,7 +307,8 @@ const dict = {
     shareAnon: 'Anonymiser les données',
     shareNeedView: 'Ouvrez une série pour partager la vue',
     shareOk: 'Vue partagée (image + texte)',
-    shareOkFallback: 'PNG enregistré — ouvrez WhatsApp/Gmail et joignez l’image si besoin',
+    shareOkFallback:
+      'WhatsApp/Gmail ouvert avec le texte. L’image PNG a été enregistrée — joignez-la au message.',
     shareCancelled: 'Partage annulé',
     reportCreate: 'Rapport',
     reportTitle: 'Compte rendu d’imagerie',

@@ -705,7 +705,8 @@ export default function App() {
       setTbMenu(null)
       return
     }
-    setTbMenu(null)
+    // Keep the user-gesture alive: open WhatsApp/Gmail inside shareViaChannel
+    // BEFORE closing menus / awaiting UI work.
     try {
       const result = await shareViaChannel(channel, {
         title: ctx.title,
@@ -713,21 +714,13 @@ export default function App() {
         fileName: ctx.fileName,
         canvas: ctx.canvas,
       })
-      if (result === 'cancelled') {
-        setStatus(tr('shareCancelled'))
-        return
-      }
-      if (result === 'shared') {
-        setStatus(tr('shareOk'))
-        return
-      }
-      if (result === 'opened') {
-        setStatus(tr('shareOkFallback'))
-        return
-      }
-      setStatus(tr('shareOkFallback'))
+      if (result === 'cancelled') setStatus(tr('shareCancelled'))
+      else if (result === 'shared') setStatus(tr('shareOk'))
+      else setStatus(tr('shareOkFallback'))
     } catch {
       setStatus(tr('shareNeedView'))
+    } finally {
+      setTbMenu(null)
     }
   }
 

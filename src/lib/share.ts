@@ -11,6 +11,7 @@ function downloadDataUrl(dataUrl: string, fileName: string) {
   const a = document.createElement('a')
   a.href = dataUrl
   a.download = fileName
+  a.rel = 'noopener'
   document.body.appendChild(a)
   a.click()
   a.remove()
@@ -56,61 +57,117 @@ export function composeShareCanvas(
   return out
 }
 
-function openExternal(url: string) {
-  // Do NOT pass "noopener" in the features string — many browsers then return
-  // null from window.open even when the tab opened, which falsely triggered
-  // same-tab navigation and left the PACS page stuck on WhatsApp/Gmail.
-  const win = window.open(url, '_blank')
-  if (win) {
-    try {
-      win.opener = null
-    } catch {
-      /* ignore */
-    }
+/**
+ * Open an external URL without navigating away from AMS PACS.
+ * Prefer a synthetic <a target=_blank> click (more reliable on mobile than
+ * window.open after menu close). Never use location.assign.
+ */
+function openExternal(url: string): boolean {
+  try {
+    const a = document.createElement('a')
+    a.href = url
+    a.target = '_blank'
+    a.rel = 'noopener noreferrer'
+    a.style.display = 'none'
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
     return true
+  } catch {
+    /* fall through */
+  }
+  try {
+    const win = window.open(url, '_blank')
+    if (win) {
+      try {
+        win.opener = null
+      } catch {
+        /* ignore */
+      }
+      return true
+    }
+  } catch {
+    /* ignore */
   }
   return false
 }
 
+export function whatsAppShareUrl(text: string) {
+  // api.whatsapp.com is more reliable across desktop + mobile than wa.me alone
+  return `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`
+}
+
+export function gmailShareUrl(subject: string, body: string) {
+  return `https://mail.google.com/mail/?view=cm&fs=1&tf=1&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
+}
+
 export function openWhatsApp(text: string) {
-  const url = `https://wa.me/?text=${encodeURIComponent(text)}`
-  if (!openExternal(url)) {
-    // Popup blocked only — last resort
-    window.location.assign(url)
-  }
+  return openExternal(whatsAppShareUrl(text))
 }
 
 export function openGmail(subject: string, body: string) {
-  const url = `https://mail.google.com/mail/?view=cm&fs=1&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
-  if (!openExternal(url)) {
-    window.location.assign(
-      `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`,
-    )
-  }
+  return openExternal(gmailShareUrl(subject, body))
+}
+
+function canShareFiles(file: File) {
+  return (
+    typeof navigator !== 'undefined' &&
+    typeof navigator.share === 'function' &&
+    (typeof navigator.canShare !== 'function' || navigator.canShare({ files: [file] }))
+  )
 }
 
 /**
- * Channel-aware share. Opens WhatsApp/Gmail in the same user-gesture tick
- * (avoids popup blockers after await), downloads the PNG, and on mobile
- * prefers the native share sheet with the image attached.
+ * Channel-aware share.
+ *
+ * Critical: open WhatsApp/Gmail in the same user-gesture turn (no await before
+ * openExternal). Never navigate the AMS tab away. PNG is downloaded so the
+ * user can attach it. On mobile, native Web Share with the image is used only
+ * for the generic "native" channel — dedicated WhatsApp/Gmail buttons open
+ * those apps directly with the text.
  */
 export async function shareViaChannel(
   channel: ShareChannel,
   payload: SharePayload,
 ): Promise<'shared' | 'opened' | 'downloaded' | 'cancelled'> {
-  // toDataURL is synchronous — keep user gesture for window.open
+  // Synchronous — keep user gesture for opening tabs
   const dataUrl = payload.canvas.toDataURL('image/png')
   const file = dataUrlToFile(dataUrl, payload.fileName)
 
-  // Mobile: native share with image (user can pick WhatsApp / Gmail / Files)
-  const canNativeFileShare =
-    typeof navigator !== 'undefined' &&
-    typeof navigator.share === 'function' &&
-    !!file &&
-    (typeof navigator.canShare !== 'function' || navigator.canShare({ files: [file] }))
+  const tipWhatsApp =
+    payload.text +
+    '\n\n(Anexe a imagem PNG guardada no telemóvel/PC: ' +
+    payload.fileName +
+    ')'
+  const tipGmail =
+    payload.text + '\n\nAnexe a imagem PNG descarregada: ' + payload.fileName
 
-  if ((channel === 'native' || channel === 'whatsapp' || channel === 'gmail') && canNativeFileShare) {
-    if (typeof navigator.share === 'function' && file) {
+  // Generic native share sheet (image + text) — only when explicitly requested
+  if (channel === 'native' && file && canShareFiles(file)) {
+    try {
+      await navigator.share({
+        title: payload.title,
+        text: payload.text,
+        files: [file],
+      })
+      return 'shared'
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return 'cancelled'
+      // fall through to download
+    }
+    downloadDataUrl(dataUrl, payload.fileName)
+    return 'downloaded'
+  }
+
+  if (channel === 'whatsapp') {
+    // Open WhatsApp FIRST (same gesture), then download PNG for attachment
+    const opened = openWhatsApp(tipWhatsApp)
+    downloadDataUrl(dataUrl, payload.fileName)
+
+    // On phones: also offer the system share sheet with the image so the user
+    // can send the PNG into WhatsApp in one step (extra sheet — only if the
+    // direct open failed or as a follow-up when share is available).
+    if (!opened && file && canShareFiles(file)) {
       try {
         await navigator.share({
           title: payload.title,
@@ -120,34 +177,30 @@ export async function shareViaChannel(
         return 'shared'
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') return 'cancelled'
-        // fall through to channel-specific open
       }
     }
-  }
-
-  // Always download PNG so the user can attach it
-  downloadDataUrl(dataUrl, payload.fileName)
-
-  if (channel === 'whatsapp') {
-    const tip =
-      payload.text +
-      '\n\n(Anexe a imagem PNG que acabou de ser guardada: ' +
-      payload.fileName +
-      ')'
-    openWhatsApp(tip)
-    return 'opened'
+    return opened ? 'opened' : 'downloaded'
   }
 
   if (channel === 'gmail') {
-    const tip =
-      payload.text +
-      '\n\nAnexe a imagem PNG descarregada: ' +
-      payload.fileName
-    openGmail(payload.title, tip)
-    return 'opened'
+    const opened = openGmail(payload.title, tipGmail)
+    downloadDataUrl(dataUrl, payload.fileName)
+    if (!opened && file && canShareFiles(file)) {
+      try {
+        await navigator.share({
+          title: payload.title,
+          text: payload.text,
+          files: [file],
+        })
+        return 'shared'
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') return 'cancelled'
+      }
+    }
+    return opened ? 'opened' : 'downloaded'
   }
 
-  // native without Web Share support
+  downloadDataUrl(dataUrl, payload.fileName)
   return 'downloaded'
 }
 
