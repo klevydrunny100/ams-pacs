@@ -12,7 +12,6 @@ import {
   type Lang,
   type MsgKey,
 } from './lib/i18n'
-import { downloadViewPdf } from './lib/pdf'
 import { buildDemoStudies } from './lib/phantoms'
 import { buildHistogram, displayName, formatDicomDate, formatDicomTime } from './lib/render'
 import { buildShareText, composeShareCanvas, shareCaptionLines } from './lib/share'
@@ -698,25 +697,6 @@ export default function App() {
     }
   }
 
-  const exportPdf = async () => {
-    const ctx = getShareContext()
-    if (!ctx) {
-      setStatus(tr('shareNeedView'))
-      return
-    }
-    try {
-      await downloadViewPdf({
-        canvas: ctx.canvas,
-        fileName: `ams-pacs-${shareAnon ? 'anon' : 'view'}-${Date.now()}.pdf`,
-        title: 'AMS PACS',
-        lines: ctx.text.split('\n'),
-      })
-      setStatus(tr('statusPdfOk'))
-    } catch {
-      setStatus(tr('statusPdfFail'))
-    }
-  }
-
   const activePane = activeTab?.panes[activeTab.activePane]
   const activeSeries = activeStudy?.series.find((s) => s.id === activePane?.seriesId)
 
@@ -944,6 +924,18 @@ export default function App() {
         <div className="app-title">
           <img className="brand-logo" src="/ams-pacs-logo-header.png?v=7" alt="AMS PACS" />
         </div>
+        <div className="lang-switch header-lang-left" onClick={(e) => e.stopPropagation()}>
+          {LANGS.map((l) => (
+            <button
+              key={l.id}
+              className={lang === l.id ? 'on' : ''}
+              title={l.label}
+              onClick={() => setLanguage(l.id)}
+            >
+              {l.native}
+            </button>
+          ))}
+        </div>
         <button
           type="button"
           className={`nav-burger ${mobileNav ? 'on' : ''}`}
@@ -965,7 +957,6 @@ export default function App() {
               items: [
                 { label: tr('importDicom'), action: () => fileRef.current?.click() },
                 { label: tr('exportPng'), action: exportView },
-                { label: tr('exportPdf'), action: exportPdf },
                 { label: tr('copyViewport'), action: () => void copyViewport() },
                 { label: tr('reportCreate'), action: openReport },
               ],
@@ -1033,24 +1024,6 @@ export default function App() {
                 },
               })),
             },
-            {
-              id: 'lang',
-              label: `${tr('menuLang')} · ${lang.toUpperCase()}`,
-              items: LANGS.map((l) => ({
-                label: `${l.native} — ${l.label}`,
-                action: () => setLanguage(l.id),
-              })),
-            },
-            {
-              id: 'ai',
-              label: tr('menuAi'),
-              items: [
-                {
-                  label: tr('aiTitle'),
-                  action: () => setAiOpen(true),
-                },
-              ],
-            },
           ].map((menu) => (
             <div key={menu.id} className="menu">
               <button
@@ -1081,18 +1054,6 @@ export default function App() {
             </div>
           ))}
           <div className="mobile-nav-extras">
-            <div className="lang-switch" onClick={(e) => e.stopPropagation()}>
-              {LANGS.map((l) => (
-                <button
-                  key={l.id}
-                  className={lang === l.id ? 'on' : ''}
-                  title={l.label}
-                  onClick={() => setLanguage(l.id)}
-                >
-                  {l.native}
-                </button>
-              ))}
-            </div>
             <div className="ui-zoom" onClick={(e) => e.stopPropagation()} title={tr('uiZoom')}>
               <button type="button" onClick={() => bumpUiZoom(-1)} title={tr('uiZoomOut')}>
                 A−
@@ -1111,46 +1072,41 @@ export default function App() {
             </div>
           </div>
         </nav>
-        <div className="lang-switch desktop-only" onClick={(e) => e.stopPropagation()}>
-          {LANGS.map((l) => (
-            <button
-              key={l.id}
-              className={lang === l.id ? 'on' : ''}
-              title={l.label}
-              onClick={() => setLanguage(l.id)}
-            >
-              {l.native}
-            </button>
-          ))}
-        </div>
-        <div className="ui-zoom desktop-only" onClick={(e) => e.stopPropagation()} title={tr('uiZoom')}>
-          <button type="button" onClick={() => bumpUiZoom(-1)} title={`${tr('uiZoomOut')} (Ctrl+-)`}>
-            A−
-          </button>
+        <div className="header-center">
           <button
             type="button"
-            className="ui-zoom-value"
-            onClick={() => applyUiZoom(DEFAULT_UI_ZOOM)}
-            title={tr('uiZoomReset')}
+            className={`ai-launch ai-launch-center ${aiOpen ? 'on' : ''}`}
+            onClick={(e) => {
+              e.stopPropagation()
+              setAiOpen((v) => !v)
+            }}
+            title={tr('aiTitle')}
           >
-            {Math.round(uiZoom * 100)}%
-          </button>
-          <button type="button" onClick={() => bumpUiZoom(1)} title={`${tr('uiZoomIn')} (Ctrl+=)`}>
-            A+
+            <span className="ai-launch-mark" aria-hidden>
+              ✦
+            </span>
+            <span className="ai-launch-text">{tr('ai')}</span>
           </button>
         </div>
-        <button
-          type="button"
-          className={`ai-launch ${aiOpen ? 'on' : ''}`}
-          onClick={(e) => {
-            e.stopPropagation()
-            setAiOpen((v) => !v)
-          }}
-          title={tr('menuAi')}
-        >
-          {tr('ai')}
-        </button>
-        <div className="status-line">{status}</div>
+        <div className="header-right">
+          <div className="ui-zoom desktop-only" onClick={(e) => e.stopPropagation()} title={tr('uiZoom')}>
+            <button type="button" onClick={() => bumpUiZoom(-1)} title={`${tr('uiZoomOut')} (Ctrl+-)`}>
+              A−
+            </button>
+            <button
+              type="button"
+              className="ui-zoom-value"
+              onClick={() => applyUiZoom(DEFAULT_UI_ZOOM)}
+              title={tr('uiZoomReset')}
+            >
+              {Math.round(uiZoom * 100)}%
+            </button>
+            <button type="button" onClick={() => bumpUiZoom(1)} title={`${tr('uiZoomIn')} (Ctrl+=)`}>
+              A+
+            </button>
+          </div>
+          <div className="status-line">{status}</div>
+        </div>
       </header>
 
       <div className="toolbar-row meddream-tb">
@@ -1175,13 +1131,6 @@ export default function App() {
             className="tb-phone-hide"
             disabled={!activeTab}
             onClick={exportView}
-          />
-          <IconBtn
-            icon="pdf"
-            label={tr('exportPdfShort')}
-            title={tr('exportPdf')}
-            disabled={!activeTab}
-            onClick={exportPdf}
           />
           <IconBtn
             icon="copy"
