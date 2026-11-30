@@ -1,5 +1,5 @@
 export interface ReportData {
-  lang: 'pt' | 'en' | 'fr'
+  lang: 'pt' | 'en' | 'fr' | 'es' | 'de' | 'zh'
   patientName: string
   patientId: string
   sex: string
@@ -68,10 +68,60 @@ const labels = {
       'Document de démonstration généré dans AMS PACS. Ne remplace pas un compte rendu officiel.',
     anon: '[anonymisé]',
   },
+  es: {
+    title: 'Informe de imagen — AMS PACS',
+    patient: 'Paciente',
+    id: 'ID',
+    sexAge: 'Sexo / Edad',
+    study: 'Estudio',
+    series: 'Serie',
+    date: 'Fecha',
+    institution: 'Institución',
+    findings: 'Hallazgos',
+    impression: 'Impresión',
+    physician: 'Médico',
+    image: 'Imagen de referencia',
+    disclaimer:
+      'Documento de demostración generado en AMS PACS. No sustituye el informe oficial ni la validación clínica.',
+    anon: '[anonimizado]',
+  },
+  de: {
+    title: 'Bildgebungsbericht — AMS PACS',
+    patient: 'Patient',
+    id: 'ID',
+    sexAge: 'Geschlecht / Alter',
+    study: 'Studie',
+    series: 'Serie',
+    date: 'Datum',
+    institution: 'Institution',
+    findings: 'Befunde',
+    impression: 'Beurteilung',
+    physician: 'Arzt',
+    image: 'Referenzbild',
+    disclaimer:
+      'Demonstrationsdokument aus AMS PACS. Ersetzt keinen offiziellen Bericht und keine klinische Validierung.',
+    anon: '[anonymisiert]',
+  },
+  zh: {
+    title: '影像报告 — AMS PACS',
+    patient: '患者',
+    id: 'ID',
+    sexAge: '性别 / 年龄',
+    study: '检查',
+    series: '序列',
+    date: '日期',
+    institution: '机构',
+    findings: '所见',
+    impression: '印象',
+    physician: '医师',
+    image: '参考图像',
+    disclaimer: 'AMS PACS 生成的演示文档。不能替代正式报告或临床验证。',
+    anon: '[已匿名]',
+  },
 } as const
 
 export function buildReportHtml(data: ReportData): string {
-  const L = labels[data.lang] || labels.pt
+  const L = labels[data.lang] || labels.en || labels.pt
   const patient = data.anonymize ? L.anon : data.patientName || '—'
   const patientId = data.anonymize ? L.anon : data.patientId || '—'
   const institution = data.anonymize ? L.anon : data.institution || '—'

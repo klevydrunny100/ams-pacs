@@ -85,7 +85,13 @@ export function AssistantPanel({ lang, open, onClose, labels }: Props) {
               ? 'Não consegui contactar a IA agora. Tente novamente dentro de momentos.'
               : lang === 'fr'
                 ? 'Impossible de joindre l’IA pour le moment. Réessayez bientôt.'
-                : 'Could not reach the AI right now. Please try again in a moment.',
+                : lang === 'es'
+                  ? 'No pude contactar a la IA ahora. Inténtelo de nuevo en unos momentos.'
+                  : lang === 'de'
+                    ? 'KI derzeit nicht erreichbar. Bitte in Kürze erneut versuchen.'
+                    : lang === 'zh'
+                      ? '暂时无法连接 AI。请稍后再试。'
+                      : 'Could not reach the AI right now. Please try again in a moment.',
         },
       ])
     } finally {

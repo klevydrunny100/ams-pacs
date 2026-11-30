@@ -154,12 +154,14 @@ export default function App() {
     } catch {
       /* ignore */
     }
-    document.documentElement.lang = next === 'pt' ? 'pt' : next
+    document.documentElement.lang =
+      next === 'zh' ? 'zh-CN' : next === 'pt' ? 'pt' : next
     setStatus(t(next, 'langChanged', { lang: langLabel(next) }))
   }
 
   useEffect(() => {
-    document.documentElement.lang = lang === 'pt' ? 'pt' : lang
+    document.documentElement.lang =
+      lang === 'zh' ? 'zh-CN' : lang === 'pt' ? 'pt' : lang
   }, [lang])
 
   useEffect(() => {
@@ -864,20 +866,7 @@ export default function App() {
               items: [
                 { label: tr('importDicom'), action: () => fileRef.current?.click() },
                 { label: tr('exportPng'), action: exportView },
-                { label: tr('shareWhatsApp'), action: () => shareVia('whatsapp') },
-                { label: tr('shareGmail'), action: () => shareVia('gmail') },
                 { label: tr('reportCreate'), action: openReport },
-                {
-                  label: tr('closeTab'),
-                  action: () => {
-                    if (!activeTab) return
-                    setTabs((prev) => {
-                      const next = prev.filter((tab) => tab.id !== activeTab.id)
-                      setActiveTabId(next[next.length - 1]?.id ?? null)
-                      return next
-                    })
-                  },
-                },
               ],
             },
             {
@@ -1074,42 +1063,30 @@ export default function App() {
             disabled={!activeTab}
             onClick={exportView}
           />
-          <div className="tb-flyout">
-            <IconBtn
-              icon="share"
-              label={tr('share')}
-              caret
-              active={tbMenu === 'share'}
-              disabled={!activeTab}
-              onClick={(e) => {
-                e.stopPropagation()
-                e.preventDefault()
-                toggleTb('share')
-              }}
+          <IconBtn
+            icon="whatsapp"
+            label={tr('shareWhatsApp')}
+            title={tr('shareWhatsApp')}
+            className="tb-brand-wa"
+            disabled={!activeTab}
+            onClick={() => shareVia('whatsapp')}
+          />
+          <IconBtn
+            icon="gmail"
+            label={tr('shareGmail')}
+            title={tr('shareGmail')}
+            className="tb-brand-gmail"
+            disabled={!activeTab}
+            onClick={() => shareVia('gmail')}
+          />
+          <label className="tb-anon-toggle" title={tr('shareAnon')}>
+            <input
+              type="checkbox"
+              checked={shareAnon}
+              onChange={(e) => setShareAnon(e.target.checked)}
             />
-            {tbMenu === 'share' && (
-              <div
-                className="tb-dropdown share-menu"
-                onMouseDown={(e) => e.stopPropagation()}
-                onClick={(e) => e.stopPropagation()}
-              >
-                <label className="share-anon">
-                  <input
-                    type="checkbox"
-                    checked={shareAnon}
-                    onChange={(e) => setShareAnon(e.target.checked)}
-                  />
-                  {tr('shareAnon')}
-                </label>
-                <button type="button" onClick={() => shareVia('whatsapp')}>
-                  {tr('shareWhatsApp')}
-                </button>
-                <button type="button" onClick={() => shareVia('gmail')}>
-                  {tr('shareGmail')}
-                </button>
-              </div>
-            )}
-          </div>
+            <span>{tr('shareAnonShort')}</span>
+          </label>
           <IconBtn
             icon="report"
             label={tr('reportCreate')}

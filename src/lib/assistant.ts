@@ -1,5 +1,11 @@
 import type { Lang } from './i18n'
 
+type Localized = Partial<Record<Lang, string>> & { en: string }
+
+function loc(map: Localized, lang: Lang): string {
+  return map[lang] || map.en || map.pt || ''
+}
+
 export type ChatRole = 'user' | 'assistant' | 'system'
 
 export interface ChatMessage {
@@ -8,7 +14,7 @@ export interface ChatMessage {
   text: string
 }
 
-type Faq = { keys: string[]; answer: Record<Lang, string> }
+type Faq = { keys: string[]; answer: Localized }
 
 const FAQ: Faq[] = [
   {
@@ -113,9 +119,12 @@ const FAQ: Faq[] = [
   {
     keys: ['idioma', 'language', 'langue', 'traduz', 'english', 'français', 'portugu'],
     answer: {
-      pt: 'Troque o idioma com PT / EN / FR no topo, ou no menu Idioma. A preferência é guardada no browser.',
-      en: 'Switch language with PT / EN / FR at the top, or via the Language menu. Preference is saved in the browser.',
-      fr: 'Changez la langue avec PT / EN / FR en haut, ou via le menu Langue. La préférence est enregistrée.',
+      pt: 'Troque o idioma com PT / EN / FR / ES / DE / 中文 no topo, ou no menu Idioma. A preferência é guardada no browser.',
+      en: 'Switch language with PT / EN / FR / ES / DE / 中文 at the top, or via the Language menu. Preference is saved in the browser.',
+      fr: 'Changez la langue avec PT / EN / FR / ES / DE / 中文 en haut, ou via le menu Langue. La préférence est enregistrée.',
+      es: 'Cambie el idioma con PT / EN / FR / ES / DE / 中文 arriba, o en el menú Idioma. La preferencia se guarda en el navegador.',
+      de: 'Sprache oben mit PT / EN / FR / ES / DE / 中文 wechseln, oder über das Menü Sprache. Die Einstellung wird im Browser gespeichert.',
+      zh: '可通过顶部的 PT / EN / FR / ES / DE / 中文 或“语言”菜单切换语言。偏好会保存在浏览器中。',
     },
   },
   {
@@ -145,27 +154,30 @@ const FAQ: Faq[] = [
   {
     keys: ['export', 'png', 'partilh', 'share', 'whatsapp', 'gmail', 'telegram', 'email'],
     answer: {
-      pt: 'Use Partilhar na barra (ou Ficheiro): WhatsApp ou Gmail. O PNG é descarregado para anexar; ative Anonimizar dados antes de enviar.',
-      en: 'Use Share on the toolbar (or File): WhatsApp or Gmail. The PNG is downloaded to attach; enable Anonymize data before sending.',
-      fr: 'Utilisez Partager dans la barre (ou Fichier) : WhatsApp ou Gmail. Le PNG est téléchargé pour joindre ; activez Anonymiser avant l’envoi.',
+      pt: 'Use os botões WhatsApp e Gmail na barra. O PNG é descarregado para anexar; ative Anon. antes de enviar.',
+      en: 'Use the WhatsApp and Gmail buttons on the toolbar. The PNG is downloaded to attach; enable Anon. before sending.',
+      fr: 'Utilisez les boutons WhatsApp et Gmail dans la barre. Le PNG est téléchargé pour joindre ; activez Anon. avant l’envoi.',
+      es: 'Use los botones WhatsApp y Gmail en la barra. El PNG se descarga para adjuntar; active Anon. antes de enviar.',
+      de: 'Nutzen Sie die WhatsApp- und Gmail-Buttons in der Leiste. PNG wird zum Anhängen heruntergeladen; Anon. vorher aktivieren.',
+      zh: '使用工具栏上的 WhatsApp 和 Gmail 按钮。PNG 会下载以便附加；发送前请启用匿名。',
     },
   },
 ]
 
-const GREETING: Record<Lang, string> = {
+const GREETING: Localized = {
   pt: 'Olá — sou o AMS Assistant com IA. Pode perguntar o que quiser: ferramentas do AMS PACS, DICOM, ou qualquer outro tema. Em medicina não faço diagnóstico — isso fica com profissionais de saúde.',
   en: 'Hi — I am AMS Assistant with AI. Ask me anything: AMS PACS tools, DICOM, or any other topic. I do not give clinical diagnoses — that stays with healthcare professionals.',
   fr: 'Bonjour — je suis AMS Assistant avec IA. Posez n’importe quelle question : outils AMS PACS, DICOM, ou tout autre sujet. Je ne pose pas de diagnostic clinique.',
 }
 
-const FALLBACK: Record<Lang, string> = {
+const FALLBACK: Localized = {
   pt: 'Posso ajudar com: W/L, Zoom, Pan, Medir, Ângulo, Importar DICOM, Layouts, Sync, Cine e Idiomas. Experimente: «como uso W/L?»',
   en: 'I can help with: W/L, Zoom, Pan, Measure, Angle, Import DICOM, Layouts, Sync, Cine and Languages. Try: “how do I use W/L?”',
   fr: 'Je peux aider pour : W/L, Zoom, Pan, Mesurer, Angle, Importer DICOM, Dispositions, Sync, Ciné et Langues. Essayez : « comment utiliser W/L ? »',
 }
 
 export function greeting(lang: Lang) {
-  return GREETING[lang]
+  return loc(GREETING, lang)
 }
 
 function normalizeQuery(text: string) {
@@ -194,8 +206,8 @@ export function answerAssistant(lang: Lang, question: string): string {
       best = faq
     }
   }
-  if (best && score > 0) return best.answer[lang]
-  return FALLBACK[lang]
+  if (best && score > 0) return loc(best.answer, lang)
+  return loc(FALLBACK, lang)
 }
 
 export const SUGGESTIONS: Record<Lang, string[]> = {
@@ -216,5 +228,23 @@ export const SUGGESTIONS: Record<Lang, string[]> = {
     'Explique ce qu’est le DICOM',
     'Quelle est la capitale du Portugal ?',
     'Compare les layouts 1×2 et 2×2',
+  ],
+  es: [
+    '¿Cómo uso W/L?',
+    'Explica qué es DICOM',
+    '¿Cuál es la capital de Portugal?',
+    'Ayúdame a comparar layouts 1×2 y 2×2',
+  ],
+  de: [
+    'Wie nutze ich W/L?',
+    'Erkläre, was DICOM ist',
+    'Was ist die Hauptstadt Portugals?',
+    'Hilf mir, Layouts 1×2 und 2×2 zu vergleichen',
+  ],
+  zh: [
+    '如何使用 W/L？',
+    '解释什么是 DICOM',
+    '葡萄牙的首都是哪里？',
+    '帮我比较 1×2 和 2×2 布局',
   ],
 }

@@ -214,7 +214,7 @@ export async function shareWithApps(
 }
 
 export function buildShareText(opts: {
-  lang: 'pt' | 'en' | 'fr'
+  lang: 'pt' | 'en' | 'fr' | 'es' | 'de' | 'zh'
   modality: string
   studyDesc: string
   seriesDesc: string
@@ -224,70 +224,105 @@ export function buildShareText(opts: {
   patientId?: string
   studyDate?: string
 }) {
+  const L: Record<
+    typeof opts.lang,
+    {
+      title: string
+      patient: string
+      patientAnon: string
+      study: string
+      series: string
+      date: string
+      institution: string
+      institutionAnon: string
+      note: string
+    }
+  > = {
+    pt: {
+      title: 'AMS PACS — partilha de vista',
+      patient: 'Paciente',
+      patientAnon: 'Paciente: [anonimizado]',
+      study: 'Estudo',
+      series: 'Série',
+      date: 'Data',
+      institution: 'Instituição',
+      institutionAnon: 'Instituição: [oculto]',
+      note: 'Nota: imagem de visualização — não substitui o exame original nem validação clínica.',
+    },
+    en: {
+      title: 'AMS PACS — shared view',
+      patient: 'Patient',
+      patientAnon: 'Patient: [anonymized]',
+      study: 'Study',
+      series: 'Series',
+      date: 'Date',
+      institution: 'Institution',
+      institutionAnon: 'Institution: [hidden]',
+      note: 'Note: visualization image — not a substitute for the original exam or clinical validation.',
+    },
+    fr: {
+      title: 'AMS PACS — partage de vue',
+      patient: 'Patient',
+      patientAnon: 'Patient : [anonymisé]',
+      study: 'Étude',
+      series: 'Série',
+      date: 'Date',
+      institution: 'Institution',
+      institutionAnon: 'Institution : [masquée]',
+      note: 'Note : image de visualisation — ne remplace pas l’examen ni la validation clinique.',
+    },
+    es: {
+      title: 'AMS PACS — vista compartida',
+      patient: 'Paciente',
+      patientAnon: 'Paciente: [anonimizado]',
+      study: 'Estudio',
+      series: 'Serie',
+      date: 'Fecha',
+      institution: 'Institución',
+      institutionAnon: 'Institución: [oculto]',
+      note: 'Nota: imagen de visualización — no sustituye el examen original ni la validación clínica.',
+    },
+    de: {
+      title: 'AMS PACS — geteilte Ansicht',
+      patient: 'Patient',
+      patientAnon: 'Patient: [anonymisiert]',
+      study: 'Studie',
+      series: 'Serie',
+      date: 'Datum',
+      institution: 'Institution',
+      institutionAnon: 'Institution: [ausgeblendet]',
+      note: 'Hinweis: Visualisierungsbild — ersetzt weder die Originaluntersuchung noch die klinische Validierung.',
+    },
+    zh: {
+      title: 'AMS PACS — 视图分享',
+      patient: '患者',
+      patientAnon: '患者：[已匿名]',
+      study: '检查',
+      series: '序列',
+      date: '日期',
+      institution: '机构',
+      institutionAnon: '机构：[已隐藏]',
+      note: '说明：可视化图像 — 不能替代原始检查或临床验证。',
+    },
+  }
+  const t = L[opts.lang] || L.en
   const patient = opts.anonymize
-    ? opts.lang === 'fr'
-      ? 'Patient : [anonymisé]'
-      : opts.lang === 'en'
-        ? 'Patient: [anonymized]'
-        : 'Paciente: [anonimizado]'
-    : opts.lang === 'fr'
-      ? `Patient : ${opts.patientLabel || '—'}${opts.patientId ? ` (${opts.patientId})` : ''}`
-      : opts.lang === 'en'
-        ? `Patient: ${opts.patientLabel || '—'}${opts.patientId ? ` (${opts.patientId})` : ''}`
-        : `Paciente: ${opts.patientLabel || '—'}${opts.patientId ? ` (${opts.patientId})` : ''}`
-
+    ? t.patientAnon
+    : `${t.patient}: ${opts.patientLabel || '—'}${opts.patientId ? ` (${opts.patientId})` : ''}`
   const institution = opts.anonymize
-    ? opts.lang === 'fr'
-      ? 'Institution : [masquée]'
-      : opts.lang === 'en'
-        ? 'Institution: [hidden]'
-        : 'Instituição: [oculto]'
-    : opts.lang === 'fr'
-      ? `Institution : ${opts.institution || '—'}`
-      : opts.lang === 'en'
-        ? `Institution: ${opts.institution || '—'}`
-        : `Instituição: ${opts.institution || '—'}`
+    ? t.institutionAnon
+    : `${t.institution}: ${opts.institution || '—'}`
+  const dateLine = opts.studyDate ? `${t.date}: ${opts.studyDate}` : null
 
-  const dateLine = opts.studyDate
-    ? opts.lang === 'fr'
-      ? `Date : ${opts.studyDate}`
-      : opts.lang === 'en'
-        ? `Date: ${opts.studyDate}`
-        : `Data: ${opts.studyDate}`
-    : null
-
-  const lines =
-    opts.lang === 'pt'
-      ? [
-          'AMS PACS — partilha de vista',
-          patient,
-          `Estudo: ${opts.studyDesc || '—'}`,
-          `Série: ${opts.modality} · ${opts.seriesDesc || '—'}`,
-          ...(dateLine ? [dateLine] : []),
-          institution,
-          'Nota: imagem de visualização — não substitui o exame original nem validação clínica.',
-        ]
-      : opts.lang === 'fr'
-        ? [
-            'AMS PACS — partage de vue',
-            patient,
-            `Étude : ${opts.studyDesc || '—'}`,
-            `Série : ${opts.modality} · ${opts.seriesDesc || '—'}`,
-            ...(dateLine ? [dateLine] : []),
-            institution,
-            'Note : image de visualisation — ne remplace pas l’examen ni la validation clinique.',
-          ]
-        : [
-            'AMS PACS — shared view',
-            patient,
-            `Study: ${opts.studyDesc || '—'}`,
-            `Series: ${opts.modality} · ${opts.seriesDesc || '—'}`,
-            ...(dateLine ? [dateLine] : []),
-            institution,
-            'Note: visualization image — not a substitute for the original exam or clinical validation.',
-          ]
-
-  return lines.join('\n')
+  return [
+    t.title,
+    patient,
+    `${t.study}: ${opts.studyDesc || '—'}`,
+    `${t.series}: ${opts.modality} · ${opts.seriesDesc || '—'}`,
+    ...(dateLine ? [dateLine] : []),
+    institution,
+    t.note,
+  ].join('\n')
 }
 
 export function shareCaptionLines(opts: {
