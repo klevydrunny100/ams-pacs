@@ -1060,6 +1060,18 @@ export default function App() {
             </div>
           </div>
         </nav>
+        <div className="lang-switch header-lang-after" onClick={(e) => e.stopPropagation()}>
+          {LANGS.map((l) => (
+            <button
+              key={l.id}
+              className={lang === l.id ? 'on' : ''}
+              title={l.label}
+              onClick={() => setLanguage(l.id)}
+            >
+              {l.native}
+            </button>
+          ))}
+        </div>
         <div className="header-center">
           <div className={`ai-launch-wrap ${aiOpen ? 'on' : ''}`}>
             <svg className="ai-side-rays ai-side-rays-left" viewBox="0 0 64 48" aria-hidden>
@@ -1110,18 +1122,6 @@ export default function App() {
             </button>
           </div>
           <div className="status-line">{status}</div>
-          <div className="lang-switch header-lang-right" onClick={(e) => e.stopPropagation()}>
-            {LANGS.map((l) => (
-              <button
-                key={l.id}
-                className={lang === l.id ? 'on' : ''}
-                title={l.label}
-                onClick={() => setLanguage(l.id)}
-              >
-                {l.native}
-              </button>
-            ))}
-          </div>
         </div>
       </header>
 

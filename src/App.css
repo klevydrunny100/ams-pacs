@@ -148,8 +148,10 @@ input {
   flex-shrink: 0;
 }
 
-.header-lang-right {
-  margin-left: 0.15rem;
+.header-lang-after {
+  margin-left: 0.35rem;
+  margin-right: 0.15rem;
+  z-index: 1;
 }
 
 .header-center {
@@ -1730,7 +1732,7 @@ button.primary {
 
   .header-right {
     display: flex;
-    order: 3;
+    order: 4;
     gap: 0.25rem;
     margin-left: auto;
   }
@@ -1739,13 +1741,15 @@ button.primary {
     display: none;
   }
 
-  .header-lang-right {
+  .header-lang-after {
     display: grid;
     grid-template-columns: repeat(3, minmax(26px, auto));
     margin-left: 0;
+    margin-right: 0;
+    order: 3;
   }
 
-  .header-lang-right button {
+  .header-lang-after button {
     min-width: 28px;
     padding: 0.2rem 0.28rem;
     font-size: 10px;
