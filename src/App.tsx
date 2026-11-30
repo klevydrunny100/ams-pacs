@@ -860,11 +860,15 @@ export default function App() {
         setTool(nextTool)
         setCine(nextTool === 'cine')
       }
-      if (e.key === 'Escape' && activeTab && activePane && activeSeries) {
-        updatePane(activeTab.activePane, {
-          viewport: defaultViewport(activeSeries.frames[activePane.frameIndex]),
-          measurements: [],
-        })
+      if (e.key === 'Escape') {
+        setTbMenu(null)
+        setMenuOpen(null)
+        // MedDream-like: Escape cancels the active tool draft / returns to W/L,
+        // without wiping finished measurements.
+        if (tool !== 'wl') {
+          setTool('wl')
+          setCine(false)
+        }
       }
       if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && activeTab) {
         e.preventDefault()
