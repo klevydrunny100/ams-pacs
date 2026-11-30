@@ -1060,40 +1060,37 @@ export default function App() {
             </div>
           </div>
         </nav>
-        <div className="lang-switch header-lang-after" onClick={(e) => e.stopPropagation()}>
-          {LANGS.map((l) => (
-            <button
-              key={l.id}
-              className={lang === l.id ? 'on' : ''}
-              title={l.label}
-              onClick={() => setLanguage(l.id)}
-            >
-              {l.native}
-            </button>
-          ))}
-        </div>
         <div className="header-center">
-          <button
-            type="button"
-            className={`ai-launch ai-launch-center ${aiOpen ? 'on' : ''}`}
-            onClick={(e) => {
-              e.stopPropagation()
-              setAiOpen((v) => !v)
-            }}
-            title={tr('aiTitle')}
-          >
-            <span className="ai-launch-icon" aria-hidden>
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none">
-                <circle className="ai-orbit" cx="12" cy="12" r="9" />
-                <circle className="ai-core" cx="12" cy="12" r="2.2" fill="currentColor" />
-                <circle cx="12" cy="5.2" r="1.35" fill="currentColor" />
-                <circle cx="17.5" cy="14.8" r="1.35" fill="currentColor" />
-                <circle cx="6.5" cy="14.8" r="1.35" fill="currentColor" />
-                <path d="M12 7.2v2.5M13.9 13.3l2.1 1.3M10.1 13.3 8 14.6" />
-              </svg>
-            </span>
-            <span className="ai-launch-text">{tr('ai')}</span>
-          </button>
+          <div className={`ai-launch-wrap ${aiOpen ? 'on' : ''}`}>
+            <svg className="ai-side-rays ai-side-rays-left" viewBox="0 0 64 48" aria-hidden>
+              <path className="ai-vein v1" d="M62 24 C48 22 40 10 28 12 C18 14 12 22 2 20" />
+              <path className="ai-vein v2" d="M62 24 C50 26 42 36 30 34 C20 32 12 26 2 28" />
+              <path className="ai-vein v3" d="M62 24 C46 24 38 18 24 20 C14 21 8 24 2 24" />
+              <path className="ai-bolt b1" d="M58 16 46 24 54 24 40 34" />
+              <path className="ai-bolt b2" d="M56 32 44 24 50 24 38 16" />
+            </svg>
+            <button
+              type="button"
+              className={`ai-launch ai-launch-center ${aiOpen ? 'on' : ''}`}
+              onClick={(e) => {
+                e.stopPropagation()
+                setAiOpen((v) => !v)
+              }}
+              title={tr('aiTitle')}
+            >
+              <span className="ai-launch-mark" aria-hidden>
+                ✦
+              </span>
+              <span className="ai-launch-text">{tr('ai')}</span>
+            </button>
+            <svg className="ai-side-rays ai-side-rays-right" viewBox="0 0 64 48" aria-hidden>
+              <path className="ai-vein v1" d="M2 24 C16 22 24 10 36 12 C46 14 52 22 62 20" />
+              <path className="ai-vein v2" d="M2 24 C14 26 22 36 34 34 C44 32 52 26 62 28" />
+              <path className="ai-vein v3" d="M2 24 C18 24 26 18 40 20 C50 21 56 24 62 24" />
+              <path className="ai-bolt b1" d="M6 16 18 24 10 24 24 34" />
+              <path className="ai-bolt b2" d="M8 32 20 24 14 24 26 16" />
+            </svg>
+          </div>
         </div>
         <div className="header-right">
           <div className="ui-zoom desktop-only" onClick={(e) => e.stopPropagation()} title={tr('uiZoom')}>
@@ -1113,6 +1110,18 @@ export default function App() {
             </button>
           </div>
           <div className="status-line">{status}</div>
+          <div className="lang-switch header-lang-right" onClick={(e) => e.stopPropagation()}>
+            {LANGS.map((l) => (
+              <button
+                key={l.id}
+                className={lang === l.id ? 'on' : ''}
+                title={l.label}
+                onClick={() => setLanguage(l.id)}
+              >
+                {l.native}
+              </button>
+            ))}
+          </div>
         </div>
       </header>
 
