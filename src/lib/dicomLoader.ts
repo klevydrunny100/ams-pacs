@@ -1,11 +1,13 @@
 import { parseDicom } from 'dicom-parser'
+import { Decoder as JpegLosslessDecoder } from 'jpeg-lossless-decoder-js'
 import type { DicomFrame, Modality, Series, Study } from './types'
 
 type DicomDataSet = ReturnType<typeof parseDicom>
+type DicomFragment = { offset: number; length: number; position?: number }
 type DicomElement = DicomDataSet['elements'][string] & {
   encapsulatedPixelData?: boolean
   basicOffsetTable?: number[]
-  fragments?: { offset: number; length: number }[]
+  fragments?: DicomFragment[]
 }
 
 const TS = {
@@ -44,18 +46,76 @@ function littleEndian(ts: string) {
   return ts !== TS.explicitBE
 }
 
-async function decodeJpegToPixels(
-  byteArray: Uint8Array,
-  fragments: { offset: number; length: number }[],
+function fragmentBytes(byteArray: Uint8Array, frag: DicomFragment): Uint8Array {
+  // dicom-parser: `position` is absolute in byteArray; `offset` is often 0-based within pixel data
+  const start =
+    typeof frag.position === 'number' && frag.position > 0 ? frag.position : frag.offset
+  return byteArray.subarray(start, start + frag.length)
+}
+
+function isJpegLosslessBitstream(bytes: Uint8Array) {
+  // Look for SOF3 (0xFFC3) — JPEG lossless
+  for (let i = 0; i < Math.min(bytes.length - 1, 512); i++) {
+    if (bytes[i] === 0xff && bytes[i + 1] === 0xc3) return true
+  }
+  return false
+}
+
+function decodeJpegLosslessToPixels(
+  jpegBytes: Uint8Array,
+  rows: number,
+  cols: number,
+  slope: number,
+  intercept: number,
+): { pixels: Float32Array; min: number; max: number; bitsAllocated: number } {
+  const decoder = new JpegLosslessDecoder()
+  // Pass a standalone copy so the decoder owns a contiguous ArrayBuffer
+  const copy = Uint8Array.from(jpegBytes)
+  const decoded = decoder.decode(copy.buffer) as ArrayBuffer | Uint16Array | Int16Array | Uint8Array
+  const outRows = rows
+  const outCols = cols
+  const count = outRows * outCols
+  const pixels = new Float32Array(count)
+  let min = Infinity
+  let max = -Infinity
+
+  let samples: ArrayLike<number>
+  let bitsAllocated = 16
+  if (decoded instanceof Uint16Array || decoded instanceof Int16Array) {
+    samples = decoded
+    bitsAllocated = 16
+  } else if (decoded instanceof Uint8Array) {
+    samples = decoded
+    bitsAllocated = 8
+  } else if (decoded instanceof ArrayBuffer) {
+    // Prefer 16-bit for DICOM MR/CT lossless
+    if (decoded.byteLength >= count * 2) {
+      samples = new Uint16Array(decoded)
+      bitsAllocated = 16
+    } else {
+      samples = new Uint8Array(decoded)
+      bitsAllocated = 8
+    }
+  } else {
+    throw new Error('Formato de saída JPEG Lossless inesperado')
+  }
+
+  const n = Math.min(count, samples.length)
+  for (let i = 0; i < n; i++) {
+    const v = samples[i] * slope + intercept
+    pixels[i] = v
+    if (v < min) min = v
+    if (v > max) max = v
+  }
+  return { pixels, min, max, bitsAllocated }
+}
+
+async function decodeJpegBaselineToPixels(
+  jpegBytes: Uint8Array,
   rows: number,
   cols: number,
 ): Promise<{ pixels: Float32Array; min: number; max: number }> {
-  // First fragment after the basic offset table is usually the JPEG bitstream.
-  const frag = fragments.find((f) => f.length > 100) ?? fragments[0]
-  if (!frag) throw new Error('Fragmentos JPEG em falta')
-
-  const slice = byteArray.subarray(frag.offset, frag.offset + frag.length)
-  const copy = slice.slice()
+  const copy = jpegBytes.slice()
   const blob = new Blob([copy], { type: 'image/jpeg' })
   const bitmap = await createImageBitmap(blob)
   try {
@@ -76,7 +136,6 @@ async function decodeJpegToPixels(
         const sy = Math.min(bitmap.height - 1, y)
         const sx = Math.min(bitmap.width - 1, x)
         const o = (sy * bitmap.width + sx) * 4
-        // Luminance from RGB JPEG frames
         const v = 0.2126 * img.data[o] + 0.7152 * img.data[o + 1] + 0.0722 * img.data[o + 2]
         pixels[y * outCols + x] = v
         if (v < min) min = v
@@ -87,6 +146,35 @@ async function decodeJpegToPixels(
   } finally {
     bitmap.close()
   }
+}
+
+async function decodeJpegToPixels(
+  byteArray: Uint8Array,
+  fragments: DicomFragment[],
+  rows: number,
+  cols: number,
+  ts: string,
+  slope: number,
+  intercept: number,
+): Promise<{ pixels: Float32Array; min: number; max: number; bitsAllocated: number }> {
+  const frag = fragments.find((f) => f.length > 100) ?? fragments[0]
+  if (!frag) throw new Error('Fragmentos JPEG em falta')
+  const jpegBytes = fragmentBytes(byteArray, frag)
+  if (jpegBytes.length < 4 || jpegBytes[0] !== 0xff || jpegBytes[1] !== 0xd8) {
+    throw new Error('Fragmento JPEG inválido (sem marcador SOI)')
+  }
+
+  const lossless =
+    ts === TS.jpegLossless ||
+    ts === TS.jpegLosslessSv1 ||
+    isJpegLosslessBitstream(jpegBytes)
+
+  if (lossless) {
+    return decodeJpegLosslessToPixels(jpegBytes, rows, cols, slope, intercept)
+  }
+
+  const baseline = await decodeJpegBaselineToPixels(jpegBytes, rows, cols)
+  return { ...baseline, bitsAllocated: 8 }
 }
 
 function decodeUncompressedPixels(
@@ -243,43 +331,56 @@ async function decodeFramePixels(
 
   const encapsulated = Boolean(element.encapsulatedPixelData || element.fragments?.length)
 
+  const slope = ds.floatString('x00281053') ?? 1
+  const intercept = ds.floatString('x00281052') ?? 0
+  const pixelRepresentation = ds.uint16('x00280103') ?? 0
+
   if (encapsulated || isJpegTransfer(ts)) {
-    if (!isJpegTransfer(ts) && ts !== '' && !isUncompressed(ts)) {
-      // Encapsulated but not JPEG we can decode in-browser
-      if (ts === TS.rle) {
-        throw new Error('DICOM RLE comprimido ainda não suportado — exporte sem compressão')
-      }
-      if (ts.includes('1.2.840.10008.1.2.4.8') || ts.includes('1.2.840.10008.1.2.4.9')) {
-        throw new Error('JPEG-LS / JPEG 2000 ainda não suportado — use JPEG Baseline ou sem compressão')
-      }
+    if (ts === TS.rle) {
+      throw new Error('DICOM RLE comprimido ainda não suportado — exporte sem compressão')
+    }
+    if (
+      ts.includes('1.2.840.10008.1.2.4.8') ||
+      ts.includes('1.2.840.10008.1.2.4.9')
+    ) {
+      throw new Error('JPEG-LS / JPEG 2000 ainda não suportado — use JPEG Lossless/Baseline ou sem compressão')
+    }
+    if (!isJpegTransfer(ts) && !isUncompressed(ts) && ts !== '') {
+      throw new Error(`Transfer Syntax comprimida não suportada (${ts})`)
     }
     const fragments = element.fragments
     if (!fragments?.length) {
       throw new Error('Pixel data JPEG encapsulado inválido')
     }
-    // Browser can decode Baseline/Extended; Lossless often fails — try anyway and surface error
     try {
-      const decoded = await decodeJpegToPixels(ds.byteArray, fragments, rows, cols)
+      const decoded = await decodeJpegToPixels(
+        ds.byteArray,
+        fragments,
+        rows,
+        cols,
+        ts,
+        slope,
+        intercept,
+      )
       return {
         pixels: decoded.pixels,
-        bitsAllocated: 8,
-        pixelRepresentation: 0,
-        slope: ds.floatString('x00281053') ?? 1,
-        intercept: ds.floatString('x00281052') ?? 0,
+        bitsAllocated: decoded.bitsAllocated,
+        pixelRepresentation,
+        slope,
+        intercept,
         min: decoded.min,
         max: decoded.max,
         photometricInterpretation: photometric,
       }
-    } catch {
-      throw new Error(
-        'Não foi possível descodificar o JPEG deste DICOM. Guarde/exporte o ficheiro sem compressão (Explicit VR Little Endian).',
-      )
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : String(err)
+      throw new Error(`Falha ao descodificar JPEG DICOM: ${detail}`)
     }
   }
 
   if (!isUncompressed(ts) && !isJpegTransfer(ts)) {
     throw new Error(
-      `Transfer Syntax não suportada (${ts}). Use DICOM não comprimido ou JPEG Baseline.`,
+      `Transfer Syntax não suportada (${ts}). Use DICOM não comprimido ou JPEG (Baseline/Lossless).`,
     )
   }
 

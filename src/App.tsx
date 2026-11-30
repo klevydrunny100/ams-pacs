@@ -359,8 +359,14 @@ export default function App() {
       return
     }
     setStudies((prev) => [...loaded, ...prev])
-    setSelectedPatient(patientKey(loaded[0]))
-    setSelectedStudyId(loaded[0].id)
+    const first = loaded[0]
+    setSelectedPatient(patientKey(first))
+    setSelectedStudyId(first.id)
+    const firstSeries = first.series[0]
+    if (firstSeries) {
+      // Open immediately so the imported image appears in the viewer
+      openSeries(first, firstSeries.id, 'new')
+    }
     const warn = errors.length ? ` (${errors.length} falha${errors.length > 1 ? 's' : ''})` : ''
     setStatus(`${tr('statusImported', { n: loaded.length })}${warn}`)
   }
