@@ -871,7 +871,6 @@ export default function App() {
               items: [
                 { label: tr('importDicom'), action: () => fileRef.current?.click() },
                 { label: tr('exportPng'), action: exportView },
-                { label: tr('shareNative'), action: () => shareVia('native') },
                 { label: tr('shareWhatsApp'), action: () => shareVia('whatsapp') },
                 { label: tr('shareGmail'), action: () => shareVia('gmail') },
                 { label: tr('reportCreate'), action: openReport },
@@ -1109,9 +1108,6 @@ export default function App() {
                   />
                   {tr('shareAnon')}
                 </label>
-                <button type="button" onClick={() => shareVia('native')}>
-                  {tr('shareNative')}
-                </button>
                 <button type="button" onClick={() => shareVia('whatsapp')}>
                   {tr('shareWhatsApp')}
                 </button>
