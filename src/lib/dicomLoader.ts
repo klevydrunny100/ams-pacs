@@ -408,36 +408,51 @@ function sortFrames(frames: DicomFrame[]) {
   })
 }
 
-/** Merge 1-frame series that clearly belong to the same stack (common after anonymization). */
+/**
+ * Merge 1-frame series that belong to the same stack.
+ * Anonymized exports often give every file a unique Series UID / description —
+ * ignore description and merge by modality + series number + geometry first,
+ * then by modality + geometry when many singletons remain.
+ */
 function consolidateSeries(seriesList: Series[]): Series[] {
-  const kept: Series[] = []
-  const mergeMap = new Map<string, Series>()
+  const multi: Series[] = []
+  const singles: Series[] = []
 
   for (const s of seriesList) {
-    if (s.frames.length > 1) {
-      kept.push({ ...s, frames: sortFrames(s.frames) })
-      continue
-    }
-    const f = s.frames[0]
-    if (!f) continue
-    const key = [
-      s.modality,
-      s.seriesNumber,
-      s.seriesDescription || '',
-      `${f.rows}x${f.columns}`,
-    ].join('|')
-    const existing = mergeMap.get(key)
-    if (existing) {
-      existing.frames.push(f)
-    } else {
-      mergeMap.set(key, { ...s, frames: [f] })
-    }
+    if (s.frames.length > 1) multi.push({ ...s, frames: sortFrames(s.frames) })
+    else if (s.frames[0]) singles.push({ ...s, frames: [...s.frames] })
   }
 
-  for (const s of mergeMap.values()) {
-    kept.push({ ...s, frames: sortFrames(s.frames) })
+  const mergeBy = (items: Series[], keyFn: (s: Series) => string) => {
+    const map = new Map<string, Series>()
+    for (const s of items) {
+      const key = keyFn(s)
+      const existing = map.get(key)
+      if (existing) existing.frames.push(...s.frames)
+      else map.set(key, { ...s, frames: [...s.frames] })
+    }
+    return [...map.values()].map((s) => ({ ...s, frames: sortFrames(s.frames) }))
   }
-  return kept.sort((a, b) => a.seriesNumber - b.seriesNumber)
+
+  // Pass 1: modality + seriesNumber + geometry (ignore description)
+  let merged = mergeBy(
+    singles,
+    (s) =>
+      `${s.modality}|${s.seriesNumber}|${s.frames[0].rows}x${s.frames[0].columns}`,
+  )
+
+  // Pass 2: if still mostly singletons, merge same modality + geometry
+  const stillSingle = merged.filter((s) => s.frames.length === 1)
+  const alreadyStacked = merged.filter((s) => s.frames.length > 1)
+  if (stillSingle.length >= 2) {
+    const byGeom = mergeBy(
+      stillSingle,
+      (s) => `${s.modality}|${s.frames[0].rows}x${s.frames[0].columns}`,
+    )
+    merged = [...alreadyStacked, ...byGeom]
+  }
+
+  return [...multi, ...merged].sort((a, b) => a.seriesNumber - b.seriesNumber)
 }
 
 export async function loadDicomFiles(files: File[]): Promise<{ studies: Study[]; errors: string[] }> {

@@ -440,19 +440,23 @@ export default function App() {
       return
     }
 
-    if (activeStudy && activeSeries) {
-      const source = resolveMprSeries(activeStudy, activeSeries)
-      if (source) {
-        launchMpr(activeStudy, activeSeries, source, activeTabId)
+    // Always prefer the study currently on screen (imported or demo)
+    if (activeStudy) {
+      const host = activeSeries || activeStudy.series[0]
+      if (host) {
+        const source = resolveMprSeries(activeStudy, host)
+        if (source && source.frames.length >= 2) {
+          launchMpr(activeStudy, host, source, activeTabId)
+          return
+        }
+      }
+      const inStudy = findMprCapable([activeStudy])
+      if (inStudy) {
+        launchMpr(inStudy.study, inStudy.hostSeries, inStudy.volumeSeries, activeTabId)
         return
       }
-    }
-
-    // Fallback: open the built-in CT demo so the button is never a dead end
-    const demo = findMprCapable(studies)
-    if (demo) {
-      setStatus(tr('mprOpeningDemo'))
-      launchMpr(demo.study, demo.hostSeries, demo.volumeSeries, null)
+      // Do NOT silently switch to the built-in demo — that looked like “import disables 3D”
+      setStatus(tr('mprNeedVolume'))
       return
     }
 
@@ -460,12 +464,14 @@ export default function App() {
   }
 
   const openDemo3d = () => {
-    const demo = findMprCapable(studies)
-    if (!demo) {
+    // Prefer a built-in multi-slice phantom, not a thin imported single-frame study
+    const phantom =
+      findMprCapable(studies.filter((s) => s.source === 'demo')) || findMprCapable(studies)
+    if (!phantom) {
       setStatus(tr('mprNeedVolume'))
       return
     }
-    launchMpr(demo.study, demo.hostSeries, demo.volumeSeries, null)
+    launchMpr(phantom.study, phantom.hostSeries, phantom.volumeSeries, null)
   }
 
   const switchMprPlane = (plane: MprPlane) => {
@@ -543,7 +549,41 @@ export default function App() {
   const onImport = async (fileList: FileList | null) => {
     if (!fileList?.length) return
     setStatus(tr('statusImporting', { n: fileList.length }))
-    const { studies: loaded, errors } = await loadDicomFiles([...fileList])
+    // Expand a .zip of DICOMs if the user picked the sample archive
+    const expanded: File[] = []
+    for (const file of [...fileList]) {
+      const isZip =
+        file.name.toLowerCase().endsWith('.zip') ||
+        file.type === 'application/zip' ||
+        file.type === 'application/x-zip-compressed'
+      if (!isZip) {
+        expanded.push(file)
+        continue
+      }
+      try {
+        const { unzipSync } = await import('fflate')
+        const zipped = new Uint8Array(await file.arrayBuffer())
+        const entries = unzipSync(zipped)
+        for (const [name, data] of Object.entries(entries)) {
+          if (name.startsWith('__MACOSX') || name.endsWith('/')) continue
+          const base = name.split('/').pop() || name
+          if (base.startsWith('.')) continue
+          const looksDicom =
+            /\.(dcm|dicom|ima)$/i.test(base) || !base.includes('.')
+          if (!looksDicom) continue
+          expanded.push(new File([data], base, { type: 'application/dicom' }))
+        }
+      } catch (err) {
+        console.warn('ZIP import failed', err)
+        setStatus(tr('statusZipFail'))
+        return
+      }
+    }
+    if (!expanded.length) {
+      setStatus(tr('statusNoDicom'))
+      return
+    }
+    const { studies: loaded, errors } = await loadDicomFiles(expanded)
     if (!loaded.length) {
       setStatus(errors[0] ? `${tr('statusNoDicom')} — ${errors[0]}` : tr('statusNoDicom'))
       return
@@ -552,13 +592,21 @@ export default function App() {
     const first = loaded[0]
     setSelectedPatient(patientKey(first))
     setSelectedStudyId(first.id)
-    const firstSeries = first.series[0]
+    // Prefer the series with the most frames (MPR-ready stack)
+    const firstSeries =
+      [...first.series].sort((a, b) => b.frames.length - a.frames.length)[0] || first.series[0]
     if (firstSeries) {
-      // Open immediately so the imported image appears in the viewer
       openSeries(first, firstSeries.id, 'new')
     }
     const warn = errors.length ? ` (${errors.length} falha${errors.length > 1 ? 's' : ''})` : ''
-    setStatus(`${tr('statusImported', { n: loaded.length })}${warn}`)
+    const mprReady = canOpenMpr(first, firstSeries)
+    const sliceCount =
+      resolveMprSeries(first, firstSeries)?.frames.length || firstSeries?.frames.length || 0
+    setStatus(
+      mprReady
+        ? `${tr('statusImported', { n: loaded.length })}${warn} · ${tr('statusMprReady', { n: sliceCount })}`
+        : `${tr('statusImported', { n: loaded.length })}${warn} · ${tr('statusMprNotReady')}`,
+    )
   }
 
   const exportView = () => {
@@ -1018,7 +1066,7 @@ export default function App() {
             ref={fileRef}
             type="file"
             multiple
-            accept=".dcm,application/dicom,*/*"
+            accept=".dcm,.dicom,.zip,application/dicom,application/zip,*/*"
             hidden
             onChange={(e) => onImport(e.target.files)}
           />
