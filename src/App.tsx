@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { AssistantPanel } from './components/AssistantPanel'
 import { ReportModal } from './components/ReportModal'
+import { IconBtn } from './components/TbIcon'
 import { Viewport } from './components/Viewport'
 import { loadDicomFiles } from './lib/dicomLoader'
 import {
@@ -396,8 +397,16 @@ export default function App() {
       }
     }
 
-    const layout: LayoutId = narrow ? '1x1' : '1x3'
-    const panes = narrow ? [makePane('axial')] : (['axial', 'sagittal', 'coronal'] as MprPlane[]).map(makePane)
+    // MedDream-style: 2×2 on desktop/tablet; phone keeps single plane + switcher
+    const layout: LayoutId = narrow ? '1x1' : '2x2'
+    const panes = narrow
+      ? [makePane('axial')]
+      : ([
+          makePane('axial'),
+          makePane('sagittal'),
+          makePane('coronal'),
+          makePane('axial'),
+        ] as Pane[])
 
     if (existingTabId) {
       setTabs((prev) =>
@@ -1050,44 +1059,42 @@ export default function App() {
         <div className="status-line">{status}</div>
       </header>
 
-      <div className="toolbar-row">
+      <div className="toolbar-row meddream-tb">
         <div className="tb-group">
-          <button title={tr('importDicom')} onClick={() => fileRef.current?.click()}>
-            {tr('import')}
-          </button>
-          <button
-            type="button"
-            className="tb-demo-3d"
+          <IconBtn
+            icon="import"
+            label={tr('import')}
+            title={tr('importDicom')}
+            onClick={() => fileRef.current?.click()}
+          />
+          <IconBtn
+            icon="demo3d"
+            label={tr('openDemo3d')}
             title={tr('openDemo3dTitle')}
+            className="tb-demo-3d"
             onClick={openDemo3d}
-          >
-            {tr('openDemo3d')}
-          </button>
-          <button
-            className="tb-phone-hide"
+          />
+          <IconBtn
+            icon="export"
+            label={tr('export')}
             title={tr('exportPng')}
-            onClick={exportView}
+            className="tb-phone-hide"
             disabled={!activeTab}
-          >
-            {tr('export')}
-          </button>
+            onClick={exportView}
+          />
           <div className="tb-flyout">
-            <button
-              type="button"
-              className={`tb-menu-btn ${tbMenu === 'share' ? 'on' : ''}`}
+            <IconBtn
+              icon="share"
+              label={tr('share')}
+              caret
+              active={tbMenu === 'share'}
               disabled={!activeTab}
-              title={tr('share')}
               onClick={(e) => {
                 e.stopPropagation()
                 e.preventDefault()
                 toggleTb('share')
               }}
-            >
-              <span className="tb-label">{tr('share')}</span>
-              <span className="tb-caret" aria-hidden>
-                ▾
-              </span>
-            </button>
+            />
             {tbMenu === 'share' && (
               <div
                 className="tb-dropdown share-menu"
@@ -1111,12 +1118,15 @@ export default function App() {
                 <button type="button" onClick={() => shareVia('gmail')}>
                   {tr('shareGmail')}
                 </button>
-                <button type="button" onClick={openReport}>
-                  {tr('reportCreate')}
-                </button>
               </div>
             )}
           </div>
+          <IconBtn
+            icon="report"
+            label={tr('reportCreate')}
+            disabled={!activeTab}
+            onClick={openReport}
+          />
           <input
             ref={fileRef}
             type="file"
@@ -1129,30 +1139,28 @@ export default function App() {
 
         <div className="tb-group" title={tr('menuTools')}>
           {primaryTools.map((t) => (
-            <button
+            <IconBtn
               key={t.id}
-              className={`${tool === t.id ? 'on' : ''} ${t.id === 'scroll' ? 'tb-phone-hide' : ''}`}
+              icon={t.id}
+              label={t.label}
               title={`${t.label} [${t.key}]`}
+              active={tool === t.id}
+              className={t.id === 'scroll' ? 'tb-phone-hide' : ''}
               onClick={() => pickTool(t.id)}
-            >
-              {t.label}
-            </button>
+            />
           ))}
 
           <div className="tb-flyout">
-            <button
-              type="button"
-              className={`tb-menu-btn ${tbMenu === 'measure' || measureTools.some((t) => t.id === tool) ? 'on' : ''}`}
+            <IconBtn
+              icon="measure"
+              label={tr('tbMeasure')}
+              caret
+              active={tbMenu === 'measure' || measureTools.some((t) => t.id === tool)}
               onClick={(e) => {
                 e.stopPropagation()
                 toggleTb('measure')
               }}
-            >
-              <span className="tb-label">{tr('tbMeasure')}</span>
-              <span className="tb-caret" aria-hidden>
-                ▾
-              </span>
-            </button>
+            />
             {tbMenu === 'measure' && (
               <div className="tb-dropdown" onClick={(e) => e.stopPropagation()}>
                 {measureTools.map((t) => (
@@ -1180,19 +1188,16 @@ export default function App() {
           </div>
 
           <div className="tb-flyout">
-            <button
-              type="button"
-              className={`tb-menu-btn ${tbMenu === 'more' || moreTools.some((t) => t.id === tool) ? 'on' : ''}`}
+            <IconBtn
+              icon="more"
+              label={tr('tbMore')}
+              caret
+              active={tbMenu === 'more' || moreTools.some((t) => t.id === tool)}
               onClick={(e) => {
                 e.stopPropagation()
                 toggleTb('more')
               }}
-            >
-              <span className="tb-label">{tr('tbMore')}</span>
-              <span className="tb-caret" aria-hidden>
-                ▾
-              </span>
-            </button>
+            />
             {tbMenu === 'more' && (
               <div className="tb-dropdown" onClick={(e) => e.stopPropagation()}>
                 {moreTools.map((t) => (
@@ -1219,46 +1224,32 @@ export default function App() {
             )}
           </div>
 
-          <button
-            type="button"
-            className={mprVolume ? 'on' : ''}
+          <IconBtn
+            icon="mpr"
+            label={tr('toolMpr')}
+            active={Boolean(mprVolume)}
             title={
               activeStudy && canOpenMpr(activeStudy, activeSeries)
                 ? tr('toolMpr')
                 : tr('toolMprDemoHint')
             }
             onClick={openMpr}
-          >
-            {tr('toolMpr')}
-          </button>
+          />
         </div>
 
         <div className="tb-group">
-          {primaryLayouts.map((l) => (
-            <button
-              key={l.id}
-              className={`tb-phone-hide ${activeTab?.layout === l.id ? 'on' : ''}`}
-              disabled={!activeTab}
-              onClick={() => changeLayout(l.id)}
-            >
-              {l.label}
-            </button>
-          ))}
           <div className="tb-flyout">
-            <button
-              type="button"
-              className={`tb-menu-btn ${tbMenu === 'layout' ? 'on' : ''}`}
+            <IconBtn
+              icon="layout"
+              label={tr('tbLayout')}
+              caret
+              active={tbMenu === 'layout'}
               disabled={!activeTab}
               onClick={(e) => {
                 e.stopPropagation()
                 toggleTb('layout')
               }}
-            >
-              <span className="tb-label">{tr('tbLayout')}</span>
-              <span className="tb-caret" aria-hidden>
-                ▾
-              </span>
-            </button>
+            />
             {tbMenu === 'layout' && (
               <div className="tb-dropdown" onClick={(e) => e.stopPropagation()}>
                 {[...primaryLayouts, ...extraLayouts].map((l) => (
@@ -1279,14 +1270,17 @@ export default function App() {
         </div>
 
         <div className="tb-group">
-          <button
-            className={`tb-phone-hide ${sync ? 'on' : ''}`}
-            onClick={() => setSync((v) => !v)}
+          <IconBtn
+            icon="sync"
+            label={tr('sync')}
+            className="tb-phone-hide"
+            active={sync}
             title={tr('sync')}
-          >
-            {tr('sync')}
-          </button>
-          <button
+            onClick={() => setSync((v) => !v)}
+          />
+          <IconBtn
+            icon="reset"
+            label={tr('reset')}
             className="tb-phone-hide"
             disabled={!activeTab || !activePane || !activeSeries}
             onClick={() => {
@@ -1296,24 +1290,19 @@ export default function App() {
                 measurements: [],
               })
             }}
-          >
-            {tr('reset')}
-          </button>
+          />
 
           <div className="tb-flyout end">
-            <button
-              type="button"
-              className={`tb-menu-btn ${tbMenu === 'transform' ? 'on' : ''}`}
+            <IconBtn
+              icon="transform"
+              label={tr('tbTransform')}
+              caret
+              active={tbMenu === 'transform'}
               onClick={(e) => {
                 e.stopPropagation()
                 toggleTb('transform')
               }}
-            >
-              <span className="tb-label">{tr('tbTransform')}</span>
-              <span className="tb-caret" aria-hidden>
-                ▾
-              </span>
-            </button>
+            />
             {tbMenu === 'transform' && (
               <div className="tb-dropdown" onClick={(e) => e.stopPropagation()}>
                 <button
@@ -1432,20 +1421,17 @@ export default function App() {
           </div>
 
           <div className="tb-flyout end tb-phone-hide">
-            <button
-              type="button"
-              className={`tb-menu-btn ${tbMenu === 'presets' ? 'on' : ''}`}
+            <IconBtn
+              icon="presets"
+              label={tr('tbPresets')}
+              caret
+              active={tbMenu === 'presets'}
               disabled={!activePane}
               onClick={(e) => {
                 e.stopPropagation()
                 toggleTb('presets')
               }}
-            >
-              <span className="tb-label">{tr('tbPresets')}</span>
-              <span className="tb-caret" aria-hidden>
-                ▾
-              </span>
-            </button>
+            />
             {tbMenu === 'presets' && (
               <div className="tb-dropdown" onClick={(e) => e.stopPropagation()}>
                 {Object.entries(WL_PRESETS).map(([name, wl]) => (
@@ -1468,19 +1454,16 @@ export default function App() {
           </div>
 
           <div className="tb-flyout end tb-phone-span2">
-            <button
-              type="button"
-              className={`tb-menu-btn ${tbMenu === 'panels' || explorerOpen || infoOpen ? 'on' : ''}`}
+            <IconBtn
+              icon="panels"
+              label={tr('tbView')}
+              caret
+              active={tbMenu === 'panels' || explorerOpen || infoOpen}
               onClick={(e) => {
                 e.stopPropagation()
                 toggleTb('panels')
               }}
-            >
-              <span className="tb-label">{tr('tbView')}</span>
-              <span className="tb-caret" aria-hidden>
-                ▾
-              </span>
-            </button>
+            />
             {tbMenu === 'panels' && (
               <div className="tb-dropdown" onClick={(e) => e.stopPropagation()}>
                 <button
@@ -1620,7 +1603,7 @@ export default function App() {
                         <SeriesThumb frame={mid} wl={defaultViewport(mid).wl} />
                         <div className="thumb-meta">
                           <strong>
-                            {series.modality} S{series.seriesNumber}
+                            {series.modality} {series.seriesNumber}/{series.frames.length}
                           </strong>
                           <span>{series.seriesDescription}</span>
                         </div>
@@ -1693,7 +1676,7 @@ export default function App() {
           ) : (
             <div className="viewer-body">
               <div className="viewer-main">
-              {mprVolume && activeTab.layout === '1x1' && (
+              {mprVolume && (activeTab.layout === '1x1' || phoneUi) && (
                 <div className="mpr-plane-bar" role="tablist" aria-label="MPR">
                   {(
                     [
@@ -1720,7 +1703,7 @@ export default function App() {
               )}
               <div
                 className={`viewport-grid ${mprVolume ? 'mpr-mode' : ''} ${
-                  mprVolume && activeTab.layout === '1x3' ? 'mpr-triple' : ''
+                  mprVolume && activeTab.layout === '2x2' ? 'mpr-quad' : ''
                 }`}
                 style={{
                   gridTemplateColumns: `repeat(${LAYOUTS.find((l) => l.id === activeTab.layout)?.cols}, 1fr)`,
@@ -1762,6 +1745,23 @@ export default function App() {
                   const totalFrames = mprReady
                     ? planeCount(mprVolume, pane.mprPlane!)
                     : series.frames.length
+                  const refLines =
+                    mprReady && mprVolume
+                      ? pane.mprPlane === 'axial'
+                        ? {
+                            v: mprIndices.sagittal / Math.max(1, mprVolume.cols - 1),
+                            h: mprIndices.coronal / Math.max(1, mprVolume.rows - 1),
+                          }
+                        : pane.mprPlane === 'sagittal'
+                          ? {
+                              v: mprIndices.axial / Math.max(1, mprVolume.depth - 1),
+                              h: mprIndices.coronal / Math.max(1, mprVolume.rows - 1),
+                            }
+                          : {
+                              v: mprIndices.sagittal / Math.max(1, mprVolume.cols - 1),
+                              h: 1 - mprIndices.axial / Math.max(1, mprVolume.depth - 1),
+                            }
+                      : null
                   return (
                     <Viewport
                       key={`${pane.seriesId}-${pane.mprPlane || 'std'}-${index}`}
@@ -1773,6 +1773,7 @@ export default function App() {
                       showAnnotations={showAnnotations}
                       crosshair={crosshair}
                       onCrosshair={setCrosshair}
+                      refLines={refLines}
                       overlay={{
                         patientName: displayName(activeStudy.patientName),
                         patientId: activeStudy.patientId,
@@ -1780,7 +1781,7 @@ export default function App() {
                         age: activeStudy.patientAge,
                         studyDesc: activeStudy.studyDescription,
                         seriesDesc: planeLabel
-                          ? `MPR ${planeLabel} · ${series.seriesDescription}`
+                          ? `MPR ${planeLabel}`
                           : series.seriesDescription,
                         modality: series.modality,
                         date: `${formatDicomDate(activeStudy.studyDate)} ${formatDicomTime(activeStudy.studyTime)}`,
@@ -1796,9 +1797,23 @@ export default function App() {
                           totalFrames - 1,
                           Math.max(0, pane.frameIndex + delta),
                         )
-                        if (pane.mprPlane) {
-                          setMprIndices((prev) => ({ ...prev, [pane.mprPlane!]: next }))
-                          setMprPlane(pane.mprPlane)
+                        if (pane.mprPlane && mprVolume && activeTab) {
+                          const plane = pane.mprPlane
+                          setMprIndices((prev) => ({ ...prev, [plane]: next }))
+                          setMprPlane(plane)
+                          // Keep every pane of the same plane in sync (2×2 has two axials)
+                          setTabs((prev) =>
+                            prev.map((t) => {
+                              if (t.id !== activeTab.id) return t
+                              return {
+                                ...t,
+                                panes: t.panes.map((p) =>
+                                  p.mprPlane === plane ? { ...p, frameIndex: next } : p,
+                                ),
+                              }
+                            }),
+                          )
+                          return
                         }
                         updatePane(index, { frameIndex: next })
                       }}

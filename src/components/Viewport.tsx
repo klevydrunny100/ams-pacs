@@ -21,6 +21,8 @@ interface Props {
   showAnnotations: boolean
   crosshair?: { x: number; y: number } | null
   onCrosshair?: (p: { x: number; y: number } | null) => void
+  /** MPR reference lines in normalized image coords (0–1) */
+  refLines?: { v?: number; h?: number } | null
   overlay: {
     patientName: string
     patientId: string
@@ -54,6 +56,7 @@ export function Viewport({
   showAnnotations,
   crosshair,
   onCrosshair,
+  refLines,
   overlay,
   onActivate,
   onViewportChange,
@@ -96,23 +99,55 @@ export function Viewport({
     renderFrame(canvas, frame, viewport)
     drawMeasurements(canvas, frame, viewport, measurements, draftRef.current)
 
-    if (crosshair || tool === 'crosshair') {
+    if (crosshair || tool === 'crosshair' || refLines) {
       const ctx = canvas.getContext('2d')
       if (ctx) {
         const dpr = window.devicePixelRatio || 1
-        const pt = crosshair
-        if (pt) {
-          const w = canvas.width
-          const h = canvas.height
-          const fit = Math.min(w / frame.columns, h / frame.rows)
-          const scale = fit * viewport.scale
-          let lx = (pt.x - frame.columns / 2) * (viewport.hflip ? -scale : scale)
-          let ly = (pt.y - frame.rows / 2) * (viewport.vflip ? -scale : scale)
+        const w = canvas.width
+        const h = canvas.height
+        const fit = Math.min(w / frame.columns, h / frame.rows)
+        const scale = fit * viewport.scale
+        const toCanvas = (ix: number, iy: number) => {
+          let lx = (ix - frame.columns / 2) * (viewport.hflip ? -scale : scale)
+          let ly = (iy - frame.rows / 2) * (viewport.vflip ? -scale : scale)
           const rad = (viewport.rotation * Math.PI) / 180
           const rx = lx * Math.cos(rad) - ly * Math.sin(rad)
           const ry = lx * Math.sin(rad) + ly * Math.cos(rad)
-          const cx = rx + w / 2 + viewport.translation.x * dpr
-          const cy = ry + h / 2 + viewport.translation.y * dpr
+          return {
+            x: rx + w / 2 + viewport.translation.x * dpr,
+            y: ry + h / 2 + viewport.translation.y * dpr,
+          }
+        }
+
+        if (refLines) {
+          ctx.save()
+          ctx.strokeStyle = 'rgba(255, 214, 0, 0.92)'
+          ctx.lineWidth = 1.25 * dpr
+          ctx.setLineDash([])
+          if (refLines.v != null) {
+            const x = Math.max(0, Math.min(1, refLines.v)) * (frame.columns - 1)
+            const a = toCanvas(x, 0)
+            const b = toCanvas(x, frame.rows - 1)
+            ctx.beginPath()
+            ctx.moveTo(a.x, a.y)
+            ctx.lineTo(b.x, b.y)
+            ctx.stroke()
+          }
+          if (refLines.h != null) {
+            const y = Math.max(0, Math.min(1, refLines.h)) * (frame.rows - 1)
+            const a = toCanvas(0, y)
+            const b = toCanvas(frame.columns - 1, y)
+            ctx.beginPath()
+            ctx.moveTo(a.x, a.y)
+            ctx.lineTo(b.x, b.y)
+            ctx.stroke()
+          }
+          ctx.restore()
+        }
+
+        const pt = crosshair
+        if (pt) {
+          const { x: cx, y: cy } = toCanvas(pt.x, pt.y)
           ctx.save()
           ctx.strokeStyle = 'rgba(0, 196, 187, 0.85)'
           ctx.lineWidth = 1 * dpr
