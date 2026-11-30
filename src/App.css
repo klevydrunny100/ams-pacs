@@ -1831,9 +1831,31 @@ html.is-standalone .mobile-nav-extras .ui-zoom {
   border-top: 1px solid var(--line);
 }
 
+.share-assist-actions button {
+  min-height: 40px;
+  padding: 0.45rem 0.85rem;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 180, 210, 0.35);
+  background: #152231;
+  color: #e8eef4;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.share-assist-actions button:hover {
+  background: #1c2e42;
+}
+
 .share-assist-actions .primary {
-  background: rgba(30, 136, 229, 0.28);
-  border: 1px solid rgba(66, 165, 245, 0.55);
+  background: rgba(30, 136, 229, 0.28) !important;
+  border-color: rgba(66, 165, 245, 0.55) !important;
+  color: #e3f2fd !important;
+}
+
+.share-assist-actions .ghost {
+  background: transparent;
+  color: #c5d2de;
 }
 
 /* —— Report modal —— */
