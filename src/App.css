@@ -1327,10 +1327,11 @@ button.primary {
   .tb-group {
     flex-wrap: wrap;
     gap: 6px;
-    padding-right: 0.4rem;
+    padding-right: 0;
     margin-right: 0;
     border-right: none;
-    flex: 1 1 auto;
+    flex: 1 1 100%;
+    width: 100%;
   }
 
   .tb-phone-hide {
@@ -1342,6 +1343,57 @@ button.primary {
     font-size: 13px;
     min-height: 40px;
     white-space: nowrap;
+  }
+
+  /* File + primary tools stay as equal chips */
+  .tb-group:nth-child(1),
+  .tb-group:nth-child(2) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .tb-group:nth-child(2) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .tb-group:nth-child(1) > button,
+  .tb-group:nth-child(1) > .tb-flyout,
+  .tb-group:nth-child(2) > button,
+  .tb-group:nth-child(2) > .tb-flyout {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .tb-group:nth-child(1) .tb-menu-btn,
+  .tb-group:nth-child(2) .tb-menu-btn,
+  .tb-group:nth-child(1) > button,
+  .tb-group:nth-child(2) > button {
+    width: 100%;
+    justify-content: center;
+  }
+
+  /* Layout / Imagem / Presets / Painéis — 2×2 so names never crush */
+  .tb-group:nth-child(3),
+  .tb-group:nth-child(4) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .tb-group:nth-child(3) > .tb-flyout,
+  .tb-group:nth-child(4) > .tb-flyout {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .tb-group:nth-child(3) .tb-menu-btn,
+  .tb-group:nth-child(4) .tb-menu-btn {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .tb-menu-btn .tb-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   /* Full-width dropdown under the toolbar so labels never sit behind buttons */
