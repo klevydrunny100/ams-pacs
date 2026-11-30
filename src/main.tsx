@@ -11,7 +11,7 @@ createRoot(document.getElementById('root')!).render(
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    const swUrl = `${import.meta.env.BASE_URL}sw.js?v=36`
+    const swUrl = `${import.meta.env.BASE_URL}sw.js?v=37`
     void navigator.serviceWorker
       .register(swUrl)
       .then((reg) => {
@@ -21,7 +21,7 @@ if ('serviceWorker' in navigator) {
           void caches.keys().then((keys) =>
             Promise.all(
               keys
-                .filter((k) => k.startsWith('ams-pacs-') && k !== 'ams-pacs-v36')
+                .filter((k) => k.startsWith('ams-pacs-') && k !== 'ams-pacs-v37')
                 .map((k) => caches.delete(k)),
             ),
           )
