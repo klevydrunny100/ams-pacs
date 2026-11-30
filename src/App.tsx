@@ -760,16 +760,26 @@ export default function App() {
     { id: 'cine', label: tr('toolCine'), key: 'C' },
   ]
 
-  const primaryToolOrder: Tool[] = ['wl', 'zoom', 'pan', 'length', 'scroll']
+  // MedDream-style: surface the main clinical tools as first-class icons
+  const primaryToolOrder: Tool[] = [
+    'wl',
+    'pan',
+    'zoom',
+    'rotate',
+    'magnifier',
+    'scroll',
+    'length',
+    'angle',
+    'ellipse',
+    'rectangle',
+    'probe',
+    'crosshair',
+    'cine',
+    'annotate',
+  ]
   const primaryTools = primaryToolOrder
     .map((id) => mouseTools.find((t) => t.id === id))
     .filter((t): t is (typeof mouseTools)[number] => Boolean(t))
-  const measureTools = mouseTools.filter((t) =>
-    ['angle', 'ellipse', 'rectangle', 'probe', 'annotate'].includes(t.id),
-  )
-  const moreTools = mouseTools.filter((t) =>
-    ['rotate', 'magnifier', 'crosshair', 'cine'].includes(t.id),
-  )
   const primaryLayouts = LAYOUTS.filter((l) => ['1x1', '1x2', '2x2'].includes(l.id))
   const extraLayouts = LAYOUTS.filter((l) => ['1x3', '2x3'].includes(l.id))
 
@@ -1145,33 +1155,50 @@ export default function App() {
               label={t.label}
               title={`${t.label} [${t.key}]`}
               active={tool === t.id}
-              className={t.id === 'scroll' ? 'tb-phone-hide' : ''}
               onClick={() => pickTool(t.id)}
             />
           ))}
 
+          <IconBtn
+            icon="invert"
+            label={tr('invert')}
+            disabled={!activePane}
+            onClick={() => {
+              if (!activeTab || !activePane) return
+              updatePane(activeTab.activePane, {
+                viewport: {
+                  ...activePane.viewport,
+                  invert: !activePane.viewport.invert,
+                },
+              })
+            }}
+          />
+
+          <IconBtn
+            icon="mpr"
+            label={tr('toolMpr')}
+            active={Boolean(mprVolume)}
+            title={
+              activeStudy && canOpenMpr(activeStudy, activeSeries)
+                ? tr('toolMpr')
+                : tr('toolMprDemoHint')
+            }
+            onClick={openMpr}
+          />
+
           <div className="tb-flyout">
             <IconBtn
-              icon="measure"
-              label={tr('tbMeasure')}
+              icon="more"
+              label={tr('tbMore')}
               caret
-              active={tbMenu === 'measure' || measureTools.some((t) => t.id === tool)}
+              active={tbMenu === 'more'}
               onClick={(e) => {
                 e.stopPropagation()
-                toggleTb('measure')
+                toggleTb('more')
               }}
             />
-            {tbMenu === 'measure' && (
+            {tbMenu === 'more' && (
               <div className="tb-dropdown" onClick={(e) => e.stopPropagation()}>
-                {measureTools.map((t) => (
-                  <button
-                    key={t.id}
-                    className={tool === t.id ? 'on' : ''}
-                    onClick={() => pickTool(t.id)}
-                  >
-                    {t.label} <kbd>{t.key}</kbd>
-                  </button>
-                ))}
                 <button
                   disabled={!activePane}
                   onClick={() => {
@@ -1183,32 +1210,6 @@ export default function App() {
                 >
                   {tr('clearMeasures')}
                 </button>
-              </div>
-            )}
-          </div>
-
-          <div className="tb-flyout">
-            <IconBtn
-              icon="more"
-              label={tr('tbMore')}
-              caret
-              active={tbMenu === 'more' || moreTools.some((t) => t.id === tool)}
-              onClick={(e) => {
-                e.stopPropagation()
-                toggleTb('more')
-              }}
-            />
-            {tbMenu === 'more' && (
-              <div className="tb-dropdown" onClick={(e) => e.stopPropagation()}>
-                {moreTools.map((t) => (
-                  <button
-                    key={t.id}
-                    className={tool === t.id ? 'on' : ''}
-                    onClick={() => pickTool(t.id)}
-                  >
-                    {t.label} <kbd>{t.key}</kbd>
-                  </button>
-                ))}
                 <label className="cine-fps tb-cine" title={tr('cineFps')}>
                   {tr('cineFps')}
                   <input
@@ -1223,18 +1224,6 @@ export default function App() {
               </div>
             )}
           </div>
-
-          <IconBtn
-            icon="mpr"
-            label={tr('toolMpr')}
-            active={Boolean(mprVolume)}
-            title={
-              activeStudy && canOpenMpr(activeStudy, activeSeries)
-                ? tr('toolMpr')
-                : tr('toolMprDemoHint')
-            }
-            onClick={openMpr}
-          />
         </div>
 
         <div className="tb-group">
@@ -1273,7 +1262,6 @@ export default function App() {
           <IconBtn
             icon="sync"
             label={tr('sync')}
-            className="tb-phone-hide"
             active={sync}
             title={tr('sync')}
             onClick={() => setSync((v) => !v)}
@@ -1281,7 +1269,6 @@ export default function App() {
           <IconBtn
             icon="reset"
             label={tr('reset')}
-            className="tb-phone-hide"
             disabled={!activeTab || !activePane || !activeSeries}
             onClick={() => {
               if (!activeTab || !activePane || !activeSeries) return
