@@ -433,9 +433,10 @@ export default function App() {
     { id: 'cine', label: tr('toolCine'), key: 'C' },
   ]
 
-  const primaryTools = mouseTools.filter((t) =>
-    ['wl', 'pan', 'zoom', 'scroll', 'length'].includes(t.id),
-  )
+  const primaryToolOrder: Tool[] = ['wl', 'zoom', 'pan', 'length', 'scroll']
+  const primaryTools = primaryToolOrder
+    .map((id) => mouseTools.find((t) => t.id === id))
+    .filter((t): t is (typeof mouseTools)[number] => Boolean(t))
   const measureTools = mouseTools.filter((t) =>
     ['angle', 'ellipse', 'rectangle', 'probe', 'annotate'].includes(t.id),
   )
@@ -1058,11 +1059,28 @@ export default function App() {
                 >
                   {tr('flipV')}
                 </button>
+                <div className="tb-dropdown-sep" aria-hidden />
+                {Object.entries(WL_PRESETS).map(([name, wl]) => (
+                  <button
+                    key={name}
+                    disabled={!activePane}
+                    onClick={() => {
+                      if (activeTab && activePane) {
+                        updatePane(activeTab.activePane, {
+                          viewport: { ...activePane.viewport, wl: { ...wl } },
+                        })
+                      }
+                      setTbMenu(null)
+                    }}
+                  >
+                    {name}
+                  </button>
+                ))}
               </div>
             )}
           </div>
 
-          <div className="tb-flyout end">
+          <div className="tb-flyout end tb-phone-hide">
             <button
               type="button"
               className={`tb-menu-btn ${tbMenu === 'presets' ? 'on' : ''}`}
@@ -1098,7 +1116,7 @@ export default function App() {
             )}
           </div>
 
-          <div className="tb-flyout end">
+          <div className="tb-flyout end tb-phone-span2">
             <button
               type="button"
               className={`tb-menu-btn ${tbMenu === 'panels' || explorerOpen || infoOpen ? 'on' : ''}`}

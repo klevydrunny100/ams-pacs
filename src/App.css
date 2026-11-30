@@ -558,6 +558,12 @@ input {
   padding: 0.05rem 0.3rem;
 }
 
+.tb-dropdown-sep {
+  height: 1px;
+  margin: 0.35rem 0.25rem;
+  background: var(--line);
+}
+
 .tb-dropdown .tb-cine {
   margin: 0.35rem 0.25rem 0.2rem;
   padding: 0.35rem 0.4rem;
@@ -1317,83 +1323,59 @@ button.primary {
   }
 
   .toolbar-row {
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
     overflow: visible;
-    gap: 0.4rem;
-    row-gap: 0.4rem;
     padding: 0.45rem 0.55rem;
   }
 
+  /* Flatten groups so every button joins the same 2-column grid */
   .tb-group {
-    flex-wrap: wrap;
-    gap: 6px;
-    padding-right: 0;
-    margin-right: 0;
+    display: contents;
     border-right: none;
-    flex: 1 1 100%;
-    width: 100%;
+    padding: 0;
+    margin: 0;
   }
 
   .tb-phone-hide {
     display: none !important;
   }
 
-  .toolbar-row button {
-    padding: 0.5rem 0.7rem;
-    font-size: 13px;
-    min-height: 40px;
-    white-space: nowrap;
-  }
-
-  /* File + primary tools stay as equal chips */
-  .tb-group:nth-child(1),
-  .tb-group:nth-child(2) {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .tb-group:nth-child(2) {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .tb-group:nth-child(1) > button,
-  .tb-group:nth-child(1) > .tb-flyout,
-  .tb-group:nth-child(2) > button,
-  .tb-group:nth-child(2) > .tb-flyout {
+  .toolbar-row > .tb-group > button,
+  .toolbar-row > .tb-group > .tb-flyout {
     width: 100%;
     min-width: 0;
   }
 
-  .tb-group:nth-child(1) .tb-menu-btn,
-  .tb-group:nth-child(2) .tb-menu-btn,
-  .tb-group:nth-child(1) > button,
-  .tb-group:nth-child(2) > button {
+  .toolbar-row button {
     width: 100%;
+    min-height: 40px;
+    padding: 0.5rem 0.65rem;
+    font-size: 13px;
+    white-space: nowrap;
     justify-content: center;
   }
 
-  /* Layout / Imagem / Presets / Painéis — 2×2 so names never crush */
-  .tb-group:nth-child(3),
-  .tb-group:nth-child(4) {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .tb-group:nth-child(3) > .tb-flyout,
-  .tb-group:nth-child(4) > .tb-flyout {
-    width: 100%;
-    min-width: 0;
-  }
-
-  .tb-group:nth-child(3) .tb-menu-btn,
-  .tb-group:nth-child(4) .tb-menu-btn {
-    width: 100%;
-    justify-content: space-between;
+  .tb-menu-btn {
+    width: 100% !important;
+    justify-content: center !important;
+    gap: 0.35rem !important;
+    padding-right: 0.65rem !important;
   }
 
   .tb-menu-btn .tb-label {
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  .tb-menu-btn .tb-caret {
+    margin-left: 0;
+  }
+
+  /* Painéis spans full width as the last control */
+  .tb-flyout.tb-phone-span2 {
+    grid-column: 1 / -1;
   }
 
   /* Full-width dropdown under the toolbar so labels never sit behind buttons */
