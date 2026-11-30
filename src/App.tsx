@@ -12,7 +12,23 @@ import {
 } from './lib/i18n'
 import { buildDemoStudies } from './lib/phantoms'
 import { buildHistogram, displayName, formatDicomDate, formatDicomTime } from './lib/render'
-import { buildShareText, openGmail, openWhatsApp } from './lib/share'
+import {
+  buildShareText,
+  composeShareCanvas,
+  openGmail,
+  openWhatsApp,
+  shareCaptionLines,
+  shareWithApps,
+} from './lib/share'
+import {
+  buildVolume,
+  canBuildMpr,
+  defaultMprIndices,
+  extractPlane,
+  planeCount,
+  type MprPlane,
+  type MprVolume,
+} from './lib/mpr'
 import {
   WL_PRESETS,
   defaultViewport,
@@ -29,6 +45,7 @@ interface Pane {
   frameIndex: number
   viewport: ViewportState
   measurements: Measurement[]
+  mprPlane?: MprPlane
 }
 
 interface ViewerTab {
@@ -92,9 +109,10 @@ export default function App() {
     return DEFAULT_UI_ZOOM
   })
   const [tbMenu, setTbMenu] = useState<string | null>(null)
-  const [shareAnon, setShareAnon] = useState(true)
+  const [shareAnon, setShareAnon] = useState(false)
   const [mobileNav, setMobileNav] = useState(false)
   const [phoneUi, setPhoneUi] = useState(false)
+  const [mprVolume, setMprVolume] = useState<MprVolume | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
   const tr = (key: MsgKey, vars?: Record<string, string | number>) => t(lang, key, vars)
@@ -226,6 +244,7 @@ export default function App() {
   }
 
   const openSeries = (study: Study, seriesId: string, mode: 'replace' | 'new' | 'add' = 'replace') => {
+    setMprVolume(null)
     const key = patientKey(study)
     const existing = tabs.find((t) => t.patientKey === key)
 
@@ -304,15 +323,17 @@ export default function App() {
     setTabs((prev) =>
       prev.map((t) => {
         if (t.id !== activeTab.id) return t
+        const source = t.panes[index]
+        const mprActive = Boolean(source?.mprPlane)
         const panes = t.panes.map((p, i) => {
           if (i === index) return { ...p, ...patch }
           if (!sync) return p
-          // Weasis-like sync: shared W/L and matched scroll position
+          // Weasis-like sync: shared W/L and matched scroll (not across MPR planes)
           let next = p
           if (patch.viewport?.wl) {
             next = { ...next, viewport: { ...next.viewport, wl: { ...patch.viewport.wl } } }
           }
-          if (typeof patch.frameIndex === 'number') {
+          if (typeof patch.frameIndex === 'number' && !mprActive && !p.mprPlane) {
             const series = studies
               .find((s) => s.id === t.studyId)
               ?.series.find((s) => s.id === p.seriesId)
@@ -328,6 +349,68 @@ export default function App() {
         return { ...t, panes }
       }),
     )
+  }
+
+  const openMpr = () => {
+    if (!activeTab || !activeStudy || !activeSeries) {
+      setStatus(tr('mprNeedVolume'))
+      return
+    }
+    if (!canBuildMpr(activeSeries)) {
+      setStatus(tr('mprNeedVolume'))
+      return
+    }
+    // Prefer ~3 mm slice spacing when unknown so reformats look less slab-like
+    const volume = buildVolume(activeSeries, 3)
+    const indices = defaultMprIndices(volume)
+    const planes: MprPlane[] = ['axial', 'sagittal', 'coronal']
+    const labels = {
+      axial: tr('planeAxial'),
+      sagittal: tr('planeSagittal'),
+      coronal: tr('planeCoronal'),
+    }
+    const midAxial = extractPlane(volume, 'axial', indices.axial)
+    const panes: Pane[] = planes.map((plane) => {
+      const frame = extractPlane(volume, plane, indices[plane])
+      return {
+        seriesId: activeSeries.id,
+        frameIndex: indices[plane],
+        viewport: defaultViewport(frame),
+        measurements: [],
+        mprPlane: plane,
+      }
+    })
+    setMprVolume(volume)
+    updateActiveTab({ layout: '1x3', panes, activePane: 0 })
+    setTool('scroll')
+    setCine(false)
+    setTbMenu(null)
+    setStatus(`${tr('mprOpened')} · ${labels.axial}/${labels.sagittal}/${labels.coronal}`)
+    // Keep mid axial WL available for sync defaults
+    void midAxial
+  }
+
+  const exitMpr = () => {
+    if (!activeTab || !activeStudy || !activeSeries) {
+      setMprVolume(null)
+      return
+    }
+    setMprVolume(null)
+    updateActiveTab({
+      layout: '1x1',
+      panes: [
+        {
+          seriesId: activeSeries.id,
+          frameIndex: Math.min(
+            activeSeries.frames.length - 1,
+            activePane?.frameIndex || 0,
+          ),
+          viewport: defaultViewport(activeSeries.frames[0]),
+          measurements: [],
+        },
+      ],
+      activePane: 0,
+    })
   }
 
   useEffect(() => {
@@ -386,6 +469,7 @@ export default function App() {
   const getShareContext = () => {
     const canvas = document.querySelector('.viewport.active canvas') as HTMLCanvasElement | null
     if (!canvas || !activeStudy || !activeSeries) return null
+    const patientLabel = displayName(activeStudy.patientName)
     const text = buildShareText({
       lang,
       modality: activeSeries.modality,
@@ -393,33 +477,59 @@ export default function App() {
       seriesDesc: activeSeries.seriesDescription,
       institution: activeStudy.institution,
       anonymize: shareAnon,
-      patientLabel: displayName(activeStudy.patientName),
+      patientLabel,
+      patientId: activeStudy.patientId,
+      studyDate: formatDicomDate(activeStudy.studyDate),
     })
+    const caption = shareCaptionLines({
+      anonymize: shareAnon,
+      patientLabel,
+      studyDesc: activeStudy.studyDescription,
+      modality: activeSeries.modality,
+      seriesDesc: activeSeries.seriesDescription,
+    })
+    const shareCanvas = composeShareCanvas(canvas, caption)
     return {
-      canvas,
+      canvas: shareCanvas,
       text,
       title: 'AMS PACS',
       fileName: `ams-pacs-${shareAnon ? 'anon' : 'view'}-${Date.now()}.png`,
     }
   }
 
-  const shareVia = (channel: 'whatsapp' | 'gmail') => {
+  const shareVia = async (channel: 'whatsapp' | 'gmail') => {
     const ctx = getShareContext()
     if (!ctx) {
       setStatus(tr('shareNeedView'))
       setTbMenu(null)
       return
     }
-    // Download PNG so it can be attached in WhatsApp / Gmail
-    const a = document.createElement('a')
-    a.href = ctx.canvas.toDataURL('image/png')
-    a.download = ctx.fileName
-    a.click()
-
-    if (channel === 'whatsapp') openWhatsApp(ctx.text)
-    else openGmail(ctx.title, ctx.text)
-    setStatus(tr('shareOk'))
     setTbMenu(null)
+    try {
+      // Prefer native share with PNG attached (works with WhatsApp on phone)
+      const result = await shareWithApps({
+        title: ctx.title,
+        text: ctx.text,
+        fileName: ctx.fileName,
+        canvas: ctx.canvas,
+      })
+      if (result === 'cancelled') {
+        setStatus(tr('shareCancelled'))
+        return
+      }
+      if (result === 'shared') {
+        setStatus(tr('shareOk'))
+        return
+      }
+      // Desktop fallback: PNG downloaded + open WhatsApp/Gmail with text
+      if (channel === 'whatsapp') openWhatsApp(ctx.text)
+      else openGmail(ctx.title, ctx.text)
+      setStatus(tr('shareOkFallback'))
+    } catch {
+      if (channel === 'whatsapp') openWhatsApp(ctx.text)
+      else openGmail(ctx.title, ctx.text)
+      setStatus(tr('shareOkFallback'))
+    }
   }
 
   const mouseTools: { id: Tool; label: string; key: string }[] = [
@@ -462,7 +572,11 @@ export default function App() {
 
   const hist =
     activeSeries && activePane
-      ? buildHistogram(activeSeries.frames[activePane.frameIndex] || activeSeries.frames[0])
+      ? buildHistogram(
+          activePane.mprPlane && mprVolume
+            ? extractPlane(mprVolume, activePane.mprPlane, activePane.frameIndex)
+            : activeSeries.frames[activePane.frameIndex] || activeSeries.frames[0],
+        )
       : null
 
   useEffect(() => {
@@ -886,6 +1000,19 @@ export default function App() {
               </div>
             )}
           </div>
+
+          <button
+            type="button"
+            className={mprVolume ? 'on' : ''}
+            title={tr('toolMpr')}
+            disabled={!activeTab || !canBuildMpr(activeSeries)}
+            onClick={() => {
+              if (mprVolume) exitMpr()
+              else openMpr()
+            }}
+          >
+            {tr('toolMpr')}
+          </button>
         </div>
 
         <div className="tb-group">
@@ -1367,11 +1494,29 @@ export default function App() {
               >
                 {activeTab.panes.map((pane, index) => {
                   const series = activeStudy.series.find((s) => s.id === pane.seriesId)
-                  const frame = series?.frames[pane.frameIndex]
-                  if (!series || !frame) return <div key={index} className="viewport empty" />
+                  if (!series) return <div key={index} className="viewport empty" />
+                  const planeLabel =
+                    pane.mprPlane === 'axial'
+                      ? tr('planeAxial')
+                      : pane.mprPlane === 'sagittal'
+                        ? tr('planeSagittal')
+                        : pane.mprPlane === 'coronal'
+                          ? tr('planeCoronal')
+                          : null
+                  const mprReady =
+                    pane.mprPlane &&
+                    mprVolume &&
+                    mprVolume.sourceSeriesId === series.id
+                  const frame = mprReady
+                    ? extractPlane(mprVolume, pane.mprPlane!, pane.frameIndex)
+                    : series.frames[pane.frameIndex]
+                  if (!frame) return <div key={index} className="viewport empty" />
+                  const totalFrames = mprReady
+                    ? planeCount(mprVolume, pane.mprPlane!)
+                    : series.frames.length
                   return (
                     <Viewport
-                      key={`${pane.seriesId}-${index}`}
+                      key={`${pane.seriesId}-${pane.mprPlane || 'std'}-${index}`}
                       frame={frame}
                       viewport={pane.viewport}
                       tool={tool === 'scroll' ? 'wl' : tool}
@@ -1386,19 +1531,21 @@ export default function App() {
                         sex: activeStudy.patientSex,
                         age: activeStudy.patientAge,
                         studyDesc: activeStudy.studyDescription,
-                        seriesDesc: series.seriesDescription,
+                        seriesDesc: planeLabel
+                          ? `MPR ${planeLabel} · ${series.seriesDescription}`
+                          : series.seriesDescription,
                         modality: series.modality,
                         date: `${formatDicomDate(activeStudy.studyDate)} ${formatDicomTime(activeStudy.studyTime)}`,
                         institution: activeStudy.institution,
                         index: pane.frameIndex + 1,
-                        total: series.frames.length,
+                        total: totalFrames,
                       }}
                       onActivate={() => updateActiveTab({ activePane: index })}
                       onViewportChange={(viewport) => updatePane(index, { viewport })}
                       onMeasurementsChange={(measurements) => updatePane(index, { measurements })}
                       onScrollFrame={(delta) => {
                         const next = Math.min(
-                          series.frames.length - 1,
+                          totalFrames - 1,
                           Math.max(0, pane.frameIndex + delta),
                         )
                         updatePane(index, { frameIndex: next })
@@ -1470,7 +1617,12 @@ export default function App() {
                   <input
                     type="range"
                     min={0}
-                    max={Math.max(0, (activeSeries?.frames.length || 1) - 1)}
+                    max={Math.max(
+                      0,
+                      (activePane?.mprPlane && mprVolume
+                        ? planeCount(mprVolume, activePane.mprPlane)
+                        : activeSeries?.frames.length || 1) - 1,
+                    )}
                     value={activePane?.frameIndex || 0}
                     onChange={(e) =>
                       activeTab &&
@@ -1478,7 +1630,10 @@ export default function App() {
                     }
                   />
                   <span>
-                    {(activePane?.frameIndex || 0) + 1}/{activeSeries?.frames.length || 0}
+                    {(activePane?.frameIndex || 0) + 1}/
+                    {activePane?.mprPlane && mprVolume
+                      ? planeCount(mprVolume, activePane.mprPlane)
+                      : activeSeries?.frames.length || 0}
                   </span>
                 </label>
                 <label>
@@ -1623,10 +1778,21 @@ export default function App() {
 
   function changeLayout(layout: LayoutId) {
     if (!activeTab || !activeStudy) return
+    if (mprVolume) setMprVolume(null)
     const count = paneCount(layout)
-    const panes = [...activeTab.panes]
+    const seriesFallback =
+      activeStudy.series.find((s) => s.id === activeTab.panes[0]?.seriesId) ||
+      activeStudy.series[0]
+    const panes = activeTab.panes.map((p) => ({
+      seriesId: p.seriesId,
+      frameIndex: p.mprPlane ? 0 : p.frameIndex,
+      viewport: p.viewport,
+      measurements: p.measurements,
+    }))
     while (panes.length < count) {
-      const series = activeStudy.series[Math.min(panes.length, activeStudy.series.length - 1)]
+      const series =
+        activeStudy.series[Math.min(panes.length, activeStudy.series.length - 1)] ||
+        seriesFallback
       panes.push({
         seriesId: series.id,
         frameIndex: 0,
