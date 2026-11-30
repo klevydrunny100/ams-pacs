@@ -5,19 +5,29 @@ export interface SharePayload {
   canvas: HTMLCanvasElement
 }
 
-function canvasToBlob(canvas: HTMLCanvasElement): Promise<Blob | null> {
-  return new Promise((resolve) => {
-    canvas.toBlob((blob) => resolve(blob), 'image/png')
-  })
+export type ShareChannel = 'whatsapp' | 'gmail' | 'native'
+
+function downloadDataUrl(dataUrl: string, fileName: string) {
+  const a = document.createElement('a')
+  a.href = dataUrl
+  a.download = fileName
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
 }
 
-function downloadBlob(blob: Blob, fileName: string) {
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = fileName
-  a.click()
-  URL.revokeObjectURL(url)
+function dataUrlToFile(dataUrl: string, fileName: string): File | null {
+  try {
+    const [header, body] = dataUrl.split(',')
+    if (!header || body == null) return null
+    const mime = /data:([^;]+)/.exec(header)?.[1] || 'image/png'
+    const bin = atob(body)
+    const bytes = new Uint8Array(bin.length)
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
+    return new File([bytes], fileName, { type: mime })
+  } catch {
+    return null
+  }
 }
 
 /** Draw patient/study caption onto a copy of the viewport for sharing. */
@@ -46,49 +56,93 @@ export function composeShareCanvas(
   return out
 }
 
-export async function shareWithApps(
-  payload: SharePayload,
-): Promise<'shared' | 'downloaded' | 'copied' | 'cancelled'> {
-  const blob = await canvasToBlob(payload.canvas)
-  if (!blob) throw new Error('export failed')
-
-  const file = new File([blob], payload.fileName, { type: 'image/png' })
-
-  // Native share sheet with image file (mobile WhatsApp / iOS share)
-  if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
-    const withFiles = { title: payload.title, text: payload.text, files: [file] }
-    const textOnly = { title: payload.title, text: payload.text }
-
-    if (typeof navigator.canShare !== 'function' || navigator.canShare({ files: [file] })) {
-      try {
-        await navigator.share(withFiles)
-        return 'shared'
-      } catch (err) {
-        if (err instanceof DOMException && err.name === 'AbortError') return 'cancelled'
-      }
-    }
-
-    try {
-      await navigator.share(textOnly)
-      downloadBlob(blob, payload.fileName)
-      return 'shared'
-    } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') return 'cancelled'
-    }
-  }
-
-  downloadBlob(blob, payload.fileName)
-  return 'downloaded'
-}
-
 export function openWhatsApp(text: string) {
   const url = `https://wa.me/?text=${encodeURIComponent(text)}`
-  window.open(url, '_blank', 'noopener,noreferrer')
+  const win = window.open(url, '_blank', 'noopener,noreferrer')
+  if (!win) {
+    // Popup blocked — navigate same tab as last resort
+    window.location.href = url
+  }
 }
 
 export function openGmail(subject: string, body: string) {
   const url = `https://mail.google.com/mail/?view=cm&fs=1&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
-  window.open(url, '_blank', 'noopener,noreferrer')
+  const win = window.open(url, '_blank', 'noopener,noreferrer')
+  if (!win) {
+    // Fallback mailto (no attachment, but opens mail app)
+    window.location.href = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
+  }
+}
+
+/**
+ * Channel-aware share. Opens WhatsApp/Gmail in the same user-gesture tick
+ * (avoids popup blockers after await), downloads the PNG, and on mobile
+ * prefers the native share sheet with the image attached.
+ */
+export async function shareViaChannel(
+  channel: ShareChannel,
+  payload: SharePayload,
+): Promise<'shared' | 'opened' | 'downloaded' | 'cancelled'> {
+  // toDataURL is synchronous — keep user gesture for window.open
+  const dataUrl = payload.canvas.toDataURL('image/png')
+  const file = dataUrlToFile(dataUrl, payload.fileName)
+
+  // Mobile: native share with image (user can pick WhatsApp / Gmail / Files)
+  const canNativeFileShare =
+    typeof navigator !== 'undefined' &&
+    typeof navigator.share === 'function' &&
+    !!file &&
+    (typeof navigator.canShare !== 'function' || navigator.canShare({ files: [file] }))
+
+  if ((channel === 'native' || channel === 'whatsapp' || channel === 'gmail') && canNativeFileShare) {
+    if (typeof navigator.share === 'function' && file) {
+      try {
+        await navigator.share({
+          title: payload.title,
+          text: payload.text,
+          files: [file],
+        })
+        return 'shared'
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') return 'cancelled'
+        // fall through to channel-specific open
+      }
+    }
+  }
+
+  // Always download PNG so the user can attach it
+  downloadDataUrl(dataUrl, payload.fileName)
+
+  if (channel === 'whatsapp') {
+    const tip =
+      payload.text +
+      '\n\n(Anexe a imagem PNG que acabou de ser guardada: ' +
+      payload.fileName +
+      ')'
+    openWhatsApp(tip)
+    return 'opened'
+  }
+
+  if (channel === 'gmail') {
+    const tip =
+      payload.text +
+      '\n\nAnexe a imagem PNG descarregada: ' +
+      payload.fileName
+    openGmail(payload.title, tip)
+    return 'opened'
+  }
+
+  // native without Web Share support
+  return 'downloaded'
+}
+
+/** @deprecated use shareViaChannel */
+export async function shareWithApps(
+  payload: SharePayload,
+): Promise<'shared' | 'downloaded' | 'copied' | 'cancelled'> {
+  const result = await shareViaChannel('native', payload)
+  if (result === 'opened') return 'downloaded'
+  return result
 }
 
 export function buildShareText(opts: {

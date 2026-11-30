@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { AssistantPanel } from './components/AssistantPanel'
+import { ReportModal } from './components/ReportModal'
 import { Viewport } from './components/Viewport'
 import { loadDicomFiles } from './lib/dicomLoader'
 import {
@@ -15,10 +16,9 @@ import { buildHistogram, displayName, formatDicomDate, formatDicomTime } from '.
 import {
   buildShareText,
   composeShareCanvas,
-  openGmail,
-  openWhatsApp,
   shareCaptionLines,
-  shareWithApps,
+  shareViaChannel,
+  type ShareChannel,
 } from './lib/share'
 import {
   buildVolume,
@@ -114,6 +114,8 @@ export default function App() {
   })
   const [tbMenu, setTbMenu] = useState<string | null>(null)
   const [shareAnon, setShareAnon] = useState(false)
+  const [reportOpen, setReportOpen] = useState(false)
+  const [reportImage, setReportImage] = useState('')
   const [mobileNav, setMobileNav] = useState(false)
   const [phoneUi, setPhoneUi] = useState(false)
   const [mprVolume, setMprVolume] = useState<MprVolume | null>(null)
@@ -687,7 +689,7 @@ export default function App() {
     }
   }
 
-  const shareVia = async (channel: 'whatsapp' | 'gmail') => {
+  const shareVia = async (channel: ShareChannel) => {
     const ctx = getShareContext()
     if (!ctx) {
       setStatus(tr('shareNeedView'))
@@ -696,8 +698,7 @@ export default function App() {
     }
     setTbMenu(null)
     try {
-      // Prefer native share with PNG attached (works with WhatsApp on phone)
-      const result = await shareWithApps({
+      const result = await shareViaChannel(channel, {
         title: ctx.title,
         text: ctx.text,
         fileName: ctx.fileName,
@@ -711,15 +712,26 @@ export default function App() {
         setStatus(tr('shareOk'))
         return
       }
-      // Desktop fallback: PNG downloaded + open WhatsApp/Gmail with text
-      if (channel === 'whatsapp') openWhatsApp(ctx.text)
-      else openGmail(ctx.title, ctx.text)
+      if (result === 'opened') {
+        setStatus(tr('shareOkFallback'))
+        return
+      }
       setStatus(tr('shareOkFallback'))
     } catch {
-      if (channel === 'whatsapp') openWhatsApp(ctx.text)
-      else openGmail(ctx.title, ctx.text)
-      setStatus(tr('shareOkFallback'))
+      setStatus(tr('shareNeedView'))
     }
+  }
+
+  const openReport = () => {
+    const ctx = getShareContext()
+    if (!ctx) {
+      setStatus(tr('shareNeedView'))
+      setTbMenu(null)
+      return
+    }
+    setReportImage(ctx.canvas.toDataURL('image/png'))
+    setReportOpen(true)
+    setTbMenu(null)
   }
 
   const mouseTools: { id: Tool; label: string; key: string }[] = [
@@ -850,8 +862,10 @@ export default function App() {
               items: [
                 { label: tr('importDicom'), action: () => fileRef.current?.click() },
                 { label: tr('exportPng'), action: exportView },
+                { label: tr('shareNative'), action: () => shareVia('native') },
                 { label: tr('shareWhatsApp'), action: () => shareVia('whatsapp') },
                 { label: tr('shareGmail'), action: () => shareVia('gmail') },
+                { label: tr('reportCreate'), action: openReport },
                 {
                   label: tr('closeTab'),
                   action: () => {
@@ -1088,11 +1102,17 @@ export default function App() {
                   />
                   {tr('shareAnon')}
                 </label>
+                <button type="button" onClick={() => shareVia('native')}>
+                  {tr('shareNative')}
+                </button>
                 <button type="button" onClick={() => shareVia('whatsapp')}>
                   {tr('shareWhatsApp')}
                 </button>
                 <button type="button" onClick={() => shareVia('gmail')}>
                   {tr('shareGmail')}
+                </button>
+                <button type="button" onClick={openReport}>
+                  {tr('reportCreate')}
                 </button>
               </div>
             )}
@@ -2013,6 +2033,46 @@ export default function App() {
           thinking: tr('aiThinking'),
         }}
       />
+
+      {reportOpen && activeStudy && activeSeries && (
+        <ReportModal
+          open={reportOpen}
+          data={{
+            lang,
+            patientName: displayName(activeStudy.patientName),
+            patientId: activeStudy.patientId,
+            sex: activeStudy.patientSex,
+            age: activeStudy.patientAge,
+            studyDesc: activeStudy.studyDescription,
+            seriesDesc: activeSeries.seriesDescription,
+            modality: activeSeries.modality,
+            studyDate: formatDicomDate(activeStudy.studyDate),
+            institution: activeStudy.institution,
+            imageDataUrl: reportImage,
+            anonymize: shareAnon,
+          }}
+          labels={{
+            title: tr('reportTitle'),
+            findings: tr('reportFindings'),
+            impression: tr('reportImpression'),
+            physician: tr('reportPhysician'),
+            print: tr('reportPrint'),
+            download: tr('reportDownload'),
+            shareWhatsApp: tr('shareWhatsApp'),
+            shareGmail: tr('shareGmail'),
+            close: tr('reportClose'),
+            findingsPlaceholder: tr('reportFindingsPh'),
+            impressionPlaceholder: tr('reportImpressionPh'),
+          }}
+          onClose={() => setReportOpen(false)}
+          onStatus={(kind) => {
+            if (kind === 'printed') setStatus(tr('reportPrinted'))
+            else if (kind === 'saved') setStatus(tr('reportSaved'))
+            else if (kind === 'cancelled') setStatus(tr('shareCancelled'))
+            else setStatus(tr('shareOkFallback'))
+          }}
+        />
+      )}
     </div>
   )
 
