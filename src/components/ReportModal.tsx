@@ -63,9 +63,9 @@ export function ReportModal({ open, data, labels, onClose, onStatus }: Props) {
       fileName,
       canvas,
     })
-    if (result === 'cancelled') onStatus('cancelled')
+    if (result.status === 'cancelled') onStatus('cancelled')
     else {
-      onStatus(result === 'shared' ? 'shared' : 'opened')
+      onStatus(result.status === 'shared' ? 'shared' : 'opened')
       onClose()
     }
   }

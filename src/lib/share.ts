@@ -153,19 +153,27 @@ async function copyImageToClipboard(dataUrl: string): Promise<boolean> {
   }
 }
 
+export type ShareOutcome = {
+  status: 'shared' | 'opened' | 'copied' | 'downloaded' | 'cancelled'
+  /** True when the browser cannot attach the PNG automatically (typical on PC). */
+  needsManualAttach: boolean
+  dataUrl: string
+}
+
 /**
  * Share image + patient/study text.
  *
  * Mobile: Web Share with PNG + text (pick WhatsApp/Gmail — image goes with it).
- * Desktop: never call navigator.share (blank Share UI). Instead download the PNG
- * and open WhatsApp/Gmail with the study text in the same click; try clipboard paste.
+ * Desktop: browsers block attaching files to WhatsApp/Gmail from a webpage.
+ * We download the PNG, open the chat with the study text, and try clipboard paste.
  */
 export async function shareViaChannel(
   channel: ShareChannel,
   payload: SharePayload,
-): Promise<'shared' | 'opened' | 'copied' | 'downloaded' | 'cancelled'> {
+): Promise<ShareOutcome> {
   const dataUrl = payload.canvas.toDataURL('image/png')
   const file = dataUrlToFile(dataUrl, payload.fileName)
+  const base = { dataUrl, needsManualAttach: false as boolean }
 
   if (file && shouldUseWebShare(file)) {
     try {
@@ -174,29 +182,43 @@ export async function shareViaChannel(
         text: payload.text,
         files: [file],
       })
-      return 'shared'
+      return { ...base, status: 'shared' }
     } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') return 'cancelled'
-      // fall through to open + download
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        return { ...base, status: 'cancelled' }
+      }
     }
   }
 
   const tip =
     payload.text +
-    '\n\n(Anexe a imagem PNG descarregada: ' +
+    '\n\n(Anexe a imagem PNG: ' +
     payload.fileName +
-    ' — ou cole com Ctrl+V se a imagem estiver na área de transferência)'
+    ')'
 
-  // Desktop: do everything that needs the user gesture FIRST (no about:blank,
-  // no navigator.share). Download PNG + open WhatsApp/Gmail in the same tick.
+  // PC path: download + open in the same click (no Web Share, no blank tab).
   downloadDataUrl(dataUrl, payload.fileName)
   const opened =
     channel === 'gmail' ? openGmail(payload.title, tip) : openWhatsApp(tip)
 
+  // Clipboard after open — bonus if the browser allows it
   const copied = await copyImageToClipboard(dataUrl)
-  if (copied) return 'copied'
-  if (opened) return 'opened'
-  return 'downloaded'
+  return {
+    dataUrl,
+    needsManualAttach: true,
+    status: copied ? 'copied' : opened ? 'opened' : 'downloaded',
+  }
+}
+
+/** Whether this device can send the PNG into WhatsApp/Gmail in one step. */
+export function canAttachImageNatively() {
+  if (!isPhoneOrTablet()) return false
+  try {
+    const probe = new File([new Uint8Array([0])], 'x.png', { type: 'image/png' })
+    return canShareFiles(probe)
+  } catch {
+    return false
+  }
 }
 
 /** @deprecated use shareViaChannel */
@@ -204,9 +226,9 @@ export async function shareWithApps(
   payload: SharePayload,
 ): Promise<'shared' | 'downloaded' | 'copied' | 'cancelled'> {
   const result = await shareViaChannel('native', payload)
-  if (result === 'opened') return 'downloaded'
-  if (result === 'cancelled') return 'cancelled'
-  if (result === 'shared' || result === 'copied') return result
+  if (result.status === 'opened') return 'downloaded'
+  if (result.status === 'cancelled') return 'cancelled'
+  if (result.status === 'shared' || result.status === 'copied') return result.status
   return 'downloaded'
 }
 

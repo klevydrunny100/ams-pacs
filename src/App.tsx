@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { AssistantPanel } from './components/AssistantPanel'
 import { ReportModal } from './components/ReportModal'
+import { ShareAssist, type ShareAssistInfo } from './components/ShareAssist'
 import { IconBtn } from './components/TbIcon'
 import { Viewport } from './components/Viewport'
 import { loadDicomFiles } from './lib/dicomLoader'
@@ -115,6 +116,7 @@ export default function App() {
   })
   const [tbMenu, setTbMenu] = useState<string | null>(null)
   const [shareAnon, setShareAnon] = useState(false)
+  const [shareAssist, setShareAssist] = useState<ShareAssistInfo | null>(null)
   const [reportOpen, setReportOpen] = useState(false)
   const [reportImage, setReportImage] = useState('')
   const [mobileNav, setMobileNav] = useState(false)
@@ -707,8 +709,7 @@ export default function App() {
       setTbMenu(null)
       return
     }
-    // Keep the user-gesture alive: open WhatsApp/Gmail inside shareViaChannel
-    // BEFORE closing menus / awaiting UI work.
+    if (channel !== 'whatsapp' && channel !== 'gmail') return
     try {
       const result = await shareViaChannel(channel, {
         title: ctx.title,
@@ -716,10 +717,22 @@ export default function App() {
         fileName: ctx.fileName,
         canvas: ctx.canvas,
       })
-      if (result === 'cancelled') setStatus(tr('shareCancelled'))
-      else if (result === 'shared') setStatus(tr('shareOk'))
-      else if (result === 'copied') setStatus(tr('shareOkPaste'))
+      if (result.status === 'cancelled') setStatus(tr('shareCancelled'))
+      else if (result.status === 'shared') setStatus(tr('shareOk'))
+      else if (result.status === 'copied') setStatus(tr('shareOkPaste'))
       else setStatus(tr('shareOkFallback'))
+
+      // PC cannot attach PNG via URL — show helper with the image to attach
+      if (result.needsManualAttach && result.status !== 'cancelled') {
+        setShareAssist({
+          channel,
+          dataUrl: result.dataUrl,
+          fileName: ctx.fileName,
+          text: ctx.text,
+          title: ctx.title,
+          copied: result.status === 'copied',
+        })
+      }
     } catch {
       setStatus(tr('shareNeedView'))
     } finally {
@@ -2015,6 +2028,29 @@ export default function App() {
           thinking: tr('aiThinking'),
         }}
       />
+
+      {shareAssist && (
+        <ShareAssist
+          info={shareAssist}
+          labels={{
+            title: tr('shareAssistTitle'),
+            why: tr('shareAssistWhy'),
+            stepsWa: tr('shareAssistStepsWa'),
+            stepsGm: tr('shareAssistStepsGm'),
+            pasteHint: tr('shareAssistPaste'),
+            downloadAgain: tr('shareAssistDownload'),
+            openAgain: tr('shareAssistOpen'),
+            close: tr('reportClose'),
+          }}
+          onClose={() => setShareAssist(null)}
+          onDownload={() => {
+            const a = document.createElement('a')
+            a.href = shareAssist.dataUrl
+            a.download = shareAssist.fileName
+            a.click()
+          }}
+        />
+      )}
 
       {reportOpen && activeStudy && activeSeries && (
         <ReportModal
