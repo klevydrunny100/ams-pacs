@@ -115,6 +115,65 @@ export function TbIcon({ name }: { name: string }) {
           <circle cx="20" cy="4" r="1.5" fill="currentColor" stroke="none" />
         </svg>
       )
+    case 'polygon':
+      return (
+        <svg {...common}>
+          <path d="M12 3 20 9l-3 11H7L4 9z" />
+        </svg>
+      )
+    case 'ctr':
+      return (
+        <svg {...common}>
+          <path d="M4 10h16M6 16h12" />
+          <path d="M4 8v4M20 8v4M6 14v4M18 14v4" />
+        </svg>
+      )
+    case 'height':
+      return (
+        <svg {...common}>
+          <path d="M6 5v14M6 5l3 3M6 19l3-3M12 7h8M12 17h8M14 7v10" />
+        </svg>
+      )
+    case 'hline':
+      return (
+        <svg {...common}>
+          <path d="M3 12h18M6 9v6M18 9v6" />
+        </svg>
+      )
+    case 'arrow':
+      return (
+        <svg {...common}>
+          <path d="M5 19 19 5M19 5h-6M19 5v6" />
+        </svg>
+      )
+    case 'pencil':
+      return (
+        <svg {...common}>
+          <path d="M4 20h4L18 10l-4-4L4 16v4z" />
+          <path d="m12 8 4 4" />
+        </svg>
+      )
+    case 'calibrate':
+      return (
+        <svg {...common}>
+          <path d="M4 16 16 4M6 14l-2 2M14 6l2-2" />
+          <path d="M8 18h2M12 18h2" />
+        </svg>
+      )
+    case 'mask':
+      return (
+        <svg {...common}>
+          <rect x="4" y="5" width="16" height="14" rx="1.5" />
+          <rect x="8" y="9" width="8" height="6" fill="currentColor" opacity="0.45" stroke="none" />
+        </svg>
+      )
+    case 'intensity':
+      return (
+        <svg {...common}>
+          <circle cx="12" cy="12" r="3" />
+          <path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1" />
+        </svg>
+      )
     case 'copy':
       return (
         <svg {...common}>

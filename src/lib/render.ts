@@ -237,6 +237,202 @@ export function polylineLengthMm(frame: DicomFrame, points: { x: number; y: numb
   return total
 }
 
+/** Shoelace polygon area in mm² (row/col spacing). */
+export function polygonAreaMm2(frame: DicomFrame, points: { x: number; y: number }[]) {
+  if (points.length < 3) return 0
+  let sum = 0
+  for (let i = 0; i < points.length; i++) {
+    const a = points[i]
+    const b = points[(i + 1) % points.length]
+    sum += a.x * b.y - b.x * a.y
+  }
+  const pxArea = Math.abs(sum) * 0.5
+  return pxArea * frame.pixelSpacing[0] * frame.pixelSpacing[1]
+}
+
+function pointInPolygon(x: number, y: number, points: { x: number; y: number }[]) {
+  let inside = false
+  for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+    const xi = points[i].x
+    const yi = points[i].y
+    const xj = points[j].x
+    const yj = points[j].y
+    const intersect =
+      yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi + 1e-12) + xi
+    if (intersect) inside = !inside
+  }
+  return inside
+}
+
+export function roiStatsInPolygon(frame: DicomFrame, points: { x: number; y: number }[]) {
+  if (points.length < 3) {
+    return { mean: 0, sd: 0, min: 0, max: 0, sum: 0, n: 0 }
+  }
+  let minX = Infinity
+  let maxX = -Infinity
+  let minY = Infinity
+  let maxY = -Infinity
+  for (const p of points) {
+    if (p.x < minX) minX = p.x
+    if (p.x > maxX) maxX = p.x
+    if (p.y < minY) minY = p.y
+    if (p.y > maxY) maxY = p.y
+  }
+  const x0 = Math.max(0, Math.floor(minX))
+  const x1 = Math.min(frame.columns - 1, Math.ceil(maxX))
+  const y0 = Math.max(0, Math.floor(minY))
+  const y1 = Math.min(frame.rows - 1, Math.ceil(maxY))
+  let sum = 0
+  let n = 0
+  let min = Infinity
+  let max = -Infinity
+  for (let y = y0; y <= y1; y++) {
+    for (let x = x0; x <= x1; x++) {
+      if (!pointInPolygon(x + 0.5, y + 0.5, points)) continue
+      const v = frame.pixels[y * frame.columns + x]
+      sum += v
+      n++
+      if (v < min) min = v
+      if (v > max) max = v
+    }
+  }
+  const mean = n ? sum / n : 0
+  let varSum = 0
+  if (n > 1) {
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        if (!pointInPolygon(x + 0.5, y + 0.5, points)) continue
+        const d = frame.pixels[y * frame.columns + x] - mean
+        varSum += d * d
+      }
+    }
+  }
+  return {
+    mean,
+    sd: n > 1 ? Math.sqrt(varSum / (n - 1)) : 0,
+    min: n ? min : 0,
+    max: n ? max : 0,
+    sum,
+    n,
+  }
+}
+
+export function formatRoiStats(stats: {
+  mean: number
+  sd: number
+  min: number
+  max: number
+}) {
+  return `μ ${stats.mean.toFixed(0)} ± ${stats.sd.toFixed(0)} · [${stats.min.toFixed(0)}–${stats.max.toFixed(0)}] HU`
+}
+
+/** Height difference: vertical mm + angle from horizontal. */
+export function heightDiff(
+  frame: DicomFrame,
+  a: { x: number; y: number },
+  b: { x: number; y: number },
+) {
+  const vertMm = Math.abs(b.y - a.y) * frame.pixelSpacing[0]
+  const hyp = distanceMm(frame, a, b)
+  const angle = hyp > 0 ? (Math.asin(Math.min(1, vertMm / hyp)) * 180) / Math.PI : 0
+  return { vertMm, angle }
+}
+
+/** CTR = cardiac / thoracic horizontal diameters. Points: heart L, heart R, thorax L, thorax R. */
+export function ctrRatio(
+  frame: DicomFrame,
+  heartL: { x: number; y: number },
+  heartR: { x: number; y: number },
+  thoraxL: { x: number; y: number },
+  thoraxR: { x: number; y: number },
+) {
+  const heart = Math.abs(heartR.x - heartL.x) * frame.pixelSpacing[1]
+  const thorax = Math.abs(thoraxR.x - thoraxL.x) * frame.pixelSpacing[1]
+  const ratio = thorax > 0 ? heart / thorax : 0
+  return { heart, thorax, ratio }
+}
+
+/** Constrain a point to horizontal or vertical from origin (ALT). */
+export function constrainAxis(
+  origin: { x: number; y: number },
+  tip: { x: number; y: number },
+) {
+  if (Math.abs(tip.x - origin.x) >= Math.abs(tip.y - origin.y)) {
+    return { x: tip.x, y: origin.y }
+  }
+  return { x: origin.x, y: tip.y }
+}
+
+export function drawViewportRulers(
+  canvas: HTMLCanvasElement,
+  frame: DicomFrame,
+  viewport: ViewportState,
+) {
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+  const dpr = window.devicePixelRatio || 1
+  const w = canvas.width
+  const h = canvas.height
+  const fit = Math.min(w / frame.columns, h / frame.rows)
+  const scale = fit * viewport.scale
+  const mmPerPxCol = frame.pixelSpacing[1]
+  const mmPerPxRow = frame.pixelSpacing[0]
+  if (!mmPerPxCol || !mmPerPxRow) return
+
+  const nice = (mm: number) => {
+    const steps = [1, 2, 5, 10, 20, 50, 100, 200]
+    for (const s of steps) if (s >= mm * 0.6) return s
+    return 100
+  }
+
+  const hMmVisible = (w / scale) * mmPerPxCol
+  const vMmVisible = (h / scale) * mmPerPxRow
+  const hStep = nice(hMmVisible / 8)
+  const vStep = nice(vMmVisible / 8)
+  const hPx = (hStep / mmPerPxCol) * scale
+  const vPx = (vStep / mmPerPxRow) * scale
+
+  ctx.save()
+  ctx.strokeStyle = 'rgba(232,255,252,0.55)'
+  ctx.fillStyle = 'rgba(232,255,252,0.85)'
+  ctx.lineWidth = 1 * dpr
+  ctx.font = `${10 * dpr}px "IBM Plex Mono", monospace`
+  ctx.shadowColor = 'rgba(0,0,0,0.9)'
+  ctx.shadowBlur = 4 * dpr
+
+  // bottom ruler
+  const by = h - 14 * dpr
+  ctx.beginPath()
+  ctx.moveTo(24 * dpr, by)
+  ctx.lineTo(w - 12 * dpr, by)
+  ctx.stroke()
+  for (let i = 0; i * hPx < w - 40 * dpr; i++) {
+    const x = 24 * dpr + i * hPx
+    ctx.beginPath()
+    ctx.moveTo(x, by - 5 * dpr)
+    ctx.lineTo(x, by + 5 * dpr)
+    ctx.stroke()
+    if (i > 0) ctx.fillText(`${i * hStep}`, x + 2 * dpr, by - 7 * dpr)
+  }
+  ctx.fillText('mm', w - 28 * dpr, by - 7 * dpr)
+
+  // left ruler
+  const lx = 14 * dpr
+  ctx.beginPath()
+  ctx.moveTo(lx, 12 * dpr)
+  ctx.lineTo(lx, h - 24 * dpr)
+  ctx.stroke()
+  for (let i = 0; i * vPx < h - 40 * dpr; i++) {
+    const y = 12 * dpr + i * vPx
+    ctx.beginPath()
+    ctx.moveTo(lx - 5 * dpr, y)
+    ctx.lineTo(lx + 5 * dpr, y)
+    ctx.stroke()
+    if (i > 0) ctx.fillText(`${i * vStep}`, lx + 7 * dpr, y + 3 * dpr)
+  }
+  ctx.restore()
+}
+
 export function buildHistogram(frame: DicomFrame, bins = 64) {
   const hist = new Array(bins).fill(0)
   const min = frame.min
@@ -352,21 +548,87 @@ export function drawMeasurements(
         ctx.fillText(m.value, mid.x + 8 * dpr, mid.y - 8 * dpr)
       }
     }
-    if (m.type === 'polyline' && m.points.length >= 1) {
+    if ((m.type === 'polyline' || m.type === 'polygon' || m.type === 'pencil') && m.points.length >= 1) {
       const pts = m.points.map(toCanvas)
       ctx.beginPath()
       ctx.moveTo(pts[0].x, pts[0].y)
       for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y)
+      if (m.type === 'polygon' && pts.length >= 3) ctx.closePath()
       ctx.stroke()
+      if (m.type !== 'pencil') {
+        pts.forEach((p) => {
+          ctx.beginPath()
+          ctx.arc(p.x, p.y, 3 * dpr, 0, Math.PI * 2)
+          ctx.fill()
+        })
+      }
+      if (m.value && pts.length) {
+        const last = pts[pts.length - 1]
+        ctx.fillText(m.value, last.x + 8 * dpr, last.y - 8 * dpr)
+      }
+    }
+    if (m.type === 'arrow' && m.points.length >= 1) {
+      const a = toCanvas(m.points[0])
+      const b = toCanvas(m.points[m.points.length - 1] || m.points[0])
+      const ang = Math.atan2(b.y - a.y, b.x - a.x)
+      const head = 10 * dpr
+      ctx.beginPath()
+      ctx.moveTo(a.x, a.y)
+      ctx.lineTo(b.x, b.y)
+      ctx.stroke()
+      ctx.beginPath()
+      ctx.moveTo(b.x, b.y)
+      ctx.lineTo(b.x - head * Math.cos(ang - 0.4), b.y - head * Math.sin(ang - 0.4))
+      ctx.lineTo(b.x - head * Math.cos(ang + 0.4), b.y - head * Math.sin(ang + 0.4))
+      ctx.closePath()
+      ctx.fill()
+      if (m.text) ctx.fillText(m.text, b.x + 8 * dpr, b.y - 8 * dpr)
+    }
+    if ((m.type === 'ctr' || m.type === 'height' || m.type === 'hline' || m.type === 'calibrate') && m.points.length >= 1) {
+      const pts = m.points.map(toCanvas)
+      if (m.type === 'ctr') {
+        if (pts[0] && pts[1]) {
+          ctx.beginPath()
+          ctx.moveTo(pts[0].x, pts[0].y)
+          ctx.lineTo(pts[1].x, pts[1].y)
+          ctx.stroke()
+        }
+        if (pts[2]) {
+          ctx.beginPath()
+          ctx.moveTo(pts[2].x, pts[2].y)
+          ctx.lineTo((pts[3] || pts[2]).x, (pts[3] || pts[2]).y)
+          ctx.stroke()
+        }
+      } else {
+        ctx.beginPath()
+        ctx.moveTo(pts[0].x, pts[0].y)
+        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y)
+        ctx.stroke()
+      }
       pts.forEach((p) => {
         ctx.beginPath()
         ctx.arc(p.x, p.y, 3 * dpr, 0, Math.PI * 2)
         ctx.fill()
       })
-      if (m.value && pts.length) {
-        const last = pts[pts.length - 1]
-        ctx.fillText(m.value, last.x + 8 * dpr, last.y - 8 * dpr)
+      if (m.value && pts[0]) {
+        const labelAt = pts[Math.min(1, pts.length - 1)]
+        ctx.fillText(m.value, labelAt.x + 8 * dpr, labelAt.y - 8 * dpr)
       }
+    }
+    if (m.type === 'mask' && m.points.length >= 2) {
+      const a = toCanvas(m.points[0])
+      const b = toCanvas(m.points[m.points.length - 1])
+      const x = Math.min(a.x, b.x)
+      const y = Math.min(a.y, b.y)
+      const rw = Math.abs(b.x - a.x)
+      const rh = Math.abs(b.y - a.y)
+      ctx.save()
+      ctx.shadowBlur = 0
+      ctx.fillStyle = 'rgba(0,0,0,0.92)'
+      ctx.fillRect(x, y, rw, rh)
+      ctx.strokeStyle = '#666'
+      ctx.strokeRect(x, y, rw, rh)
+      ctx.restore()
     }
     if (m.type === 'text' && m.points[0] && m.text) {
       const p = toCanvas(m.points[0])

@@ -1,5 +1,5 @@
 /* AMS PACS — service worker for installable PWA */
-const CACHE = 'ams-pacs-v29'
+const CACHE = 'ams-pacs-v30'
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

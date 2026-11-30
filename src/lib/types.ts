@@ -6,12 +6,21 @@ export type Tool =
   | 'pan'
   | 'rotate'
   | 'probe'
+  | 'intensity'
   | 'length'
   | 'angle'
   | 'cobb'
   | 'polyline'
+  | 'polygon'
   | 'ellipse'
   | 'rectangle'
+  | 'arrow'
+  | 'pencil'
+  | 'ctr'
+  | 'height'
+  | 'hline'
+  | 'calibrate'
+  | 'mask'
   | 'annotate'
   | 'cine'
   | 'scroll'
@@ -38,9 +47,27 @@ export interface ViewportState {
   wl: WindowLevel
 }
 
+export type MeasurementType =
+  | 'length'
+  | 'angle'
+  | 'cobb'
+  | 'polyline'
+  | 'polygon'
+  | 'probe'
+  | 'text'
+  | 'ellipse'
+  | 'rectangle'
+  | 'arrow'
+  | 'pencil'
+  | 'ctr'
+  | 'height'
+  | 'hline'
+  | 'calibrate'
+  | 'mask'
+
 export interface Measurement {
   id: string
-  type: 'length' | 'angle' | 'cobb' | 'polyline' | 'probe' | 'text' | 'ellipse' | 'rectangle'
+  type: MeasurementType
   points: { x: number; y: number }[]
   value?: string
   text?: string

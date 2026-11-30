@@ -47,6 +47,8 @@ interface Pane {
   viewport: ViewportState
   measurements: Measurement[]
   mprPlane?: MprPlane
+  /** Calibrated pixel spacing override [rowMm, colMm] */
+  spacingOverride?: [number, number]
 }
 
 interface ViewerTab {
@@ -86,6 +88,9 @@ export default function App() {
   const [sync, setSync] = useState(true)
   const [cine, setCine] = useState(false)
   const [showAnnotations, setShowAnnotations] = useState(true)
+  const [showMeasures, setShowMeasures] = useState(true)
+  const [showRulers, setShowRulers] = useState(true)
+  const [showRefLines, setShowRefLines] = useState(true)
   const [lang, setLang] = useState<Lang>(() => detectLang())
   const [status, setStatus] = useState(() => t(detectLang(), 'statusDemo'))
   const [menuOpen, setMenuOpen] = useState<string | null>(null)
@@ -775,9 +780,18 @@ export default function App() {
     { id: 'angle', label: tr('toolAngle'), key: 'A' },
     { id: 'cobb', label: tr('toolCobb'), key: 'O' },
     { id: 'polyline', label: tr('toolPolyline'), key: 'Y' },
+    { id: 'polygon', label: tr('toolPolygon'), key: 'N' },
     { id: 'ellipse', label: tr('toolEllipse'), key: 'E' },
     { id: 'rectangle', label: tr('toolRectangle'), key: 'B' },
+    { id: 'ctr', label: tr('toolCtr'), key: 'H' },
+    { id: 'height', label: tr('toolHeight'), key: 'D' },
+    { id: 'hline', label: tr('toolHline'), key: 'U' },
+    { id: 'arrow', label: tr('toolArrow'), key: 'V' },
+    { id: 'pencil', label: tr('toolPencil'), key: 'F' },
+    { id: 'calibrate', label: tr('toolCalibrate'), key: 'K' },
+    { id: 'mask', label: tr('toolMask'), key: 'J' },
     { id: 'probe', label: tr('toolProbe'), key: 'P' },
+    { id: 'intensity', label: tr('toolIntensity'), key: 'I' },
     { id: 'annotate', label: tr('toolAnnotate'), key: 'G' },
     { id: 'magnifier', label: tr('toolMagnifier'), key: 'L' },
     { id: 'crosshair', label: tr('toolCrosshair'), key: 'X' },
@@ -789,7 +803,24 @@ export default function App() {
     .map((id) => mouseTools.find((t) => t.id === id))
     .filter((t): t is (typeof mouseTools)[number] => Boolean(t))
   const measureTools = mouseTools.filter((t) =>
-    ['angle', 'cobb', 'polyline', 'ellipse', 'rectangle', 'probe', 'annotate'].includes(t.id),
+    [
+      'angle',
+      'cobb',
+      'polyline',
+      'polygon',
+      'ellipse',
+      'rectangle',
+      'ctr',
+      'height',
+      'hline',
+      'arrow',
+      'pencil',
+      'calibrate',
+      'mask',
+      'probe',
+      'intensity',
+      'annotate',
+    ].includes(t.id),
   )
   const moreTools = mouseTools.filter((t) =>
     ['rotate', 'magnifier', 'crosshair', 'cine'].includes(t.id),
@@ -836,9 +867,18 @@ export default function App() {
         a: 'angle',
         o: 'cobb',
         y: 'polyline',
+        n: 'polygon',
         e: 'ellipse',
         b: 'rectangle',
+        h: 'ctr',
+        d: 'height',
+        u: 'hline',
+        v: 'arrow',
+        f: 'pencil',
+        k: 'calibrate',
+        j: 'mask',
         p: 'probe',
+        i: 'intensity',
         g: 'annotate',
         l: 'magnifier',
         x: 'crosshair',
@@ -937,6 +977,18 @@ export default function App() {
                 {
                   label: showAnnotations ? tr('hideAnnotations') : tr('showAnnotations'),
                   action: () => setShowAnnotations((v) => !v),
+                },
+                {
+                  label: showMeasures ? tr('hideMeasures') : tr('showMeasures'),
+                  action: () => setShowMeasures((v) => !v),
+                },
+                {
+                  label: showRulers ? tr('hideRulers') : tr('showRulers'),
+                  action: () => setShowRulers((v) => !v),
+                },
+                {
+                  label: showRefLines ? tr('hideRefLines') : tr('showRefLines'),
+                  action: () => setShowRefLines((v) => !v),
                 },
                 {
                   label: sync ? tr('syncOff') : tr('syncOn'),
@@ -1217,6 +1269,22 @@ export default function App() {
                   }}
                 >
                   {tr('clearMeasures')}
+                </button>
+                <button
+                  onClick={() => {
+                    setShowMeasures((v) => !v)
+                    setTbMenu(null)
+                  }}
+                >
+                  {showMeasures ? tr('hideMeasures') : tr('showMeasures')}
+                </button>
+                <button
+                  onClick={() => {
+                    setShowRulers((v) => !v)
+                    setTbMenu(null)
+                  }}
+                >
+                  {showRulers ? tr('hideRulers') : tr('showRulers')}
                 </button>
               </div>
             )}
@@ -1807,15 +1875,18 @@ export default function App() {
                     pane.mprPlane &&
                     mprVolume &&
                     mprVolume.sourceSeriesId === series.id
-                  const frame = mprReady
+                  const rawFrame = mprReady
                     ? extractPlane(mprVolume, pane.mprPlane!, pane.frameIndex, mprExtractOpts)
                     : series.frames[pane.frameIndex]
-                  if (!frame) return <div key={index} className="viewport empty" />
+                  if (!rawFrame) return <div key={index} className="viewport empty" />
+                  const frame = pane.spacingOverride
+                    ? { ...rawFrame, pixelSpacing: pane.spacingOverride }
+                    : rawFrame
                   const totalFrames = mprReady
                     ? planeCount(mprVolume, pane.mprPlane!)
                     : series.frames.length
                   const refLines =
-                    mprReady && mprVolume
+                    showRefLines && mprReady && mprVolume
                       ? pane.mprPlane === 'axial'
                         ? {
                             v: mprIndices.sagittal / Math.max(1, mprVolume.cols - 1),
@@ -1840,9 +1911,12 @@ export default function App() {
                       active={activeTab.activePane === index}
                       measurements={pane.measurements}
                       showAnnotations={showAnnotations}
+                      showMeasures={showMeasures}
+                      showRulers={showRulers}
                       crosshair={crosshair}
                       onCrosshair={setCrosshair}
                       refLines={refLines}
+                      onCalibrate={(spacing) => updatePane(index, { spacingOverride: spacing })}
                       overlay={{
                         patientName: displayName(activeStudy.patientName),
                         patientId: activeStudy.patientId,
@@ -1904,6 +1978,7 @@ export default function App() {
                       }}
                       labels={{
                         annotatePrompt: tr('annotatePrompt'),
+                        calibratePrompt: tr('calibratePrompt'),
                         items: [
                           { id: 'wl', label: tr('ctxWl') },
                           { id: 'pan', label: tr('ctxPan') },
@@ -1912,6 +1987,10 @@ export default function App() {
                           { id: 'angle', label: tr('ctxAngle') },
                           { id: 'cobb', label: tr('toolCobb') },
                           { id: 'polyline', label: tr('toolPolyline') },
+                          { id: 'polygon', label: tr('toolPolygon') },
+                          { id: 'ctr', label: tr('toolCtr') },
+                          { id: 'arrow', label: tr('toolArrow') },
+                          { id: 'intensity', label: tr('toolIntensity') },
                           { id: 'ellipse', label: tr('toolEllipse') },
                           { id: 'rectangle', label: tr('toolRectangle') },
                           { id: 'probe', label: tr('ctxProbe') },
