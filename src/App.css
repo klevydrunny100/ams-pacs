@@ -1003,6 +1003,12 @@ button.primary {
   font-weight: 500;
 }
 
+.toolbar-row .tb-demo-3d {
+  background: var(--teal-dim);
+  border-color: rgba(0, 196, 187, 0.45);
+  font-weight: 700;
+}
+
 .viewport {
   position: relative;
   min-height: 0;

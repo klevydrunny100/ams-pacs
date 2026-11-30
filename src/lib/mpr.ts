@@ -22,75 +22,84 @@ export function canBuildMpr(series: Series | undefined | null): boolean {
   return Boolean(series && series.frames.length >= 2)
 }
 
+function sortStackFrames(frames: DicomFrame[]) {
+  return frames.slice().sort((a, b) => {
+    const az = a.imagePositionZ
+    const bz = b.imagePositionZ
+    if (az != null && bz != null && az !== bz) return az - bz
+    const ai = a.instanceNumber ?? 0
+    const bi = b.instanceNumber ?? 0
+    if (ai !== bi) return ai - bi
+    return a.id.localeCompare(b.id)
+  })
+}
+
+function mergeSameGeometry(seriesList: Series[], seed: Series): Series | null {
+  const f0 = seed.frames[0]
+  if (!f0) return null
+  const frames = sortStackFrames(
+    seriesList
+      .filter(
+        (s) =>
+          s.modality === seed.modality &&
+          s.frames[0]?.rows === f0.rows &&
+          s.frames[0]?.columns === f0.columns,
+      )
+      .flatMap((s) => s.frames),
+  )
+  if (frames.length < 2) return null
+  return { ...seed, id: `${seed.id}-mpr-merged`, frames }
+}
+
 /**
- * Pick a multi-slice stack for MPR. If the active series has only one frame,
- * merge sibling series in the same study that share geometry (common after
- * anonymized imports that split each file into its own series).
+ * Pick a multi-slice stack for MPR. Prefers the active series; otherwise merges
+ * same-geometry series in the study (common after anonymized 1-file-per-series imports).
  */
 export function resolveMprSeries(
   study: Study | undefined | null,
   series: Series | undefined | null,
 ): Series | null {
-  if (!study || !series) return null
-  if (canBuildMpr(series)) return series
+  if (!study) return null
 
-  const f0 = series.frames[0]
-  if (!f0) return null
-
-  const siblings = study.series.filter(
-    (s) =>
-      s.modality === series.modality &&
-      s.frames[0] &&
-      s.frames[0].rows === f0.rows &&
-      s.frames[0].columns === f0.columns &&
-      (s.seriesNumber === series.seriesNumber ||
-        s.seriesDescription === series.seriesDescription ||
-        s.id === series.id),
-  )
-
-  const frames = siblings
-    .flatMap((s) => s.frames)
-    .slice()
-    .sort((a, b) => {
-      const az = a.imagePositionZ
-      const bz = b.imagePositionZ
-      if (az != null && bz != null && az !== bz) return az - bz
-      const ai = a.instanceNumber ?? 0
-      const bi = b.instanceNumber ?? 0
-      if (ai !== bi) return ai - bi
-      return a.id.localeCompare(b.id)
-    })
-
-  if (frames.length < 2) {
-    // Last resort: any same-size frames in the study with same modality
-    const all = study.series
-      .filter(
-        (s) =>
-          s.modality === series.modality &&
-          s.frames[0]?.rows === f0.rows &&
-          s.frames[0]?.columns === f0.columns,
-      )
-      .flatMap((s) => s.frames)
-    if (all.length < 2) return null
-    return {
-      ...series,
-      id: `${series.id}-mpr-merged`,
-      frames: all,
-    }
+  if (series) {
+    if (canBuildMpr(series)) return series
+    const merged = mergeSameGeometry(study.series, series)
+    if (merged) return merged
   }
 
-  return {
-    ...series,
-    id: `${series.id}-mpr-merged`,
-    frames,
+  // Any multi-frame series in the study
+  const multi = study.series.find((s) => s.frames.length >= 2)
+  if (multi) return multi
+
+  // Merge each geometry group
+  for (const s of study.series) {
+    const merged = mergeSameGeometry(study.series, s)
+    if (merged) return merged
   }
+  return null
 }
 
+/** True if this study (or the active series) can feed MPR. */
 export function canOpenMpr(
   study: Study | undefined | null,
-  series: Series | undefined | null,
+  series?: Series | undefined | null,
 ): boolean {
-  return Boolean(resolveMprSeries(study, series))
+  return Boolean(resolveMprSeries(study, series ?? study?.series[0] ?? null))
+}
+
+/** First study that can feed MPR — host series for the tab, volumeSeries for reformats. */
+export function findMprCapable(
+  studies: Study[],
+): { study: Study; hostSeries: Series; volumeSeries: Series } | null {
+  for (const study of studies) {
+    for (const host of study.series) {
+      const volumeSeries = resolveMprSeries(study, host)
+      if (volumeSeries && volumeSeries.frames.length >= 2) {
+        return { study, hostSeries: host, volumeSeries }
+      }
+    }
+  }
+  return null
 }
 
 export function buildVolume(series: Series, sliceSpacingMm = 0): MprVolume {

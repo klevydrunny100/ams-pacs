@@ -25,6 +25,7 @@ import {
   canOpenMpr,
   defaultMprIndices,
   extractPlane,
+  findMprCapable,
   planeCount,
   resolveMprSeries,
   type MprPlane,
@@ -35,6 +36,7 @@ import {
   defaultViewport,
   type LayoutId,
   type Measurement,
+  type Series,
   type Study,
   type Tool,
   type ViewportState,
@@ -354,68 +356,116 @@ export default function App() {
     )
   }
 
-  const openMpr = () => {
-    if (!activeTab || !activeStudy || !activeSeries) {
-      setStatus(tr('mprNeedVolume'))
-      return
-    }
-    const source = resolveMprSeries(activeStudy, activeSeries)
-    if (!source) {
-      setStatus(tr('mprNeedVolume'))
-      return
-    }
-    // Prefer ~3 mm slice spacing when unknown so reformats look less slab-like
-    const volume = buildVolume(source, 3)
+  const launchMpr = (
+    study: Study,
+    hostSeries: Series,
+    volumeSeries: Series,
+    existingTabId?: string | null,
+  ) => {
+    const volume = buildVolume(volumeSeries, 3)
     const indices = defaultMprIndices(volume)
     const labels = {
       axial: tr('planeAxial'),
       sagittal: tr('planeSagittal'),
       coronal: tr('planeCoronal'),
     }
+    const narrow =
+      phoneUi ||
+      (typeof window !== 'undefined' && window.matchMedia('(max-width: 900px)').matches)
+
     setMprVolume(volume)
     setMprIndices(indices)
     setMprPlane('axial')
     setTool('scroll')
     setCine(false)
     setTbMenu(null)
+    setSelectedPatient(patientKey(study))
+    setSelectedStudyId(study.id)
 
-    // Phone / narrow: one full pane + plane switcher (1×3 is unusable)
-    const narrow =
-      phoneUi ||
-      (typeof window !== 'undefined' && window.matchMedia('(max-width: 900px)').matches)
-
-    if (narrow) {
-      const frame = extractPlane(volume, 'axial', indices.axial)
-      updateActiveTab({
-        layout: '1x1',
-        panes: [
-          {
-            seriesId: activeSeries.id,
-            frameIndex: indices.axial,
-            viewport: defaultViewport(frame),
-            measurements: [],
-            mprPlane: 'axial',
-          },
-        ],
-        activePane: 0,
-      })
-      setStatus(`${tr('mprOpened')} · ${labels.axial}`)
-      return
-    }
-
-    const planes: MprPlane[] = ['axial', 'sagittal', 'coronal']
-    const panes: Pane[] = planes.map((plane) => {
+    const makePane = (plane: MprPlane): Pane => {
       const frame = extractPlane(volume, plane, indices[plane])
       return {
-        seriesId: activeSeries.id,
+        seriesId: hostSeries.id,
         frameIndex: indices[plane],
         viewport: defaultViewport(frame),
         measurements: [],
         mprPlane: plane,
       }
-    })
-    updateActiveTab({ layout: '1x3', panes, activePane: 0 })
-    setStatus(`${tr('mprOpened')} · ${labels.axial}/${labels.sagittal}/${labels.coronal}`)
+    }
+
+    const layout: LayoutId = narrow ? '1x1' : '1x3'
+    const panes = narrow ? [makePane('axial')] : (['axial', 'sagittal', 'coronal'] as MprPlane[]).map(makePane)
+
+    if (existingTabId) {
+      setTabs((prev) =>
+        prev.map((t) =>
+          t.id === existingTabId
+            ? {
+                ...t,
+                studyId: study.id,
+                patientKey: patientKey(study),
+                title: `${displayName(study.patientName)} · ${study.modality}`,
+                layout,
+                panes,
+                activePane: 0,
+              }
+            : t,
+        ),
+      )
+      setActiveTabId(existingTabId)
+    } else {
+      const tab: ViewerTab = {
+        id: crypto.randomUUID(),
+        patientKey: patientKey(study),
+        title: `${displayName(study.patientName)} · ${study.modality}`,
+        studyId: study.id,
+        layout,
+        panes,
+        activePane: 0,
+      }
+      setTabs((prev) => [...prev, tab])
+      setActiveTabId(tab.id)
+    }
+
+    setStatus(
+      narrow
+        ? `${tr('mprOpened')} · ${labels.axial}`
+        : `${tr('mprOpened')} · ${labels.axial}/${labels.sagittal}/${labels.coronal}`,
+    )
+  }
+
+  const openMpr = () => {
+    if (mprVolume) {
+      exitMpr()
+      return
+    }
+
+    if (activeStudy && activeSeries) {
+      const source = resolveMprSeries(activeStudy, activeSeries)
+      if (source) {
+        launchMpr(activeStudy, activeSeries, source, activeTabId)
+        return
+      }
+    }
+
+    // Fallback: open the built-in CT demo so the button is never a dead end
+    const demo = findMprCapable(studies)
+    if (demo) {
+      setStatus(tr('mprOpeningDemo'))
+      launchMpr(demo.study, demo.hostSeries, demo.volumeSeries, null)
+      return
+    }
+
+    setStatus(tr('mprNeedVolume'))
+  }
+
+  const openDemo3d = () => {
+    const demo = findMprCapable(studies)
+    if (!demo) {
+      setStatus(tr('mprNeedVolume'))
+      return
+    }
+    launchMpr(demo.study, demo.hostSeries, demo.volumeSeries, null)
   }
 
   const switchMprPlane = (plane: MprPlane) => {
@@ -909,6 +959,14 @@ export default function App() {
             {tr('import')}
           </button>
           <button
+            type="button"
+            className="tb-demo-3d"
+            title={tr('openDemo3dTitle')}
+            onClick={openDemo3d}
+          >
+            {tr('openDemo3d')}
+          </button>
+          <button
             className="tb-phone-hide"
             title={tr('exportPng')}
             onClick={exportView}
@@ -1061,12 +1119,12 @@ export default function App() {
           <button
             type="button"
             className={mprVolume ? 'on' : ''}
-            title={tr('toolMpr')}
-            disabled={!activeTab || !canOpenMpr(activeStudy, activeSeries)}
-            onClick={() => {
-              if (mprVolume) exitMpr()
-              else openMpr()
-            }}
+            title={
+              activeStudy && canOpenMpr(activeStudy, activeSeries)
+                ? tr('toolMpr')
+                : tr('toolMprDemoHint')
+            }
+            onClick={openMpr}
           >
             {tr('toolMpr')}
           </button>
@@ -1509,8 +1567,10 @@ export default function App() {
               <p className="tagline">{tr('emptyTagline')}</p>
               <p>{tr('emptyBody')}</p>
               <div className="empty-actions">
+                <button className="primary" onClick={openDemo3d}>
+                  {tr('openDemo3d')}
+                </button>
                 <button
-                  className="primary"
                   onClick={() => {
                     const s = currentStudies[0] || studies[0]
                     if (s) openSeries(s, s.series[0].id, 'new')
