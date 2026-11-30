@@ -148,9 +148,8 @@ input {
   flex-shrink: 0;
 }
 
-.header-lang-after {
-  margin-left: 0.35rem;
-  margin-right: 0.15rem;
+.header-lang-right {
+  margin-left: 0.15rem;
   z-index: 1;
 }
 
@@ -191,8 +190,8 @@ input {
 }
 
 .ai-side-rays {
-  width: 56px;
-  height: 42px;
+  width: 78px;
+  height: 54px;
   overflow: visible;
   pointer-events: none;
   flex-shrink: 0;
@@ -207,45 +206,47 @@ input {
 }
 
 .ai-side-rays .ai-vein {
-  stroke-width: 1.35;
-  stroke-dasharray: 48 60;
-  opacity: 0.55;
-  animation: ai-vein-flow 2.4s linear infinite;
-  filter: drop-shadow(0 0 3px rgba(0, 196, 187, 0.55));
+  stroke-width: 2.1;
+  stroke-dasharray: 36 28;
+  opacity: 0.95;
+  animation: ai-vein-flow 1.6s linear infinite;
+  filter: drop-shadow(0 0 6px rgba(0, 220, 210, 0.9));
 }
 
 .ai-side-rays .ai-vein.v2 {
-  stroke: #8ef0e8;
-  animation-duration: 2.8s;
-  animation-delay: -0.6s;
-  opacity: 0.7;
+  stroke: #9af8f0;
+  stroke-width: 1.8;
+  animation-duration: 1.9s;
+  animation-delay: -0.4s;
+  opacity: 1;
 }
 
 .ai-side-rays .ai-vein.v3 {
-  stroke: #b8fff8;
-  animation-duration: 2.1s;
-  animation-delay: -1.1s;
-  opacity: 0.45;
+  stroke: #d7fffb;
+  stroke-width: 1.5;
+  animation-duration: 1.35s;
+  animation-delay: -0.85s;
+  opacity: 0.8;
 }
 
 .ai-side-rays .ai-bolt {
-  stroke-width: 1.6;
-  stroke-dasharray: 28 40;
+  stroke-width: 2.2;
+  stroke-dasharray: 20 18;
   opacity: 0;
-  animation: ai-bolt-flash 2.6s ease-in-out infinite;
-  filter: drop-shadow(0 0 4px rgba(126, 240, 231, 0.75));
+  animation: ai-bolt-flash 1.8s ease-in-out infinite;
+  filter: drop-shadow(0 0 8px rgba(160, 255, 245, 0.95));
 }
 
 .ai-side-rays .ai-bolt.b2 {
-  animation-delay: -1.3s;
+  animation-delay: -0.9s;
 }
 
 .ai-side-rays-left {
-  margin-right: -6px;
+  margin-right: -10px;
 }
 
 .ai-side-rays-right {
-  margin-left: -6px;
+  margin-left: -10px;
 }
 
 .ai-launch-wrap.on .ai-vein,
@@ -1741,18 +1742,21 @@ button.primary {
     display: none;
   }
 
-  .header-lang-after {
+  .header-lang-right {
     display: grid;
     grid-template-columns: repeat(3, minmax(26px, auto));
     margin-left: 0;
-    margin-right: 0;
-    order: 3;
   }
 
-  .header-lang-after button {
+  .header-lang-right button {
     min-width: 28px;
     padding: 0.2rem 0.28rem;
     font-size: 10px;
+  }
+
+  .ai-side-rays {
+    width: 42px;
+    height: 36px;
   }
 
   .nav-burger {

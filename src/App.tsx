@@ -1060,26 +1060,14 @@ export default function App() {
             </div>
           </div>
         </nav>
-        <div className="lang-switch header-lang-after" onClick={(e) => e.stopPropagation()}>
-          {LANGS.map((l) => (
-            <button
-              key={l.id}
-              className={lang === l.id ? 'on' : ''}
-              title={l.label}
-              onClick={() => setLanguage(l.id)}
-            >
-              {l.native}
-            </button>
-          ))}
-        </div>
         <div className="header-center">
           <div className={`ai-launch-wrap ${aiOpen ? 'on' : ''}`}>
-            <svg className="ai-side-rays ai-side-rays-left" viewBox="0 0 64 48" aria-hidden>
-              <path className="ai-vein v1" d="M62 24 C48 22 40 10 28 12 C18 14 12 22 2 20" />
-              <path className="ai-vein v2" d="M62 24 C50 26 42 36 30 34 C20 32 12 26 2 28" />
-              <path className="ai-vein v3" d="M62 24 C46 24 38 18 24 20 C14 21 8 24 2 24" />
-              <path className="ai-bolt b1" d="M58 16 46 24 54 24 40 34" />
-              <path className="ai-bolt b2" d="M56 32 44 24 50 24 38 16" />
+            <svg className="ai-side-rays ai-side-rays-left" viewBox="0 0 80 56" aria-hidden>
+              <path className="ai-vein v1" d="M78 28 C58 24 46 8 30 10 C18 12 10 24 1 22" />
+              <path className="ai-vein v2" d="M78 28 C60 32 48 46 32 44 C20 42 10 32 1 34" />
+              <path className="ai-vein v3" d="M78 28 C56 28 44 20 26 22 C14 24 8 28 1 28" />
+              <path className="ai-bolt b1" d="M72 14 54 28 64 28 42 44" />
+              <path className="ai-bolt b2" d="M70 42 52 28 60 28 40 12" />
             </svg>
             <button
               type="button"
@@ -1095,12 +1083,12 @@ export default function App() {
               </span>
               <span className="ai-launch-text">{tr('ai')}</span>
             </button>
-            <svg className="ai-side-rays ai-side-rays-right" viewBox="0 0 64 48" aria-hidden>
-              <path className="ai-vein v1" d="M2 24 C16 22 24 10 36 12 C46 14 52 22 62 20" />
-              <path className="ai-vein v2" d="M2 24 C14 26 22 36 34 34 C44 32 52 26 62 28" />
-              <path className="ai-vein v3" d="M2 24 C18 24 26 18 40 20 C50 21 56 24 62 24" />
-              <path className="ai-bolt b1" d="M6 16 18 24 10 24 24 34" />
-              <path className="ai-bolt b2" d="M8 32 20 24 14 24 26 16" />
+            <svg className="ai-side-rays ai-side-rays-right" viewBox="0 0 80 56" aria-hidden>
+              <path className="ai-vein v1" d="M2 28 C22 24 34 8 50 10 C62 12 70 24 79 22" />
+              <path className="ai-vein v2" d="M2 28 C20 32 32 46 48 44 C60 42 70 32 79 34" />
+              <path className="ai-vein v3" d="M2 28 C24 28 36 20 54 22 C66 24 72 28 79 28" />
+              <path className="ai-bolt b1" d="M8 14 26 28 16 28 38 44" />
+              <path className="ai-bolt b2" d="M10 42 28 28 20 28 40 12" />
             </svg>
           </div>
         </div>
@@ -1122,6 +1110,18 @@ export default function App() {
             </button>
           </div>
           <div className="status-line">{status}</div>
+          <div className="lang-switch header-lang-right" onClick={(e) => e.stopPropagation()}>
+            {LANGS.map((l) => (
+              <button
+                key={l.id}
+                className={lang === l.id ? 'on' : ''}
+                title={l.label}
+                onClick={() => setLanguage(l.id)}
+              >
+                {l.native}
+              </button>
+            ))}
+          </div>
         </div>
       </header>
 

@@ -1,5 +1,5 @@
 /* AMS PACS — service worker for installable PWA */
-const CACHE = 'ams-pacs-v34'
+const CACHE = 'ams-pacs-v35'
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -22,6 +22,35 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const { request } = event
   if (request.method !== 'GET') return
+
+  const url = new URL(request.url)
+  // Never cache Vite HMR / source modules / CSS — always network-first so UI updates show up.
+  const isLiveAsset =
+    request.mode === 'navigate' ||
+    url.pathname.endsWith('.html') ||
+    url.pathname.endsWith('.js') ||
+    url.pathname.endsWith('.css') ||
+    url.pathname.endsWith('.tsx') ||
+    url.pathname.endsWith('.ts') ||
+    url.pathname.includes('/src/') ||
+    url.pathname.includes('/@') ||
+    url.pathname.includes('/node_modules/') ||
+    url.pathname.endsWith('sw.js')
+
+  if (isLiveAsset) {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response.ok && url.pathname.endsWith('.html')) {
+            const copy = response.clone()
+            caches.open(CACHE).then((cache) => cache.put(request, copy))
+          }
+          return response
+        })
+        .catch(() => caches.match(request)),
+    )
+    return
+  }
 
   event.respondWith(
     caches.match(request).then((cached) => {
