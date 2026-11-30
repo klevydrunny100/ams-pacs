@@ -1765,18 +1765,27 @@ button.primary {
     order: 1;
   }
 
+  /* Keep AI veins visible on phone — 28px made them look missing */
   .ai-side-rays {
-    width: 28px;
-    height: 28px;
+    width: 52px;
+    height: 40px;
+  }
+
+  .ai-side-rays-left {
+    margin-right: -6px;
+  }
+
+  .ai-side-rays-right {
+    margin-left: -6px;
   }
 
   .ai-launch,
   .ai-launch-center {
     margin-left: 0;
-    min-width: 72px;
+    min-width: 78px;
     min-height: 40px;
     height: 40px;
-    padding: 0 0.7rem;
+    padding: 0 0.75rem;
     border-radius: 10px;
     font-size: 12px;
     letter-spacing: 0.1em;
@@ -1787,7 +1796,19 @@ button.primary {
   }
 
   .ai-launch-mark {
-    font-size: 13px;
+    font-size: 15px;
+  }
+
+  .header-lang-after {
+    order: 2;
+  }
+
+  .header-center {
+    order: 3;
+  }
+
+  .nav-burger {
+    order: 5;
   }
 
   .menus.open .mobile-nav-extras {
