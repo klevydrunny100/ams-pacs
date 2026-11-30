@@ -152,14 +152,14 @@ const FAQ: Faq[] = [
     },
   },
   {
-    keys: ['export', 'png', 'partilh', 'share', 'whatsapp', 'gmail', 'telegram', 'email'],
+    keys: ['export', 'png', 'pdf', 'extrair', 'partilh', 'share'],
     answer: {
-      pt: 'Use os botões WhatsApp e Gmail na barra. O PNG é descarregado para anexar; ative Anon. antes de enviar.',
-      en: 'Use the WhatsApp and Gmail buttons on the toolbar. The PNG is downloaded to attach; enable Anon. before sending.',
-      fr: 'Utilisez les boutons WhatsApp et Gmail dans la barre. Le PNG est téléchargé pour joindre ; activez Anon. avant l’envoi.',
-      es: 'Use los botones WhatsApp y Gmail en la barra. El PNG se descarga para adjuntar; active Anon. antes de enviar.',
-      de: 'Nutzen Sie die WhatsApp- und Gmail-Buttons in der Leiste. PNG wird zum Anhängen heruntergeladen; Anon. vorher aktivieren.',
-      zh: '使用工具栏上的 WhatsApp 和 Gmail 按钮。PNG 会下载以便附加；发送前请启用匿名。',
+      pt: 'Use Extrair (PNG) ou PDF na barra / Ficheiro. Ative Anon. antes se quiser ocultar dados do paciente.',
+      en: 'Use Export (PNG) or PDF on the toolbar / File menu. Enable Anon. first if you want to hide patient data.',
+      fr: 'Utilisez Extraire (PNG) ou PDF dans la barre / Fichier. Activez Anon. pour masquer les données patient.',
+      es: 'Use Extraer (PNG) o PDF en la barra / Archivo. Active Anon. si quiere ocultar datos del paciente.',
+      de: 'Nutzen Sie Export (PNG) oder PDF in der Leiste / Datei. Anon. aktivieren, um Patientendaten zu verbergen.',
+      zh: '使用工具栏/文件菜单中的导出 PNG 或 PDF。若需隐藏患者信息，请先启用匿名。',
     },
   },
 ]

@@ -3,10 +3,8 @@ import {
   buildReportHtml,
   downloadReportHtml,
   openReportPrintWindow,
-  reportShareText,
   type ReportData,
 } from '../lib/report'
-import { shareViaChannel } from '../lib/share'
 
 interface Labels {
   title: string
@@ -15,8 +13,6 @@ interface Labels {
   physician: string
   print: string
   download: string
-  shareWhatsApp: string
-  shareGmail: string
   close: string
   findingsPlaceholder: string
   impressionPlaceholder: string
@@ -27,7 +23,7 @@ interface Props {
   data: Omit<ReportData, 'findings' | 'impression' | 'physician'>
   labels: Labels
   onClose: () => void
-  onStatus: (kind: 'printed' | 'saved' | 'shared' | 'opened' | 'cancelled') => void
+  onStatus: (kind: 'printed' | 'saved') => void
 }
 
 export function ReportModal({ open, data, labels, onClose, onStatus }: Props) {
@@ -45,30 +41,6 @@ export function ReportModal({ open, data, labels, onClose, onStatus }: Props) {
   })
 
   const makeHtml = () => buildReportHtml(full())
-
-  const shareReport = async (channel: 'whatsapp' | 'gmail') => {
-    const report = full()
-    const text = reportShareText(report)
-    const fileName = `ams-pacs-relatorio-${Date.now()}.png`
-    const img = new Image()
-    img.src = data.imageDataUrl
-    await img.decode().catch(() => null)
-    const canvas = document.createElement('canvas')
-    canvas.width = img.naturalWidth || 800
-    canvas.height = img.naturalHeight || 600
-    canvas.getContext('2d')?.drawImage(img, 0, 0)
-    const result = await shareViaChannel(channel, {
-      title: labels.title,
-      text,
-      fileName,
-      canvas,
-    })
-    if (result.status === 'cancelled') onStatus('cancelled')
-    else {
-      onStatus(result.status === 'shared' ? 'shared' : 'opened')
-      onClose()
-    }
-  }
 
   return (
     <div className="report-overlay" role="dialog" aria-modal="true" aria-label={labels.title}>
@@ -149,20 +121,11 @@ export function ReportModal({ open, data, labels, onClose, onStatus }: Props) {
           <button
             type="button"
             onClick={() => {
-              downloadReportHtml(
-                makeHtml(),
-                `ams-pacs-relatorio-${Date.now()}.html`,
-              )
+              downloadReportHtml(makeHtml(), `ams-pacs-relatorio-${Date.now()}.html`)
               onStatus('saved')
             }}
           >
             {labels.download}
-          </button>
-          <button type="button" onClick={() => void shareReport('whatsapp')}>
-            {labels.shareWhatsApp}
-          </button>
-          <button type="button" onClick={() => void shareReport('gmail')}>
-            {labels.shareGmail}
           </button>
           <button type="button" className="ghost" onClick={onClose}>
             {labels.close}

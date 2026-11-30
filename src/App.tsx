@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { AssistantPanel } from './components/AssistantPanel'
 import { ReportModal } from './components/ReportModal'
-import { ShareAssist, type ShareAssistInfo } from './components/ShareAssist'
 import { IconBtn } from './components/TbIcon'
 import { Viewport } from './components/Viewport'
 import { loadDicomFiles } from './lib/dicomLoader'
@@ -13,15 +12,10 @@ import {
   type Lang,
   type MsgKey,
 } from './lib/i18n'
+import { downloadViewPdf } from './lib/pdf'
 import { buildDemoStudies } from './lib/phantoms'
 import { buildHistogram, displayName, formatDicomDate, formatDicomTime } from './lib/render'
-import {
-  buildShareText,
-  composeShareCanvas,
-  shareCaptionLines,
-  shareViaChannel,
-  type ShareChannel,
-} from './lib/share'
+import { buildShareText, composeShareCanvas, shareCaptionLines } from './lib/share'
 import {
   buildVolume,
   canOpenMpr,
@@ -116,7 +110,6 @@ export default function App() {
   })
   const [tbMenu, setTbMenu] = useState<string | null>(null)
   const [shareAnon, setShareAnon] = useState(false)
-  const [shareAssist, setShareAssist] = useState<ShareAssistInfo | null>(null)
   const [reportOpen, setReportOpen] = useState(false)
   const [reportImage, setReportImage] = useState('')
   const [mobileNav, setMobileNav] = useState(false)
@@ -668,6 +661,25 @@ export default function App() {
     a.click()
   }
 
+  const exportPdf = async () => {
+    const ctx = getShareContext()
+    if (!ctx) {
+      setStatus(tr('shareNeedView'))
+      return
+    }
+    try {
+      await downloadViewPdf({
+        canvas: ctx.canvas,
+        fileName: `ams-pacs-${shareAnon ? 'anon' : 'view'}-${Date.now()}.pdf`,
+        title: 'AMS PACS',
+        lines: ctx.text.split('\n'),
+      })
+      setStatus(tr('statusPdfOk'))
+    } catch {
+      setStatus(tr('statusPdfFail'))
+    }
+  }
+
   const activePane = activeTab?.panes[activeTab.activePane]
   const activeSeries = activeStudy?.series.find((s) => s.id === activePane?.seriesId)
 
@@ -699,44 +711,6 @@ export default function App() {
       text,
       title: 'AMS PACS',
       fileName: `ams-pacs-${shareAnon ? 'anon' : 'view'}-${Date.now()}.png`,
-    }
-  }
-
-  const shareVia = async (channel: ShareChannel) => {
-    const ctx = getShareContext()
-    if (!ctx) {
-      setStatus(tr('shareNeedView'))
-      setTbMenu(null)
-      return
-    }
-    if (channel !== 'whatsapp' && channel !== 'gmail') return
-    try {
-      const result = await shareViaChannel(channel, {
-        title: ctx.title,
-        text: ctx.text,
-        fileName: ctx.fileName,
-        canvas: ctx.canvas,
-      })
-      if (result.status === 'cancelled') setStatus(tr('shareCancelled'))
-      else if (result.status === 'shared') setStatus(tr('shareOk'))
-      else if (result.status === 'copied') setStatus(tr('shareOkPaste'))
-      else setStatus(tr('shareOkFallback'))
-
-      // PC cannot attach PNG via URL — show helper with the image to attach
-      if (result.needsManualAttach && result.status !== 'cancelled') {
-        setShareAssist({
-          channel,
-          dataUrl: result.dataUrl,
-          fileName: ctx.fileName,
-          text: ctx.text,
-          title: ctx.title,
-          copied: result.status === 'copied',
-        })
-      }
-    } catch {
-      setStatus(tr('shareNeedView'))
-    } finally {
-      setTbMenu(null)
     }
   }
 
@@ -880,6 +854,7 @@ export default function App() {
               items: [
                 { label: tr('importDicom'), action: () => fileRef.current?.click() },
                 { label: tr('exportPng'), action: exportView },
+                { label: tr('exportPdf'), action: exportPdf },
                 { label: tr('reportCreate'), action: openReport },
               ],
             },
@@ -1078,20 +1053,11 @@ export default function App() {
             onClick={exportView}
           />
           <IconBtn
-            icon="whatsapp"
-            label={tr('shareWhatsApp')}
-            title={tr('shareWhatsApp')}
-            className="tb-brand-wa"
+            icon="pdf"
+            label={tr('exportPdfShort')}
+            title={tr('exportPdf')}
             disabled={!activeTab}
-            onClick={() => shareVia('whatsapp')}
-          />
-          <IconBtn
-            icon="gmail"
-            label={tr('shareGmail')}
-            title={tr('shareGmail')}
-            className="tb-brand-gmail"
-            disabled={!activeTab}
-            onClick={() => shareVia('gmail')}
+            onClick={exportPdf}
           />
           <label className="tb-anon-toggle" title={tr('shareAnon')}>
             <input
@@ -2029,29 +1995,6 @@ export default function App() {
         }}
       />
 
-      {shareAssist && (
-        <ShareAssist
-          info={shareAssist}
-          labels={{
-            title: tr('shareAssistTitle'),
-            why: tr('shareAssistWhy'),
-            stepsWa: tr('shareAssistStepsWa'),
-            stepsGm: tr('shareAssistStepsGm'),
-            pasteHint: tr('shareAssistPaste'),
-            downloadAgain: tr('shareAssistDownload'),
-            openAgain: tr('shareAssistOpen'),
-            close: tr('reportClose'),
-          }}
-          onClose={() => setShareAssist(null)}
-          onDownload={() => {
-            const a = document.createElement('a')
-            a.href = shareAssist.dataUrl
-            a.download = shareAssist.fileName
-            a.click()
-          }}
-        />
-      )}
-
       {reportOpen && activeStudy && activeSeries && (
         <ReportModal
           open={reportOpen}
@@ -2076,8 +2019,6 @@ export default function App() {
             physician: tr('reportPhysician'),
             print: tr('reportPrint'),
             download: tr('reportDownload'),
-            shareWhatsApp: tr('shareWhatsApp'),
-            shareGmail: tr('shareGmail'),
             close: tr('reportClose'),
             findingsPlaceholder: tr('reportFindingsPh'),
             impressionPlaceholder: tr('reportImpressionPh'),
@@ -2086,9 +2027,6 @@ export default function App() {
           onStatus={(kind) => {
             if (kind === 'printed') setStatus(tr('reportPrinted'))
             else if (kind === 'saved') setStatus(tr('reportSaved'))
-            else if (kind === 'cancelled') setStatus(tr('shareCancelled'))
-            else if (kind === 'shared') setStatus(tr('shareOk'))
-            else setStatus(tr('shareOkPaste'))
           }}
         />
       )}
