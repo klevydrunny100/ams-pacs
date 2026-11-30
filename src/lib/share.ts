@@ -121,21 +121,33 @@ async function copyImageToClipboard(dataUrl: string): Promise<boolean> {
   try {
     if (!navigator.clipboard || typeof ClipboardItem === 'undefined') return false
     const blob = await (await fetch(dataUrl)).blob()
-    await navigator.clipboard.write([new ClipboardItem({ [blob.type || 'image/png']: blob })])
+    const type = blob.type || 'image/png'
+    // Chrome wants Blob | Promise<Blob> values
+    await navigator.clipboard.write([
+      new ClipboardItem({ [type]: Promise.resolve(blob) }),
+    ])
     return true
   } catch {
-    return false
+    try {
+      // Older path without Promise wrapper
+      const blob = await (await fetch(dataUrl)).blob()
+      await navigator.clipboard.write([
+        new ClipboardItem({ [blob.type || 'image/png']: blob }),
+      ])
+      return true
+    } catch {
+      return false
+    }
   }
 }
 
 /**
  * Share image + patient/study text.
  *
- * 1) Mobile / supporting browsers: Web Share with PNG file + text (user picks
- *    WhatsApp or Gmail — image goes with the message).
- * 2) Desktop fallback: open WhatsApp/Gmail with text, copy PNG to clipboard
- *    so the user can paste (Ctrl+V / Cmd+V / long-press → Paste).
- * 3) Last resort: download PNG + open chat/compose with text.
+ * 1) Mobile: Web Share with PNG + text — pick WhatsApp/Gmail; image goes with it.
+ * 2) Desktop: reserve a tab on click, copy PNG to clipboard, open chat/compose
+ *    with the study text so the user can paste the image (Ctrl+V).
+ * 3) Always download PNG as backup attachment.
  * Never navigates the AMS tab away.
  */
 export async function shareViaChannel(
@@ -145,7 +157,7 @@ export async function shareViaChannel(
   const dataUrl = payload.canvas.toDataURL('image/png')
   const file = dataUrlToFile(dataUrl, payload.fileName)
 
-  // Best path: send image + text together via the system share sheet
+  // Best path: image + text together (phones / Chromium with Web Share files)
   if (file && canShareFiles(file)) {
     try {
       await navigator.share({
@@ -156,25 +168,46 @@ export async function shareViaChannel(
       return 'shared'
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return 'cancelled'
-      // fall through to clipboard / open
     }
   }
 
   const tip =
     payload.text +
-    '\n\n(Cole a imagem da vista — Ctrl+V / toque longo → Colar — ou anexe o PNG ' +
+    '\n\n(Cole a imagem da vista — Ctrl+V / Cmd+V / toque longo → Colar — ou anexe o PNG ' +
     payload.fileName +
     ')'
 
-  // Open the target app with text; then put the PNG on the clipboard so the
-  // user can paste it into the chat/compose window.
-  let opened = false
-  if (channel === 'whatsapp' || channel === 'native') opened = openWhatsApp(tip)
-  if (channel === 'gmail') opened = openGmail(payload.title, tip)
+  // Reserve a tab during the user gesture so popup blockers do not eat the open
+  // after the clipboard await.
+  const reserved =
+    channel === 'gmail' || channel === 'whatsapp' || channel === 'native'
+      ? window.open('about:blank', '_blank')
+      : null
+  if (reserved) {
+    try {
+      reserved.opener = null
+    } catch {
+      /* ignore */
+    }
+  }
 
   const copied = await copyImageToClipboard(dataUrl)
   downloadDataUrl(dataUrl, payload.fileName)
 
+  const url =
+    channel === 'gmail' ? gmailShareUrl(payload.title, tip) : whatsAppShareUrl(tip)
+
+  if (reserved && !reserved.closed) {
+    try {
+      reserved.location.href = url
+      return copied ? 'copied' : 'opened'
+    } catch {
+      /* fall through */
+    }
+  }
+
+  const opened =
+    channel === 'gmail' ? openGmail(payload.title, tip) : openWhatsApp(tip)
   if (copied) return 'copied'
   if (opened) return 'opened'
   return 'downloaded'
