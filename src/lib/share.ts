@@ -109,6 +109,15 @@ export function openGmail(subject: string, body: string) {
   return openExternal(gmailShareUrl(subject, body))
 }
 
+function isPhoneOrTablet() {
+  if (typeof navigator === 'undefined') return false
+  const ua = navigator.userAgent || ''
+  if (/Android|iPhone|iPad|iPod|Mobile/i.test(ua)) return true
+  // iPadOS desktop UA still has touch
+  if (navigator.maxTouchPoints > 1 && /Macintosh/i.test(ua)) return true
+  return false
+}
+
 function canShareFiles(file: File) {
   return (
     typeof navigator !== 'undefined' &&
@@ -117,19 +126,22 @@ function canShareFiles(file: File) {
   )
 }
 
+/** Web Share on desktop often opens an empty "Share" sheet that closes — phones only. */
+function shouldUseWebShare(file: File) {
+  return isPhoneOrTablet() && canShareFiles(file)
+}
+
 async function copyImageToClipboard(dataUrl: string): Promise<boolean> {
   try {
     if (!navigator.clipboard || typeof ClipboardItem === 'undefined') return false
     const blob = await (await fetch(dataUrl)).blob()
     const type = blob.type || 'image/png'
-    // Chrome wants Blob | Promise<Blob> values
     await navigator.clipboard.write([
       new ClipboardItem({ [type]: Promise.resolve(blob) }),
     ])
     return true
   } catch {
     try {
-      // Older path without Promise wrapper
       const blob = await (await fetch(dataUrl)).blob()
       await navigator.clipboard.write([
         new ClipboardItem({ [blob.type || 'image/png']: blob }),
@@ -144,11 +156,9 @@ async function copyImageToClipboard(dataUrl: string): Promise<boolean> {
 /**
  * Share image + patient/study text.
  *
- * 1) Mobile: Web Share with PNG + text — pick WhatsApp/Gmail; image goes with it.
- * 2) Desktop: reserve a tab on click, copy PNG to clipboard, open chat/compose
- *    with the study text so the user can paste the image (Ctrl+V).
- * 3) Always download PNG as backup attachment.
- * Never navigates the AMS tab away.
+ * Mobile: Web Share with PNG + text (pick WhatsApp/Gmail — image goes with it).
+ * Desktop: never call navigator.share (blank Share UI). Instead download the PNG
+ * and open WhatsApp/Gmail with the study text in the same click; try clipboard paste.
  */
 export async function shareViaChannel(
   channel: ShareChannel,
@@ -157,8 +167,7 @@ export async function shareViaChannel(
   const dataUrl = payload.canvas.toDataURL('image/png')
   const file = dataUrlToFile(dataUrl, payload.fileName)
 
-  // Best path: image + text together (phones / Chromium with Web Share files)
-  if (file && canShareFiles(file)) {
+  if (file && shouldUseWebShare(file)) {
     try {
       await navigator.share({
         title: payload.title,
@@ -168,46 +177,23 @@ export async function shareViaChannel(
       return 'shared'
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return 'cancelled'
+      // fall through to open + download
     }
   }
 
   const tip =
     payload.text +
-    '\n\n(Cole a imagem da vista — Ctrl+V / Cmd+V / toque longo → Colar — ou anexe o PNG ' +
+    '\n\n(Anexe a imagem PNG descarregada: ' +
     payload.fileName +
-    ')'
+    ' — ou cole com Ctrl+V se a imagem estiver na área de transferência)'
 
-  // Reserve a tab during the user gesture so popup blockers do not eat the open
-  // after the clipboard await.
-  const reserved =
-    channel === 'gmail' || channel === 'whatsapp' || channel === 'native'
-      ? window.open('about:blank', '_blank')
-      : null
-  if (reserved) {
-    try {
-      reserved.opener = null
-    } catch {
-      /* ignore */
-    }
-  }
-
-  const copied = await copyImageToClipboard(dataUrl)
+  // Desktop: do everything that needs the user gesture FIRST (no about:blank,
+  // no navigator.share). Download PNG + open WhatsApp/Gmail in the same tick.
   downloadDataUrl(dataUrl, payload.fileName)
-
-  const url =
-    channel === 'gmail' ? gmailShareUrl(payload.title, tip) : whatsAppShareUrl(tip)
-
-  if (reserved && !reserved.closed) {
-    try {
-      reserved.location.href = url
-      return copied ? 'copied' : 'opened'
-    } catch {
-      /* fall through */
-    }
-  }
-
   const opened =
     channel === 'gmail' ? openGmail(payload.title, tip) : openWhatsApp(tip)
+
+  const copied = await copyImageToClipboard(dataUrl)
   if (copied) return 'copied'
   if (opened) return 'opened'
   return 'downloaded'
