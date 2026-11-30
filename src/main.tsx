@@ -9,24 +9,30 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>,
 )
 
+// Force-clear stale PWA caches that were hiding header updates.
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    const swUrl = `${import.meta.env.BASE_URL}sw.js?v=37`
-    void navigator.serviceWorker
-      .register(swUrl)
-      .then((reg) => {
-        void reg.update()
-        // Drop stale caches from older builds that hid UI updates.
+    void (async () => {
+      try {
+        const regs = await navigator.serviceWorker.getRegistrations()
+        await Promise.all(regs.map((r) => r.unregister()))
+      } catch {
+        /* ignore */
+      }
+      try {
         if (typeof caches !== 'undefined') {
-          void caches.keys().then((keys) =>
-            Promise.all(
-              keys
-                .filter((k) => k.startsWith('ams-pacs-') && k !== 'ams-pacs-v37')
-                .map((k) => caches.delete(k)),
-            ),
-          )
+          const keys = await caches.keys()
+          await Promise.all(keys.map((k) => caches.delete(k)))
         }
-      })
-      .catch(() => undefined)
+      } catch {
+        /* ignore */
+      }
+      // Fresh SW after purge — network-first for live assets.
+      try {
+        await navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js?v=38`)
+      } catch {
+        /* ignore */
+      }
+    })()
   })
 }
