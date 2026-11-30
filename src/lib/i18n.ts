@@ -10,7 +10,7 @@ const dict = {
   pt: {
     statusDemo: 'AMS PACS · dados de demonstração',
     statusImporting: 'A importar {n} ficheiro(s)…',
-    statusNoDicom: 'Nenhum DICOM válido (pixel data não comprimido neste protótipo)',
+    statusNoDicom: 'Nenhum DICOM válido. Preferir ficheiros sem compressão ou JPEG Baseline.',
     statusImported: '{n} estudo(s) importado(s)',
     menuFile: 'Ficheiro',
     menuView: 'Ver',
@@ -121,7 +121,7 @@ const dict = {
   en: {
     statusDemo: 'AMS PACS · demonstration data',
     statusImporting: 'Importing {n} file(s)…',
-    statusNoDicom: 'No valid DICOM found (uncompressed pixel data only in this prototype)',
+    statusNoDicom: 'No valid DICOM found. Prefer uncompressed files or JPEG Baseline.',
     statusImported: '{n} study(ies) imported',
     menuFile: 'File',
     menuView: 'View',
@@ -232,7 +232,7 @@ const dict = {
   fr: {
     statusDemo: 'AMS PACS · données de démonstration',
     statusImporting: 'Importation de {n} fichier(s)…',
-    statusNoDicom: 'Aucun DICOM valide (données pixel non compressées uniquement)',
+    statusNoDicom: 'Aucun DICOM valide. Préférez fichiers non compressés ou JPEG Baseline.',
     statusImported: '{n} étude(s) importée(s)',
     menuFile: 'Fichier',
     menuView: 'Affichage',

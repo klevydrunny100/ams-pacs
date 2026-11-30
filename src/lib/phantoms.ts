@@ -110,17 +110,49 @@ function xrChest() {
   return (r: number, c: number, rows: number, cols: number) => {
     const x = (c / cols) * 2 - 1
     const y = (r / rows) * 2 - 1
-    let v = 220
-    const thorax = Math.hypot(x * 0.85, (y + 0.05) * 1.05)
-    if (thorax < 0.95) v = 160
-    const lungL = Math.hypot((x + 0.28) / 0.38, (y + 0.05) / 0.55)
-    const lungR = Math.hypot((x - 0.28) / 0.38, (y + 0.05) / 0.55)
-    if (lungL < 1 || lungR < 1) v = 60 + hash(r * 11 + c) * 25
-    if (Math.abs(x) < 0.06 && y > -0.2) v = 200
-    if (Math.hypot(x / 0.18, (y - 0.15) / 0.14) < 1) v = 190
-    // clavicles
-    if (Math.abs(y + 0.55) < 0.03 && Math.abs(x) < 0.55) v = 230
-    return v + (hash(r * 3 + c) - 0.5) * 10
+    // Soft background (air / collimation)
+    let v = 40 + hash(r * 2 + c) * 8
+    const thorax = Math.hypot(x * 0.82, (y + 0.02) * 1.05)
+    if (thorax < 1.02) v = 110 + hash(r * 5 + c * 3) * 12
+
+    // Soft tissue / mediastinum
+    if (Math.hypot(x * 0.95, (y + 0.05) * 1.15) < 0.78) {
+      v = 145 + hash(r + c) * 10
+    }
+
+    // Lungs (darker on XR film = more exposure)
+    const lungL = Math.hypot((x + 0.3) / 0.36, (y + 0.02) / 0.52)
+    const lungR = Math.hypot((x - 0.3) / 0.36, (y + 0.02) / 0.52)
+    if (lungL < 1 || lungR < 1) {
+      v = 55 + hash(r * 11 + c * 7) * 18
+      // subtle vessels
+      const vessel = Math.sin((x + y) * 28) * Math.cos(y * 22)
+      if (vessel > 0.65) v += 18
+    }
+
+    // Heart silhouette
+    if (Math.hypot((x + 0.06) / 0.22, (y - 0.12) / 0.17) < 1) v = 165 + hash(r * 3 + c) * 8
+
+    // Spine / mediastinal stripe
+    if (Math.abs(x) < 0.05 && y > -0.15 && y < 0.65) v = 185 + hash(r) * 12
+
+    // Diaphragm domes
+    const diaphragm =
+      Math.exp(-((y - 0.55 - 0.08 * Math.cos(x * 3)) ** 2) / 0.01) *
+      Math.exp(-(x * x) / 0.55)
+    if (diaphragm > 0.25) v = Math.max(v, 150 + diaphragm * 40)
+
+    // Clavicles
+    if (Math.abs(y + 0.52) < 0.028 && Math.abs(x) < 0.58) v = 210
+
+    // Ribs (curved arcs — smooth, no banding)
+    for (let k = 0; k < 6; k++) {
+      const yy = -0.35 + k * 0.14
+      const rib = Math.abs(y - yy - 0.08 * x * x) < 0.018 && Math.abs(x) > 0.12 && Math.abs(x) < 0.72
+      if (rib) v = Math.min(235, v + 55)
+    }
+
+    return Math.max(0, Math.min(255, v + (hash(r * 3 + c) - 0.5) * 6))
   }
 }
 

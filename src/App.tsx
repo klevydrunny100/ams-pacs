@@ -353,15 +353,16 @@ export default function App() {
   const onImport = async (fileList: FileList | null) => {
     if (!fileList?.length) return
     setStatus(tr('statusImporting', { n: fileList.length }))
-    const loaded = await loadDicomFiles([...fileList])
+    const { studies: loaded, errors } = await loadDicomFiles([...fileList])
     if (!loaded.length) {
-      setStatus(tr('statusNoDicom'))
+      setStatus(errors[0] ? `${tr('statusNoDicom')} — ${errors[0]}` : tr('statusNoDicom'))
       return
     }
     setStudies((prev) => [...loaded, ...prev])
     setSelectedPatient(patientKey(loaded[0]))
     setSelectedStudyId(loaded[0].id)
-    setStatus(tr('statusImported', { n: loaded.length }))
+    const warn = errors.length ? ` (${errors.length} falha${errors.length > 1 ? 's' : ''})` : ''
+    setStatus(`${tr('statusImported', { n: loaded.length })}${warn}`)
   }
 
   const exportView = () => {
@@ -894,7 +895,7 @@ export default function App() {
           <div className="tb-flyout">
             <button
               type="button"
-              className={`tb-menu-btn ${tbMenu === 'layout' || (activeTab && [...primaryLayouts, ...extraLayouts].some((l) => l.id === activeTab.layout)) ? 'on' : ''}`}
+              className={`tb-menu-btn ${tbMenu === 'layout' ? 'on' : ''}`}
               disabled={!activeTab}
               onClick={(e) => {
                 e.stopPropagation()
@@ -1617,7 +1618,7 @@ function SeriesThumb({
   frame,
   wl,
 }: {
-  frame: { rows: number; columns: number; pixels: Float32Array }
+  frame: { rows: number; columns: number; pixels: Float32Array; min?: number; max?: number }
   wl: { width: number; center: number }
 }) {
   const ref = useRef<HTMLCanvasElement>(null)
@@ -1631,13 +1632,16 @@ function SeriesThumb({
     canvas.width = w
     canvas.height = h
     const img = ctx.createImageData(w, h)
-    const yMin = wl.center - wl.width / 2
+    // Prefer frame min/max so thumbs stay visible even with odd DICOM WL tags
+    const min = frame.min ?? wl.center - wl.width / 2
+    const max = frame.max ?? wl.center + wl.width / 2
+    const span = Math.max(1e-3, max - min)
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
         const sx = Math.floor((x / w) * frame.columns)
         const sy = Math.floor((y / h) * frame.rows)
         const v = frame.pixels[sy * frame.columns + sx]
-        let g = ((v - yMin) / wl.width) * 255
+        let g = ((v - min) / span) * 255
         g = Math.max(0, Math.min(255, g))
         const i = (y * w + x) * 4
         img.data[i] = g

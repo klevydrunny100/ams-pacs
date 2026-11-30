@@ -1,11 +1,100 @@
 import { parseDicom } from 'dicom-parser'
 import type { DicomFrame, Modality, Series, Study } from './types'
 
-function tagString(ds: ReturnType<typeof parseDicom>, tag: string, fallback = '') {
+type DicomDataSet = ReturnType<typeof parseDicom>
+type DicomElement = DicomDataSet['elements'][string] & {
+  encapsulatedPixelData?: boolean
+  basicOffsetTable?: number[]
+  fragments?: { offset: number; length: number }[]
+}
+
+const TS = {
+  implicitLE: '1.2.840.10008.1.2',
+  explicitLE: '1.2.840.10008.1.2.1',
+  explicitBE: '1.2.840.10008.1.2.2',
+  jpegBaseline: '1.2.840.10008.1.2.4.50',
+  jpegExtended: '1.2.840.10008.1.2.4.51',
+  jpegLossless: '1.2.840.10008.1.2.4.57',
+  jpegLosslessSv1: '1.2.840.10008.1.2.4.70',
+  rle: '1.2.840.10008.1.2.5',
+} as const
+
+function tagString(ds: DicomDataSet, tag: string, fallback = '') {
   return ds.string(tag)?.trim() || fallback
 }
 
-function decodePixels(ds: ReturnType<typeof parseDicom>, rows: number, cols: number): {
+function transferSyntax(ds: DicomDataSet) {
+  return tagString(ds, 'x00020010', TS.explicitLE)
+}
+
+function isJpegTransfer(ts: string) {
+  return (
+    ts === TS.jpegBaseline ||
+    ts === TS.jpegExtended ||
+    ts === TS.jpegLossless ||
+    ts === TS.jpegLosslessSv1
+  )
+}
+
+function isUncompressed(ts: string) {
+  return ts === TS.implicitLE || ts === TS.explicitLE || ts === TS.explicitBE || ts === ''
+}
+
+function littleEndian(ts: string) {
+  return ts !== TS.explicitBE
+}
+
+async function decodeJpegToPixels(
+  byteArray: Uint8Array,
+  fragments: { offset: number; length: number }[],
+  rows: number,
+  cols: number,
+): Promise<{ pixels: Float32Array; min: number; max: number }> {
+  // First fragment after the basic offset table is usually the JPEG bitstream.
+  const frag = fragments.find((f) => f.length > 100) ?? fragments[0]
+  if (!frag) throw new Error('Fragmentos JPEG em falta')
+
+  const slice = byteArray.subarray(frag.offset, frag.offset + frag.length)
+  const copy = slice.slice()
+  const blob = new Blob([copy], { type: 'image/jpeg' })
+  const bitmap = await createImageBitmap(blob)
+  try {
+    const canvas = document.createElement('canvas')
+    canvas.width = bitmap.width
+    canvas.height = bitmap.height
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })
+    if (!ctx) throw new Error('Canvas indisponível para JPEG')
+    ctx.drawImage(bitmap, 0, 0)
+    const img = ctx.getImageData(0, 0, bitmap.width, bitmap.height)
+    const outRows = rows || bitmap.height
+    const outCols = cols || bitmap.width
+    const pixels = new Float32Array(outRows * outCols)
+    let min = Infinity
+    let max = -Infinity
+    for (let y = 0; y < outRows; y++) {
+      for (let x = 0; x < outCols; x++) {
+        const sy = Math.min(bitmap.height - 1, y)
+        const sx = Math.min(bitmap.width - 1, x)
+        const o = (sy * bitmap.width + sx) * 4
+        // Luminance from RGB JPEG frames
+        const v = 0.2126 * img.data[o] + 0.7152 * img.data[o + 1] + 0.0722 * img.data[o + 2]
+        pixels[y * outCols + x] = v
+        if (v < min) min = v
+        if (v > max) max = v
+      }
+    }
+    return { pixels, min, max }
+  } finally {
+    bitmap.close()
+  }
+}
+
+function decodeUncompressedPixels(
+  ds: DicomDataSet,
+  rows: number,
+  cols: number,
+  ts: string,
+): {
   pixels: Float32Array
   bitsAllocated: number
   pixelRepresentation: number
@@ -15,24 +104,73 @@ function decodePixels(ds: ReturnType<typeof parseDicom>, rows: number, cols: num
   max: number
 } {
   const bitsAllocated = ds.uint16('x00280100') ?? 16
+  const bitsStored = ds.uint16('x00280101') ?? bitsAllocated
   const pixelRepresentation = ds.uint16('x00280103') ?? 0
   const slope = ds.floatString('x00281053') ?? 1
   const intercept = ds.floatString('x00281052') ?? 0
-  const element = ds.elements.x7fe00010
+  const samples = ds.uint16('x00280002') ?? 1
+  const planar = ds.uint16('x00280006') ?? 0
+  const element = ds.elements.x7fe00010 as DicomElement | undefined
   if (!element) {
     throw new Error('Pixel Data (7FE0,0010) não encontrado')
+  }
+  if (element.encapsulatedPixelData || element.fragments?.length) {
+    throw new Error('Pixel data encapsulado (comprimido) — use JPEG Baseline ou DICOM não comprimido')
   }
 
   const count = rows * cols
   const pixels = new Float32Array(count)
   const ba = ds.byteArray
   const offset = element.dataOffset
+  const le = littleEndian(ts)
+  const mask = bitsStored < 16 ? (1 << bitsStored) - 1 : 0xffff
   let min = Infinity
   let max = -Infinity
 
-  if (bitsAllocated === 8) {
+  if (samples > 1) {
+    // RGB / colour — convert to luminance
+    const bpp = bitsAllocated === 8 ? 1 : 2
     for (let i = 0; i < count; i++) {
-      const raw = ba[offset + i]
+      let r: number
+      let g: number
+      let b: number
+      if (bitsAllocated === 8) {
+        if (planar === 0) {
+          const o = offset + i * 3
+          r = ba[o]
+          g = ba[o + 1]
+          b = ba[o + 2]
+        } else {
+          r = ba[offset + i]
+          g = ba[offset + count + i]
+          b = ba[offset + count * 2 + i]
+        }
+      } else {
+        const view = new DataView(ba.buffer, ba.byteOffset + offset)
+        if (planar === 0) {
+          const o = i * 6
+          r = view.getUint16(o, le) & mask
+          g = view.getUint16(o + 2, le) & mask
+          b = view.getUint16(o + 4, le) & mask
+        } else {
+          r = view.getUint16(i * 2, le) & mask
+          g = view.getUint16((count + i) * 2, le) & mask
+          b = view.getUint16((count * 2 + i) * 2, le) & mask
+        }
+      }
+      void bpp
+      const v = 0.2126 * r + 0.7152 * g + 0.0722 * b
+      const scaled = v * slope + intercept
+      pixels[i] = scaled
+      if (scaled < min) min = scaled
+      if (scaled > max) max = scaled
+    }
+  } else if (bitsAllocated <= 8) {
+    for (let i = 0; i < count; i++) {
+      let raw = ba[offset + i] & (bitsStored < 8 ? (1 << bitsStored) - 1 : 0xff)
+      if (pixelRepresentation === 1 && raw & (1 << (bitsStored - 1))) {
+        raw -= 1 << bitsStored
+      }
       const v = raw * slope + intercept
       pixels[i] = v
       if (v < min) min = v
@@ -41,10 +179,15 @@ function decodePixels(ds: ReturnType<typeof parseDicom>, rows: number, cols: num
   } else {
     const view = new DataView(ba.buffer, ba.byteOffset + offset, count * 2)
     for (let i = 0; i < count; i++) {
-      const raw =
-        pixelRepresentation === 1
-          ? view.getInt16(i * 2, true)
-          : view.getUint16(i * 2, true)
+      let raw =
+        pixelRepresentation === 1 ? view.getInt16(i * 2, le) : view.getUint16(i * 2, le)
+      if (pixelRepresentation === 0) raw = raw & mask
+      else if (bitsStored < 16) {
+        // Sign-extend stored bits
+        const signBit = 1 << (bitsStored - 1)
+        raw = raw & mask
+        if (raw & signBit) raw -= 1 << bitsStored
+      }
       const v = raw * slope + intercept
       pixels[i] = v
       if (v < min) min = v
@@ -55,18 +198,18 @@ function decodePixels(ds: ReturnType<typeof parseDicom>, rows: number, cols: num
   return { pixels, bitsAllocated, pixelRepresentation, slope, intercept, min, max }
 }
 
-function parseWindow(ds: ReturnType<typeof parseDicom>, fallbackCenter: number, fallbackWidth: number) {
+function parseWindow(ds: DicomDataSet, fallbackCenter: number, fallbackWidth: number) {
   const wcRaw = tagString(ds, 'x00281050')
   const wwRaw = tagString(ds, 'x00281051')
   const center = wcRaw ? Number(wcRaw.split('\\')[0]) : fallbackCenter
   const width = wwRaw ? Number(wwRaw.split('\\')[0]) : fallbackWidth
   return {
     center: Number.isFinite(center) ? center : fallbackCenter,
-    width: Number.isFinite(width) ? width : fallbackWidth,
+    width: Number.isFinite(width) && width > 0 ? width : fallbackWidth,
   }
 }
 
-function parseSpacing(ds: ReturnType<typeof parseDicom>): [number, number] {
+function parseSpacing(ds: DicomDataSet): [number, number] {
   const ps = tagString(ds, 'x00280030')
   if (ps) {
     const parts = ps.split('\\').map(Number)
@@ -79,7 +222,72 @@ function parseSpacing(ds: ReturnType<typeof parseDicom>): [number, number] {
   return [1, 1]
 }
 
-export async function loadDicomFiles(files: File[]): Promise<Study[]> {
+async function decodeFramePixels(
+  ds: DicomDataSet,
+  rows: number,
+  cols: number,
+): Promise<{
+  pixels: Float32Array
+  bitsAllocated: number
+  pixelRepresentation: number
+  slope: number
+  intercept: number
+  min: number
+  max: number
+  photometricInterpretation: string
+}> {
+  const ts = transferSyntax(ds)
+  const photometric = tagString(ds, 'x00280004', 'MONOCHROME2').toUpperCase()
+  const element = ds.elements.x7fe00010 as DicomElement | undefined
+  if (!element) throw new Error('Pixel Data (7FE0,0010) não encontrado')
+
+  const encapsulated = Boolean(element.encapsulatedPixelData || element.fragments?.length)
+
+  if (encapsulated || isJpegTransfer(ts)) {
+    if (!isJpegTransfer(ts) && ts !== '' && !isUncompressed(ts)) {
+      // Encapsulated but not JPEG we can decode in-browser
+      if (ts === TS.rle) {
+        throw new Error('DICOM RLE comprimido ainda não suportado — exporte sem compressão')
+      }
+      if (ts.includes('1.2.840.10008.1.2.4.8') || ts.includes('1.2.840.10008.1.2.4.9')) {
+        throw new Error('JPEG-LS / JPEG 2000 ainda não suportado — use JPEG Baseline ou sem compressão')
+      }
+    }
+    const fragments = element.fragments
+    if (!fragments?.length) {
+      throw new Error('Pixel data JPEG encapsulado inválido')
+    }
+    // Browser can decode Baseline/Extended; Lossless often fails — try anyway and surface error
+    try {
+      const decoded = await decodeJpegToPixels(ds.byteArray, fragments, rows, cols)
+      return {
+        pixels: decoded.pixels,
+        bitsAllocated: 8,
+        pixelRepresentation: 0,
+        slope: ds.floatString('x00281053') ?? 1,
+        intercept: ds.floatString('x00281052') ?? 0,
+        min: decoded.min,
+        max: decoded.max,
+        photometricInterpretation: photometric,
+      }
+    } catch {
+      throw new Error(
+        'Não foi possível descodificar o JPEG deste DICOM. Guarde/exporte o ficheiro sem compressão (Explicit VR Little Endian).',
+      )
+    }
+  }
+
+  if (!isUncompressed(ts) && !isJpegTransfer(ts)) {
+    throw new Error(
+      `Transfer Syntax não suportada (${ts}). Use DICOM não comprimido ou JPEG Baseline.`,
+    )
+  }
+
+  const decoded = decodeUncompressedPixels(ds, rows, cols, ts)
+  return { ...decoded, photometricInterpretation: photometric }
+}
+
+export async function loadDicomFiles(files: File[]): Promise<{ studies: Study[]; errors: string[] }> {
   const framesByStudy = new Map<
     string,
     {
@@ -87,6 +295,7 @@ export async function loadDicomFiles(files: File[]): Promise<Study[]> {
       seriesMap: Map<string, Series>
     }
   >()
+  const errors: string[] = []
 
   for (const file of files) {
     try {
@@ -94,13 +303,17 @@ export async function loadDicomFiles(files: File[]): Promise<Study[]> {
       const ds = parseDicom(buf)
       const rows = ds.uint16('x00280010')
       const cols = ds.uint16('x00280011')
-      if (!rows || !cols) continue
+      if (!rows || !cols) {
+        errors.push(`${file.name}: rows/columns em falta`)
+        continue
+      }
 
-      const decoded = decodePixels(ds, rows, cols)
+      const decoded = await decodeFramePixels(ds, rows, cols)
+      // Apply rescale already in decode; for JPEG luminance keep as-is
       const wl = parseWindow(
         ds,
         (decoded.min + decoded.max) / 2,
-        Math.max(1, decoded.max - decoded.min),
+        Math.max(1, decoded.max - decoded.min || 1),
       )
 
       const frame: DicomFrame = {
@@ -114,6 +327,7 @@ export async function loadDicomFiles(files: File[]): Promise<Study[]> {
         pixelSpacing: parseSpacing(ds),
         windowCenter: wl.center,
         windowWidth: wl.width,
+        photometricInterpretation: decoded.photometricInterpretation,
         pixels: decoded.pixels,
         min: decoded.min,
         max: decoded.max,
@@ -156,7 +370,9 @@ export async function loadDicomFiles(files: File[]): Promise<Study[]> {
       }
       entry.seriesMap.get(seriesUid)!.frames.push(frame)
     } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err)
       console.warn('Falha ao ler DICOM', file.name, err)
+      errors.push(`${file.name}: ${msg}`)
     }
   }
 
@@ -175,5 +391,5 @@ export async function loadDicomFiles(files: File[]): Promise<Study[]> {
       series,
     })
   }
-  return studies
+  return { studies, errors }
 }

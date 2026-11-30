@@ -52,6 +52,7 @@ export interface DicomFrame {
   pixelSpacing: [number, number]
   windowCenter: number
   windowWidth: number
+  photometricInterpretation?: string
   pixels: Float32Array
   min: number
   max: number
@@ -93,13 +94,14 @@ export const WL_PRESETS: Record<string, WindowLevel> = {
 }
 
 export function defaultViewport(frame?: DicomFrame): ViewportState {
+  const photo = (frame?.photometricInterpretation || 'MONOCHROME2').toUpperCase()
   return {
     scale: 1,
     translation: { x: 0, y: 0 },
     rotation: 0,
     hflip: false,
     vflip: false,
-    invert: false,
+    invert: photo.includes('MONOCHROME1'),
     wl: {
       width: frame?.windowWidth ?? 400,
       center: frame?.windowCenter ?? 40,
