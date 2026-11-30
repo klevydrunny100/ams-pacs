@@ -428,25 +428,31 @@ input {
 }
 
 .toolbar-row {
+  --tb-active: #1e88e5;
+  --tb-active-bg: rgba(30, 136, 229, 0.22);
+  --tb-active-border: rgba(66, 165, 245, 0.75);
   position: relative;
   z-index: 40;
   display: flex;
-  flex-wrap: nowrap;
-  gap: 0.35rem;
-  align-items: stretch;
-  padding: 0.35rem 0.55rem;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  row-gap: 0.45rem;
+  align-items: flex-start;
+  padding: 0.55rem 0.7rem;
   background: linear-gradient(180deg, #1a222c 0%, #121820 100%);
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   flex-shrink: 0;
-  overflow-x: auto;
-  overflow-y: visible;
-  scrollbar-width: thin;
+  overflow: visible;
 }
 
 .toolbar-row.meddream-tb .tb-group {
-  gap: 2px;
-  padding-right: 0.4rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-right: 0.55rem;
   margin-right: 0.15rem;
+  align-items: flex-start;
+  overflow: visible;
 }
 
 .tb-icon-btn {
@@ -454,49 +460,60 @@ input {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  min-width: 52px;
-  min-height: 52px;
-  padding: 0.3rem 0.35rem !important;
-  border-radius: 6px !important;
-  background: transparent !important;
-  border: 1px solid transparent !important;
-  color: #dce3ea !important;
-  font-size: 10px !important;
-  font-weight: 600;
-  line-height: 1.1;
+  gap: 4px;
+  min-width: 64px;
+  min-height: 58px;
+  padding: 0.45rem 0.55rem !important;
+  border-radius: 8px !important;
+  background: #152231 !important;
+  border: 1px solid rgba(148, 180, 210, 0.22) !important;
+  color: #e8eef4 !important;
+  font-size: 11px !important;
+  font-weight: 650;
+  line-height: 1.15;
   white-space: nowrap;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  max-width: none !important;
+  isolation: auto !important;
+  z-index: 2;
+  flex: 0 0 auto !important;
 }
 
 .tb-icon-btn .tb-icon-label {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-  max-width: 64px;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  justify-content: center;
+  gap: 3px;
+  max-width: none;
+  overflow: visible;
+  text-overflow: clip;
+  position: relative;
+  z-index: 2;
+  pointer-events: none;
 }
 
 .tb-icon-btn .tb-mini-caret {
   font-style: normal;
-  font-size: 8px;
-  opacity: 0.75;
+  font-size: 9px;
+  opacity: 0.8;
 }
 
 .tb-icon-btn:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.06) !important;
-  border-color: rgba(255, 255, 255, 0.08) !important;
+  background: #1c2e42 !important;
+  border-color: rgba(66, 165, 245, 0.45) !important;
 }
 
 .tb-icon-btn.on {
-  background: rgba(229, 57, 53, 0.18) !important;
-  border-color: rgba(229, 57, 53, 0.55) !important;
-  color: #fff !important;
+  background: var(--tb-active-bg) !important;
+  border-color: var(--tb-active-border) !important;
+  color: #e3f2fd !important;
+  box-shadow: inset 0 0 0 1px rgba(66, 165, 245, 0.25);
 }
 
 .tb-icon-btn.tb-demo-3d {
-  background: rgba(0, 165, 158, 0.12) !important;
-  border-color: rgba(0, 196, 187, 0.3) !important;
+  background: rgba(30, 136, 229, 0.12) !important;
+  border-color: rgba(66, 165, 245, 0.35) !important;
 }
 
 .tb-group {
@@ -660,10 +677,9 @@ input {
   color: var(--text);
   white-space: nowrap;
   line-height: 1.25;
-  isolation: isolate;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 100%;
+  overflow: visible;
+  text-overflow: clip;
+  max-width: none;
 }
 
 .toolbar-row .tb-menu-btn {
@@ -672,13 +688,13 @@ input {
 
 .toolbar-row button:hover:not(:disabled) {
   background: var(--btn-hover);
-  border-color: rgba(0, 165, 158, 0.35);
+  border-color: rgba(66, 165, 245, 0.4);
 }
 
 .toolbar-row button.on {
-  background: rgba(0, 165, 158, 0.22);
-  border-color: rgba(0, 196, 187, 0.65);
-  color: #b8fffb;
+  background: rgba(30, 136, 229, 0.22);
+  border-color: rgba(66, 165, 245, 0.7);
+  color: #e3f2fd;
 }
 
 .toolbar-row button:disabled {
@@ -1076,8 +1092,8 @@ button.primary {
 }
 
 .viewport.active {
-  border-color: #e53935;
-  box-shadow: inset 0 0 0 1px rgba(229, 57, 53, 0.35);
+  border-color: #1e88e5;
+  box-shadow: inset 0 0 0 1px rgba(66, 165, 245, 0.4);
 }
 
 .viewport-grid.mpr-quad {
@@ -1440,16 +1456,18 @@ button.primary {
     font-size: 14px;
   }
 
-  .toolbar-row {
+  .toolbar-row,
+  .toolbar-row.meddream-tb {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 6px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
     overflow: visible;
-    padding: 0.45rem 0.55rem;
+    padding: 0.55rem 0.6rem 0.65rem;
   }
 
-  /* Flatten groups so every button joins the same 2-column grid */
-  .tb-group {
+  /* Flatten groups so every button joins the same grid */
+  .tb-group,
+  .toolbar-row.meddream-tb .tb-group {
     display: contents;
     border-right: none;
     padding: 0;
@@ -1461,18 +1479,31 @@ button.primary {
   }
 
   .toolbar-row > .tb-group > button,
-  .toolbar-row > .tb-group > .tb-flyout {
+  .toolbar-row > .tb-group > .tb-flyout,
+  .toolbar-row.meddream-tb .tb-icon-btn,
+  .toolbar-row.meddream-tb .tb-flyout {
     width: 100%;
     min-width: 0;
   }
 
-  .toolbar-row button {
+  .toolbar-row button,
+  .tb-icon-btn {
     width: 100%;
-    min-height: 40px;
-    padding: 0.5rem 0.65rem;
-    font-size: 13px;
-    white-space: nowrap;
+    min-height: 56px !important;
+    min-width: 0 !important;
+    padding: 0.45rem 0.35rem !important;
+    font-size: 11px !important;
+    white-space: normal !important;
     justify-content: center;
+    overflow: visible !important;
+  }
+
+  .tb-icon-btn .tb-icon-label {
+    white-space: normal;
+    text-align: center;
+    line-height: 1.15;
+    max-width: 100%;
+    overflow: visible;
   }
 
   .tb-menu-btn {
@@ -1483,8 +1514,10 @@ button.primary {
   }
 
   .tb-menu-btn .tb-label {
-    overflow: hidden;
-    text-overflow: ellipsis;
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+    text-align: center;
   }
 
   .tb-menu-btn .tb-caret {
@@ -1498,19 +1531,24 @@ button.primary {
 
   /* Full-width dropdown under the toolbar so labels never sit behind buttons */
   .tb-flyout {
-    position: static;
+    position: relative;
+    z-index: 5;
+  }
+
+  .tb-flyout:has(.tb-dropdown) {
+    z-index: 230;
   }
 
   .tb-flyout .tb-dropdown,
   .tb-flyout.end .tb-dropdown {
     position: absolute;
-    left: 8px;
-    right: 8px;
+    left: 0;
+    right: 0;
     top: calc(100% + 6px);
     width: auto;
     max-width: none;
     min-width: 0;
-    z-index: 220;
+    z-index: 240;
   }
 
   .empty-logo {
@@ -1577,14 +1615,9 @@ button.primary {
     font-size: 14px;
   }
 
-  .toolbar-row.meddream-tb {
-    flex-wrap: wrap;
-  }
-
   .tb-icon-btn {
     min-width: 0;
     width: 100%;
-    min-height: 48px;
   }
 
   .overlay {
