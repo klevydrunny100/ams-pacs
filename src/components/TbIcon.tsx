@@ -88,67 +88,6 @@ export function TbIcon({ name }: { name: string }) {
           <path d="M4 18 18 4M6 16l-2 2M16 6l2-2M8 18h2M14 18h2" />
         </svg>
       )
-    case 'rotate':
-      return (
-        <svg {...common}>
-          <path d="M20 12a8 8 0 1 1-2.2-5.5" />
-          <path d="M20 4v5h-5" />
-        </svg>
-      )
-    case 'magnifier':
-      return (
-        <svg {...common}>
-          <circle cx="10.5" cy="10.5" r="5.5" />
-          <path d="m15 15 5 5" />
-        </svg>
-      )
-    case 'crosshair':
-      return (
-        <svg {...common}>
-          <circle cx="12" cy="12" r="3" />
-          <path d="M12 3v4M12 17v4M3 12h4M17 12h4" />
-        </svg>
-      )
-    case 'cine':
-      return (
-        <svg {...common}>
-          <rect x="4" y="5" width="16" height="14" rx="2" />
-          <path d="m10 9 6 3-6 3z" fill="currentColor" stroke="none" />
-        </svg>
-      )
-    case 'angle':
-      return (
-        <svg {...common}>
-          <path d="M5 19V6M5 19h14M5 19l10-10" />
-        </svg>
-      )
-    case 'ellipse':
-      return (
-        <svg {...common}>
-          <ellipse cx="12" cy="12" rx="8" ry="5.5" />
-        </svg>
-      )
-    case 'rectangle':
-      return (
-        <svg {...common}>
-          <rect x="5" y="6" width="14" height="12" rx="1" />
-        </svg>
-      )
-    case 'probe':
-      return (
-        <svg {...common}>
-          <path d="M12 4v10" />
-          <circle cx="12" cy="17" r="2.5" />
-          <path d="M8 8h8" />
-        </svg>
-      )
-    case 'annotate':
-      return (
-        <svg {...common}>
-          <path d="M5 19h14" />
-          <path d="m8 15 8-10 3 2-8 10H8z" />
-        </svg>
-      )
     case 'measure':
       return (
         <svg {...common}>

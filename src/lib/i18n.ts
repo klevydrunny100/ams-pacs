@@ -77,7 +77,7 @@ const dict = {
     toolCrosshair: 'Cruz',
     sync: 'Sync',
     reset: 'Reset',
-    invert: 'Inverter',
+    invert: 'Invert',
     flipH: 'Flip H',
     flipV: 'Flip V',
     rotate90: '90°',
