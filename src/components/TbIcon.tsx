@@ -97,6 +97,38 @@ export function TbIcon({ name }: { name: string }) {
           <path d="M4 18 18 4M6 16l-2 2M16 6l2-2M8 18h2M14 18h2" />
         </svg>
       )
+    case 'cobb':
+      return (
+        <svg {...common}>
+          <path d="M4 8h8M12 16h8" />
+          <path d="M7 5v6M17 13v6" />
+          <path d="M10 10c2 1 2 3 0 4" />
+        </svg>
+      )
+    case 'polyline':
+      return (
+        <svg {...common}>
+          <path d="M4 18 9 8l5 6 6-10" />
+          <circle cx="4" cy="18" r="1.5" fill="currentColor" stroke="none" />
+          <circle cx="9" cy="8" r="1.5" fill="currentColor" stroke="none" />
+          <circle cx="14" cy="14" r="1.5" fill="currentColor" stroke="none" />
+          <circle cx="20" cy="4" r="1.5" fill="currentColor" stroke="none" />
+        </svg>
+      )
+    case 'copy':
+      return (
+        <svg {...common}>
+          <rect x="8" y="8" width="11" height="11" rx="1.5" />
+          <path d="M6 16V5.5A1.5 1.5 0 0 1 7.5 4H16" />
+        </svg>
+      )
+    case 'mip':
+      return (
+        <svg {...common}>
+          <rect x="4" y="5" width="16" height="14" rx="1.5" />
+          <path d="M7 15V9l3 4 3-4v6M15 9v6" />
+        </svg>
+      )
     case 'measure':
       return (
         <svg {...common}>

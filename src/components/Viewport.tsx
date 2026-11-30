@@ -2,12 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import {
   angleDeg,
   canvasToImage,
+  cobbAngleDeg,
   distanceMm,
   drawMeasurements,
   ellipseAreaMm2,
-  meanHuInRect,
+  polylineLengthMm,
   rectAreaMm2,
   renderFrame,
+  roiStatsInRect,
   sampleHu,
 } from '../lib/render'
 import type { DicomFrame, Measurement, Tool, ViewportState } from '../lib/types'
@@ -78,6 +80,8 @@ export function Viewport({
   const annotatePrompt = labels?.annotatePrompt ?? 'Annotation text:'
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const draftRef = useRef<Measurement | null>(null)
+  /** Live cursor point for rubber-band preview (not yet committed). */
+  const hoverRef = useRef<{ x: number; y: number } | null>(null)
   const dragRef = useRef<{
     mode: 'wl' | 'zoom' | 'pan' | 'rotate' | 'roi'
     x: number
@@ -97,7 +101,11 @@ export function Viewport({
     const canvas = canvasRef.current
     if (!canvas) return
     renderFrame(canvas, frame, viewport)
-    drawMeasurements(canvas, frame, viewport, measurements, draftRef.current)
+    const draft = draftRef.current
+    const hover = hoverRef.current
+    const paintedDraft =
+      draft && hover ? { ...draft, points: [...draft.points, hover] } : draft
+    drawMeasurements(canvas, frame, viewport, measurements, paintedDraft)
 
     if (crosshair || tool === 'crosshair' || refLines) {
       const ctx = canvas.getContext('2d')
@@ -263,17 +271,35 @@ export function Viewport({
     if (!start) return
     if (Math.hypot(end.x - start.x, end.y - start.y) < 3) return
     const area = type === 'ellipse' ? ellipseAreaMm2(frame, start, end) : rectAreaMm2(frame, start, end)
-    const mean = meanHuInRect(frame, start, end)
+    const stats = roiStatsInRect(frame, start, end)
     onMeasurementsChange([
       ...measurements,
       {
         id: crypto.randomUUID(),
         type,
         points: [start, end],
-        value: `${area.toFixed(1)} mm² · μ ${mean.toFixed(0)} HU`,
+        value: `${area.toFixed(1)} mm² · μ ${stats.mean.toFixed(0)} ± ${stats.sd.toFixed(0)} · [${stats.min.toFixed(0)}–${stats.max.toFixed(0)}] HU`,
       },
     ])
     draftRef.current = null
+  }
+
+  const finishPolyline = () => {
+    const draft = draftRef.current
+    if (!draft || draft.type !== 'polyline' || draft.points.length < 2) {
+      draftRef.current = null
+      hoverRef.current = null
+      paint()
+      return
+    }
+    const value = `${polylineLengthMm(frame, draft.points).toFixed(1)} mm`
+    onMeasurementsChange([
+      ...measurements,
+      { id: draft.id, type: 'polyline', points: draft.points, value },
+    ])
+    draftRef.current = null
+    hoverRef.current = null
+    paint()
   }
 
   const onPointerDown = (e: React.PointerEvent) => {
@@ -342,16 +368,23 @@ export function Viewport({
       return
     }
 
-    if (tool === 'length' || tool === 'angle') {
+    if (tool === 'length' || tool === 'angle' || tool === 'cobb' || tool === 'polyline') {
       const img = canvasToImage(canvas, frame, viewport, e.clientX, e.clientY)
       if (!img) return
+      // Double-click finishes polyline
+      if (tool === 'polyline' && e.detail >= 2) {
+        finishPolyline()
+        return
+      }
       const draft = draftRef.current
       if (!draft || draft.type !== tool) {
         draftRef.current = { id: crypto.randomUUID(), type: tool, points: [img] }
+        hoverRef.current = null
         paint()
         return
       }
       const points = [...draft.points, img]
+      hoverRef.current = null
       if (tool === 'length' && points.length >= 2) {
         const value = `${distanceMm(frame, points[0], points[1]).toFixed(1)} mm`
         onMeasurementsChange([
@@ -374,6 +407,30 @@ export function Viewport({
           { id: draft.id, type: 'angle', points: points.slice(0, 3), value },
         ])
         draftRef.current = null
+        paint()
+        return
+      }
+      if (tool === 'cobb') {
+        if (points.length < 4) {
+          draftRef.current = { ...draft, points }
+          paint()
+          return
+        }
+        const value = `Cobb ${cobbAngleDeg(points[0], points[1], points[2], points[3]).toFixed(1)}°`
+        onMeasurementsChange([
+          ...measurements,
+          { id: draft.id, type: 'cobb', points: points.slice(0, 4), value },
+        ])
+        draftRef.current = null
+        paint()
+        return
+      }
+      if (tool === 'polyline') {
+        draftRef.current = {
+          ...draft,
+          points,
+          value: `${polylineLengthMm(frame, points).toFixed(1)} mm`,
+        }
         paint()
         return
       }
@@ -410,13 +467,20 @@ export function Viewport({
       onCrosshair?.(img)
     }
 
-    if (draftRef.current && (tool === 'length' || tool === 'angle')) {
+    if (
+      draftRef.current &&
+      (tool === 'length' || tool === 'angle' || tool === 'cobb' || tool === 'polyline')
+    ) {
       const img = canvasToImage(canvas, frame, viewport, e.clientX, e.clientY)
       if (img) {
+        hoverRef.current = img
         const d = draftRef.current
-        draftRef.current = {
-          ...d,
-          points: [...d.points.slice(0, Math.max(1, d.points.length)), img],
+        if (tool === 'polyline') {
+          const preview = [...d.points, img]
+          draftRef.current = {
+            ...d,
+            value: `${polylineLengthMm(frame, preview).toFixed(1)} mm`,
+          }
         }
         paint()
       }
@@ -491,6 +555,22 @@ export function Viewport({
     onScrollFrame(e.deltaY > 0 ? 1 : -1)
   }
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!active) return
+      if (tool === 'polyline' && (e.key === 'Enter' || e.key === 'Escape')) {
+        e.preventDefault()
+        if (e.key === 'Enter') finishPolyline()
+        else {
+          draftRef.current = null
+          paint()
+        }
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
+
   return (
     <div className={`viewport ${active ? 'active' : ''}`} onMouseDown={onActivate}>
       <canvas
@@ -504,6 +584,11 @@ export function Viewport({
           if (tool === 'magnifier') setLoupe(null)
         }}
         onWheel={onWheel}
+        onDoubleClick={(e) => {
+          if (tool !== 'polyline') return
+          e.preventDefault()
+          finishPolyline()
+        }}
         onContextMenu={(e) => e.preventDefault()}
       />
       {showAnnotations && (

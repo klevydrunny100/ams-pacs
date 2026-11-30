@@ -33,6 +33,7 @@ import {
   defaultViewport,
   type LayoutId,
   type Measurement,
+  type MprProjection,
   type Series,
   type Study,
   type Tool,
@@ -117,6 +118,8 @@ export default function App() {
   const [mprVolume, setMprVolume] = useState<MprVolume | null>(null)
   const [mprPlane, setMprPlane] = useState<MprPlane>('axial')
   const [mprIndices, setMprIndices] = useState({ axial: 0, sagittal: 0, coronal: 0 })
+  const [mprProjection, setMprProjection] = useState<MprProjection>('thin')
+  const [mprSlabHalf, setMprSlabHalf] = useState(2)
   const fileRef = useRef<HTMLInputElement>(null)
 
   const tr = (key: MsgKey, vars?: Record<string, string | number>) => t(lang, key, vars)
@@ -661,6 +664,35 @@ export default function App() {
     a.click()
   }
 
+  const copyViewport = async () => {
+    const canvas = document.querySelector('.viewport.active canvas') as HTMLCanvasElement | null
+    if (!canvas) {
+      setStatus(tr('shareNeedView'))
+      return
+    }
+    try {
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob((b) => resolve(b), 'image/png'),
+      )
+      if (!blob) throw new Error('blob')
+      if (navigator.clipboard && 'ClipboardItem' in window) {
+        await navigator.clipboard.write([
+          new ClipboardItem({ 'image/png': blob }),
+        ])
+        setStatus(tr('copyViewportOk'))
+        return
+      }
+      throw new Error('clipboard')
+    } catch {
+      try {
+        exportView()
+        setStatus(tr('copyViewportFail'))
+      } catch {
+        setStatus(tr('copyViewportFail'))
+      }
+    }
+  }
+
   const exportPdf = async () => {
     const ctx = getShareContext()
     if (!ctx) {
@@ -682,6 +714,13 @@ export default function App() {
 
   const activePane = activeTab?.panes[activeTab.activePane]
   const activeSeries = activeStudy?.series.find((s) => s.id === activePane?.seriesId)
+
+  const undoLastMeasure = () => {
+    if (!activeTab || !activePane?.measurements.length) return
+    updatePane(activeTab.activePane, {
+      measurements: activePane.measurements.slice(0, -1),
+    })
+  }
 
   const getShareContext = () => {
     const canvas = document.querySelector('.viewport.active canvas') as HTMLCanvasElement | null
@@ -734,6 +773,8 @@ export default function App() {
     { id: 'rotate', label: tr('toolRotate'), key: 'R' },
     { id: 'length', label: tr('toolLength'), key: 'M' },
     { id: 'angle', label: tr('toolAngle'), key: 'A' },
+    { id: 'cobb', label: tr('toolCobb'), key: 'O' },
+    { id: 'polyline', label: tr('toolPolyline'), key: 'Y' },
     { id: 'ellipse', label: tr('toolEllipse'), key: 'E' },
     { id: 'rectangle', label: tr('toolRectangle'), key: 'B' },
     { id: 'probe', label: tr('toolProbe'), key: 'P' },
@@ -748,11 +789,15 @@ export default function App() {
     .map((id) => mouseTools.find((t) => t.id === id))
     .filter((t): t is (typeof mouseTools)[number] => Boolean(t))
   const measureTools = mouseTools.filter((t) =>
-    ['angle', 'ellipse', 'rectangle', 'probe', 'annotate'].includes(t.id),
+    ['angle', 'cobb', 'polyline', 'ellipse', 'rectangle', 'probe', 'annotate'].includes(t.id),
   )
   const moreTools = mouseTools.filter((t) =>
     ['rotate', 'magnifier', 'crosshair', 'cine'].includes(t.id),
   )
+  const mprExtractOpts = {
+    projection: mprProjection,
+    slabHalf: mprProjection === 'thin' ? 0 : mprSlabHalf,
+  }
   const primaryLayouts = LAYOUTS.filter((l) => ['1x1', '1x2', '2x2'].includes(l.id))
   const extraLayouts = LAYOUTS.filter((l) => ['1x3', '2x3'].includes(l.id))
 
@@ -768,7 +813,12 @@ export default function App() {
     activeSeries && activePane
       ? buildHistogram(
           activePane.mprPlane && mprVolume
-            ? extractPlane(mprVolume, activePane.mprPlane, activePane.frameIndex)
+            ? extractPlane(
+                mprVolume,
+                activePane.mprPlane,
+                activePane.frameIndex,
+                mprExtractOpts,
+              )
             : activeSeries.frames[activePane.frameIndex] || activeSeries.frames[0],
         )
       : null
@@ -784,9 +834,26 @@ export default function App() {
         r: 'rotate',
         m: 'length',
         a: 'angle',
+        o: 'cobb',
+        y: 'polyline',
+        e: 'ellipse',
+        b: 'rectangle',
         p: 'probe',
         g: 'annotate',
+        l: 'magnifier',
+        x: 'crosshair',
         c: 'cine',
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c' && !e.shiftKey) {
+        // Prefer copy viewport over tool 'c' when Ctrl/Cmd held
+        e.preventDefault()
+        void copyViewport()
+        return
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault()
+        undoLastMeasure()
+        return
       }
       const nextTool = map[e.key.toLowerCase()]
       if (nextTool) {
@@ -855,6 +922,7 @@ export default function App() {
                 { label: tr('importDicom'), action: () => fileRef.current?.click() },
                 { label: tr('exportPng'), action: exportView },
                 { label: tr('exportPdf'), action: exportPdf },
+                { label: tr('copyViewport'), action: () => void copyViewport() },
                 { label: tr('reportCreate'), action: openReport },
               ],
             },
@@ -1059,6 +1127,14 @@ export default function App() {
             disabled={!activeTab}
             onClick={exportPdf}
           />
+          <IconBtn
+            icon="copy"
+            label={tr('copyViewport')}
+            title={tr('copyViewport')}
+            disabled={!activeTab}
+            className="tb-phone-hide"
+            onClick={() => void copyViewport()}
+          />
           <label className="tb-anon-toggle" title={tr('shareAnon')}>
             <input
               type="checkbox"
@@ -1118,6 +1194,15 @@ export default function App() {
                     {t.label} <kbd>{t.key}</kbd>
                   </button>
                 ))}
+                <button
+                  disabled={!activePane?.measurements.length}
+                  onClick={() => {
+                    undoLastMeasure()
+                    setTbMenu(null)
+                  }}
+                >
+                  {tr('undoMeasure')}
+                </button>
                 <button
                   disabled={!activePane}
                   onClick={() => {
@@ -1622,26 +1707,60 @@ export default function App() {
           ) : (
             <div className="viewer-body">
               <div className="viewer-main">
-              {mprVolume && (activeTab.layout === '1x1' || phoneUi) && (
+              {mprVolume && (
                 <div className="mpr-plane-bar" role="tablist" aria-label="MPR">
+                  {(activeTab.layout === '1x1' || phoneUi) &&
+                    (
+                      [
+                        ['axial', tr('planeAxial')],
+                        ['sagittal', tr('planeSagittal')],
+                        ['coronal', tr('planeCoronal')],
+                      ] as const
+                    ).map(([id, label]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        role="tab"
+                        aria-selected={mprPlane === id}
+                        className={mprPlane === id ? 'on' : ''}
+                        onClick={() => switchMprPlane(id)}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  <span className="mpr-proj-label" title={tr('mprProjection')}>
+                    {tr('mprProjection')}
+                  </span>
                   {(
                     [
-                      ['axial', tr('planeAxial')],
-                      ['sagittal', tr('planeSagittal')],
-                      ['coronal', tr('planeCoronal')],
+                      ['thin', tr('mprThin')],
+                      ['mip', tr('mprMip')],
+                      ['minip', tr('mprMinip')],
+                      ['avg', tr('mprAvg')],
                     ] as const
                   ).map(([id, label]) => (
                     <button
                       key={id}
                       type="button"
-                      role="tab"
-                      aria-selected={mprPlane === id}
-                      className={mprPlane === id ? 'on' : ''}
-                      onClick={() => switchMprPlane(id)}
+                      className={mprProjection === id ? 'on' : ''}
+                      onClick={() => setMprProjection(id)}
                     >
                       {label}
                     </button>
                   ))}
+                  {mprProjection !== 'thin' && (
+                    <label className="mpr-slab" title={tr('mprSlab')}>
+                      {tr('mprSlab')}
+                      <input
+                        type="range"
+                        min={1}
+                        max={12}
+                        value={mprSlabHalf}
+                        onChange={(e) => setMprSlabHalf(Number(e.target.value))}
+                      />
+                      <span>{mprSlabHalf * 2 + 1}</span>
+                    </label>
+                  )}
                   <button type="button" className="mpr-exit" onClick={exitMpr}>
                     {tr('mprExit')}
                   </button>
@@ -1685,7 +1804,7 @@ export default function App() {
                     mprVolume &&
                     mprVolume.sourceSeriesId === series.id
                   const frame = mprReady
-                    ? extractPlane(mprVolume, pane.mprPlane!, pane.frameIndex)
+                    ? extractPlane(mprVolume, pane.mprPlane!, pane.frameIndex, mprExtractOpts)
                     : series.frames[pane.frameIndex]
                   if (!frame) return <div key={index} className="viewport empty" />
                   const totalFrames = mprReady
@@ -1787,6 +1906,8 @@ export default function App() {
                           { id: 'zoom', label: tr('ctxZoom') },
                           { id: 'length', label: tr('ctxLength') },
                           { id: 'angle', label: tr('ctxAngle') },
+                          { id: 'cobb', label: tr('toolCobb') },
+                          { id: 'polyline', label: tr('toolPolyline') },
                           { id: 'ellipse', label: tr('toolEllipse') },
                           { id: 'rectangle', label: tr('toolRectangle') },
                           { id: 'probe', label: tr('ctxProbe') },

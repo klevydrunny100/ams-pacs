@@ -163,19 +163,78 @@ export function meanHuInRect(
   a: { x: number; y: number },
   b: { x: number; y: number },
 ) {
+  const stats = roiStatsInRect(frame, a, b)
+  return stats.mean
+}
+
+/** MedDream-like ROI stats: mean, SD, min, max, sum */
+export function roiStatsInRect(
+  frame: DicomFrame,
+  a: { x: number; y: number },
+  b: { x: number; y: number },
+) {
   const x0 = Math.max(0, Math.floor(Math.min(a.x, b.x)))
   const x1 = Math.min(frame.columns - 1, Math.ceil(Math.max(a.x, b.x)))
   const y0 = Math.max(0, Math.floor(Math.min(a.y, b.y)))
   const y1 = Math.min(frame.rows - 1, Math.ceil(Math.max(a.y, b.y)))
   let sum = 0
   let n = 0
+  let min = Infinity
+  let max = -Infinity
   for (let y = y0; y <= y1; y++) {
     for (let x = x0; x <= x1; x++) {
-      sum += frame.pixels[y * frame.columns + x]
+      const v = frame.pixels[y * frame.columns + x]
+      sum += v
       n++
+      if (v < min) min = v
+      if (v > max) max = v
     }
   }
-  return n ? sum / n : 0
+  const mean = n ? sum / n : 0
+  let varSum = 0
+  if (n > 1) {
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const d = frame.pixels[y * frame.columns + x] - mean
+        varSum += d * d
+      }
+    }
+  }
+  const sd = n > 1 ? Math.sqrt(varSum / (n - 1)) : 0
+  return {
+    mean,
+    sd,
+    min: n ? min : 0,
+    max: n ? max : 0,
+    sum,
+    n,
+  }
+}
+
+/** Angle between two line segments (Cobb). Points: A-B and C-D. */
+export function cobbAngleDeg(
+  a: { x: number; y: number },
+  b: { x: number; y: number },
+  c: { x: number; y: number },
+  d: { x: number; y: number },
+) {
+  const v1x = b.x - a.x
+  const v1y = b.y - a.y
+  const v2x = d.x - c.x
+  const v2y = d.y - c.y
+  const n = Math.hypot(v1x, v1y) * Math.hypot(v2x, v2y)
+  if (n === 0) return 0
+  let deg = (Math.acos(Math.min(1, Math.max(-1, (v1x * v2x + v1y * v2y) / n))) * 180) / Math.PI
+  if (deg > 90) deg = 180 - deg
+  return deg
+}
+
+export function polylineLengthMm(frame: DicomFrame, points: { x: number; y: number }[]) {
+  let total = 0
+  for (let i = 1; i < points.length; i++) {
+    total += distanceMm(frame, points[i - 1], points[i])
+  }
+  return total
 }
 
 export function buildHistogram(frame: DicomFrame, bins = 64) {
@@ -264,6 +323,50 @@ export function drawMeasurements(
         ctx.fill()
       })
       if (m.value && pts[1]) ctx.fillText(m.value, pts[1].x + 8 * dpr, pts[1].y - 8 * dpr)
+    }
+    if (m.type === 'cobb' && m.points.length >= 2) {
+      const pts = m.points.map(toCanvas)
+      // first line
+      if (pts[0] && pts[1]) {
+        ctx.beginPath()
+        ctx.moveTo(pts[0].x, pts[0].y)
+        ctx.lineTo(pts[1].x, pts[1].y)
+        ctx.stroke()
+      }
+      // second line
+      if (pts[2]) {
+        ctx.beginPath()
+        ctx.moveTo(pts[2].x, pts[2].y)
+        ctx.lineTo((pts[3] || pts[2]).x, (pts[3] || pts[2]).y)
+        ctx.stroke()
+      }
+      pts.forEach((p) => {
+        ctx.beginPath()
+        ctx.arc(p.x, p.y, 3 * dpr, 0, Math.PI * 2)
+        ctx.fill()
+      })
+      if (m.value && pts[1]) {
+        const mid = pts[3]
+          ? { x: (pts[1].x + pts[2].x) / 2, y: (pts[1].y + pts[2].y) / 2 }
+          : pts[1]
+        ctx.fillText(m.value, mid.x + 8 * dpr, mid.y - 8 * dpr)
+      }
+    }
+    if (m.type === 'polyline' && m.points.length >= 1) {
+      const pts = m.points.map(toCanvas)
+      ctx.beginPath()
+      ctx.moveTo(pts[0].x, pts[0].y)
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y)
+      ctx.stroke()
+      pts.forEach((p) => {
+        ctx.beginPath()
+        ctx.arc(p.x, p.y, 3 * dpr, 0, Math.PI * 2)
+        ctx.fill()
+      })
+      if (m.value && pts.length) {
+        const last = pts[pts.length - 1]
+        ctx.fillText(m.value, last.x + 8 * dpr, last.y - 8 * dpr)
+      }
     }
     if (m.type === 'text' && m.points[0] && m.text) {
       const p = toCanvas(m.points[0])

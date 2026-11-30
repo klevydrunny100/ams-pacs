@@ -1097,6 +1097,38 @@ button.primary {
   font-weight: 500;
 }
 
+.mpr-plane-bar .mpr-proj-label {
+  align-self: center;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  margin-left: 4px;
+  white-space: nowrap;
+}
+
+.mpr-plane-bar .mpr-slab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 8px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.mpr-plane-bar .mpr-slab input[type='range'] {
+  width: 88px;
+  accent-color: var(--teal, #00c4bb);
+}
+
+.mpr-plane-bar .mpr-slab span {
+  min-width: 1.5em;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
 .toolbar-row .tb-demo-3d {
   background: var(--teal-dim);
   border-color: rgba(0, 196, 187, 0.45);

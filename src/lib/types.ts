@@ -8,6 +8,8 @@ export type Tool =
   | 'probe'
   | 'length'
   | 'angle'
+  | 'cobb'
+  | 'polyline'
   | 'ellipse'
   | 'rectangle'
   | 'annotate'
@@ -15,6 +17,9 @@ export type Tool =
   | 'scroll'
   | 'magnifier'
   | 'crosshair'
+
+/** MedDream-style MPR projection through a slab */
+export type MprProjection = 'thin' | 'mip' | 'minip' | 'avg'
 
 export type LayoutId = '1x1' | '1x2' | '2x2' | '1x3' | '2x3'
 
@@ -35,7 +40,7 @@ export interface ViewportState {
 
 export interface Measurement {
   id: string
-  type: 'length' | 'angle' | 'probe' | 'text' | 'ellipse' | 'rectangle'
+  type: 'length' | 'angle' | 'cobb' | 'polyline' | 'probe' | 'text' | 'ellipse' | 'rectangle'
   points: { x: number; y: number }[]
   value?: string
   text?: string

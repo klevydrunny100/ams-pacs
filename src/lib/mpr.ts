@@ -1,6 +1,8 @@
-import type { DicomFrame, Series, Study } from './types'
+import type { DicomFrame, MprProjection, Series, Study } from './types'
 
 export type MprPlane = 'axial' | 'sagittal' | 'coronal'
+
+export type { MprProjection }
 
 export interface MprVolume {
   sourceSeriesId: string
@@ -204,53 +206,111 @@ function sample(vol: MprVolume, x: number, y: number, z: number) {
   return a * (1 - t) + b * t
 }
 
+function projectSamples(values: number[], mode: MprProjection) {
+  if (!values.length) return 0
+  if (mode === 'mip') return Math.max(...values)
+  if (mode === 'minip') return Math.min(...values)
+  if (mode === 'avg') {
+    let s = 0
+    for (const v of values) s += v
+    return s / values.length
+  }
+  return values[Math.floor(values.length / 2)]
+}
+
+export interface ExtractPlaneOpts {
+  /** MedDream-style projection through slab (default thin = single slice). */
+  projection?: MprProjection
+  /** Half-thickness in slices (0 = thin). Full slab = 2*slabHalf+1. */
+  slabHalf?: number
+}
+
 /** Extract one MPR plane as a DicomFrame (isotropic resampling). */
-export function extractPlane(vol: MprVolume, plane: MprPlane, index: number): DicomFrame {
+export function extractPlane(
+  vol: MprVolume,
+  plane: MprPlane,
+  index: number,
+  opts: ExtractPlaneOpts = {},
+): DicomFrame {
+  const projection = opts.projection || 'thin'
+  const slabHalf = Math.max(0, Math.floor(opts.slabHalf ?? 0))
+  const useSlab = projection !== 'thin' && slabHalf > 0
+
   let outRows: number
   let outCols: number
   let spacing: [number, number]
   let pixels: Float32Array
 
   if (plane === 'axial') {
-    const z = Math.max(0, Math.min(vol.depth - 1, index))
+    const zCenter = Math.max(0, Math.min(vol.depth - 1, index))
     outRows = vol.rows
     outCols = vol.cols
     spacing = [vol.spacing[0], vol.spacing[1]]
     pixels = new Float32Array(outRows * outCols)
-    const base = z * vol.rows * vol.cols
-    pixels.set(vol.data.subarray(base, base + outRows * outCols))
+    if (!useSlab) {
+      const base = zCenter * vol.rows * vol.cols
+      pixels.set(vol.data.subarray(base, base + outRows * outCols))
+    } else {
+      const z0 = Math.max(0, zCenter - slabHalf)
+      const z1 = Math.min(vol.depth - 1, zCenter + slabHalf)
+      for (let y = 0; y < outRows; y++) {
+        for (let x = 0; x < outCols; x++) {
+          const samples: number[] = []
+          for (let z = z0; z <= z1; z++) {
+            samples.push(vol.data[z * vol.rows * vol.cols + y * vol.cols + x])
+          }
+          pixels[y * outCols + x] = projectSamples(samples, projection)
+        }
+      }
+    }
   } else if (plane === 'sagittal') {
     // X fixed; Y vertical; Z along columns — resample to square pixels
-    const x = Math.max(0, Math.min(vol.cols - 1, index))
+    const xCenter = Math.max(0, Math.min(vol.cols - 1, index))
     const pix = vol.spacing[0] || 1
     outRows = vol.rows
     outCols = Math.max(1, Math.round((vol.depth * vol.spacing[2]) / pix))
     spacing = [pix, pix]
     pixels = new Float32Array(outRows * outCols)
+    const x0 = useSlab ? Math.max(0, xCenter - slabHalf) : xCenter
+    const x1 = useSlab ? Math.min(vol.cols - 1, xCenter + slabHalf) : xCenter
     for (let y = 0; y < outRows; y++) {
       for (let c = 0; c < outCols; c++) {
         const z = outCols <= 1 ? 0 : (c / (outCols - 1)) * (vol.depth - 1)
-        pixels[y * outCols + c] = sample(vol, x, y, z)
+        if (!useSlab) {
+          pixels[y * outCols + c] = sample(vol, xCenter, y, z)
+        } else {
+          const samples: number[] = []
+          for (let x = x0; x <= x1; x++) samples.push(sample(vol, x, y, z))
+          pixels[y * outCols + c] = projectSamples(samples, projection)
+        }
       }
     }
   } else {
     // Coronal: Y fixed; X horizontal; Z vertical (superior up)
-    const y = Math.max(0, Math.min(vol.rows - 1, index))
+    const yCenter = Math.max(0, Math.min(vol.rows - 1, index))
     const pix = vol.spacing[1] || 1
     outRows = Math.max(1, Math.round((vol.depth * vol.spacing[2]) / pix))
     outCols = vol.cols
     spacing = [pix, pix]
     pixels = new Float32Array(outRows * outCols)
+    const y0 = useSlab ? Math.max(0, yCenter - slabHalf) : yCenter
+    const y1 = useSlab ? Math.min(vol.rows - 1, yCenter + slabHalf) : yCenter
     for (let r = 0; r < outRows; r++) {
       const z = outRows <= 1 ? 0 : (1 - r / (outRows - 1)) * (vol.depth - 1)
       for (let x = 0; x < outCols; x++) {
-        pixels[r * outCols + x] = sample(vol, x, y, z)
+        if (!useSlab) {
+          pixels[r * outCols + x] = sample(vol, x, yCenter, z)
+        } else {
+          const samples: number[] = []
+          for (let y = y0; y <= y1; y++) samples.push(sample(vol, x, y, z))
+          pixels[r * outCols + x] = projectSamples(samples, projection)
+        }
       }
     }
   }
 
   return {
-    id: `mpr-${plane}-${index}`,
+    id: `mpr-${plane}-${index}-${projection}-${slabHalf}`,
     rows: outRows,
     columns: outCols,
     bitsAllocated: 16,
