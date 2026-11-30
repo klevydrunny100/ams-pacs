@@ -56,21 +56,36 @@ export function composeShareCanvas(
   return out
 }
 
+function openExternal(url: string) {
+  // Do NOT pass "noopener" in the features string — many browsers then return
+  // null from window.open even when the tab opened, which falsely triggered
+  // same-tab navigation and left the PACS page stuck on WhatsApp/Gmail.
+  const win = window.open(url, '_blank')
+  if (win) {
+    try {
+      win.opener = null
+    } catch {
+      /* ignore */
+    }
+    return true
+  }
+  return false
+}
+
 export function openWhatsApp(text: string) {
   const url = `https://wa.me/?text=${encodeURIComponent(text)}`
-  const win = window.open(url, '_blank', 'noopener,noreferrer')
-  if (!win) {
-    // Popup blocked — navigate same tab as last resort
-    window.location.href = url
+  if (!openExternal(url)) {
+    // Popup blocked only — last resort
+    window.location.assign(url)
   }
 }
 
 export function openGmail(subject: string, body: string) {
   const url = `https://mail.google.com/mail/?view=cm&fs=1&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
-  const win = window.open(url, '_blank', 'noopener,noreferrer')
-  if (!win) {
-    // Fallback mailto (no attachment, but opens mail app)
-    window.location.href = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
+  if (!openExternal(url)) {
+    window.location.assign(
+      `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`,
+    )
   }
 }
 
