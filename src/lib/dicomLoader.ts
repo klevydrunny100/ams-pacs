@@ -566,5 +566,73 @@ export async function loadDicomFiles(files: File[]): Promise<{ studies: Study[];
       series,
     })
   }
-  return { studies, errors }
+
+  // Anonymized batches often give EVERY file a unique Study UID → N studies × 1 frame.
+  // Collapse those into real stacks so MPR works on imports, not only on the demo.
+  return { studies: mergeFragmentedImportStudies(studies, importBatchId), errors }
+}
+
+/**
+ * Merge studies from one import that are clearly fragments of the same stack
+ * (unique Study UIDs per file is common after anonymization).
+ */
+function mergeFragmentedImportStudies(studies: Study[], batchId: string): Study[] {
+  if (studies.length <= 1) return studies
+
+  type FrameRef = { frame: DicomFrame; from: Study; series: Series }
+  const buckets = new Map<string, FrameRef[]>()
+
+  for (const study of studies) {
+    for (const series of study.series) {
+      for (const frame of series.frames) {
+        const key = `${series.modality}|${frame.rows}x${frame.columns}`
+        const list = buckets.get(key) || []
+        list.push({ frame, from: study, series })
+        buckets.set(key, list)
+      }
+    }
+  }
+
+  const used = new Set<string>()
+  const out: Study[] = []
+
+  for (const [key, refs] of buckets) {
+    // Only collapse when the batch produced many tiny studies/series
+    const uniqueStudies = new Set(refs.map((r) => r.from.id))
+    const allTiny = refs.every((r) => r.series.frames.length <= 2)
+    if (uniqueStudies.size >= 2 && refs.length >= 2 && allTiny) {
+      const seed = refs[0].from
+      const seedSeries = refs[0].series
+      const frames = sortFrames(refs.map((r) => r.frame))
+      const mergedId = `batch-${batchId}-${key.replace(/\|/g, '-')}`
+      out.push({
+        ...seed,
+        id: mergedId,
+        studyDescription:
+          seed.studyDescription && !seed.studyDescription.includes('.')
+            ? seed.studyDescription
+            : `${seed.modality} stack (${frames.length} cortes)`,
+        modality: seedSeries.modality,
+        source: 'local',
+        series: [
+          {
+            id: `${mergedId}-ser`,
+            seriesNumber: seedSeries.seriesNumber || 1,
+            seriesDescription:
+              seedSeries.seriesDescription || `Série ${seedSeries.seriesNumber || 1}`,
+            modality: seedSeries.modality,
+            frames,
+          },
+        ],
+      })
+      for (const r of refs) used.add(r.from.id)
+      continue
+    }
+  }
+
+  for (const study of studies) {
+    if (!used.has(study.id)) out.push(study)
+  }
+
+  return out
 }

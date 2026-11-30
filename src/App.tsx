@@ -27,6 +27,7 @@ import {
   extractPlane,
   findMprCapable,
   planeCount,
+  resolveMprAcrossStudies,
   resolveMprSeries,
   type MprPlane,
   type MprVolume,
@@ -444,9 +445,33 @@ export default function App() {
     if (activeStudy) {
       const host = activeSeries || activeStudy.series[0]
       if (host) {
-        const source = resolveMprSeries(activeStudy, host)
+        const source =
+          resolveMprSeries(activeStudy, host) ||
+          resolveMprAcrossStudies(studies, activeStudy, host)
         if (source && source.frames.length >= 2) {
-          launchMpr(activeStudy, host, source, activeTabId)
+          // Persist a usable multi-frame series on the open study so the UI
+          // shows "N cortes" instead of staying stuck on 1/1 after anonymized imports
+          if (source.frames.length > (host.frames.length || 0)) {
+            setStudies((prev) =>
+              prev.map((st) => {
+                if (st.id !== activeStudy.id) return st
+                const others = st.series.filter((s) => s.id !== host.id)
+                return {
+                  ...st,
+                  series: [
+                    { ...host, id: host.id, frames: source.frames },
+                    ...others,
+                  ],
+                }
+              }),
+            )
+          }
+          launchMpr(
+            activeStudy,
+            { ...host, frames: source.frames },
+            source,
+            activeTabId,
+          )
           return
         }
       }
@@ -455,7 +480,17 @@ export default function App() {
         launchMpr(inStudy.study, inStudy.hostSeries, inStudy.volumeSeries, activeTabId)
         return
       }
-      // Do NOT silently switch to the built-in demo — that looked like “import disables 3D”
+      // Last try: any local import stack with same geometry as what's on screen
+      const localCapable = findMprCapable(studies.filter((s) => s.source === 'local'))
+      if (localCapable) {
+        launchMpr(
+          localCapable.study,
+          localCapable.hostSeries,
+          localCapable.volumeSeries,
+          null,
+        )
+        return
+      }
       setStatus(tr('mprNeedVolume'))
       return
     }

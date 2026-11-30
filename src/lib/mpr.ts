@@ -79,12 +79,52 @@ export function resolveMprSeries(
   return null
 }
 
+/**
+ * When anonymization split each file into its own study, gather same-geometry
+ * frames across local studies so MPR still works after import.
+ */
+export function resolveMprAcrossStudies(
+  studies: Study[],
+  seedStudy: Study | undefined | null,
+  seedSeries?: Series | undefined | null,
+): Series | null {
+  const direct = resolveMprSeries(seedStudy, seedSeries ?? seedStudy?.series[0] ?? null)
+  if (direct && direct.frames.length >= 2) return direct
+  if (!seedStudy) return null
+
+  const seed = seedSeries || seedStudy.series[0]
+  const f0 = seed?.frames[0]
+  if (!f0 || !seed) return null
+
+  const pool = studies.filter(
+    (s) => s.source === 'local' || s.id === seedStudy.id || s.patientId === seedStudy.patientId,
+  )
+  const frames = sortStackFrames(
+    pool
+      .flatMap((s) => s.series)
+      .filter(
+        (s) =>
+          s.modality === seed.modality &&
+          s.frames[0]?.rows === f0.rows &&
+          s.frames[0]?.columns === f0.columns,
+      )
+      .flatMap((s) => s.frames),
+  )
+  if (frames.length < 2) return null
+  return { ...seed, id: `${seed.id}-mpr-across`, frames }
+}
+
 /** True if this study (or the active series) can feed MPR. */
 export function canOpenMpr(
   study: Study | undefined | null,
   series?: Series | undefined | null,
+  allStudies?: Study[],
 ): boolean {
-  return Boolean(resolveMprSeries(study, series ?? study?.series[0] ?? null))
+  if (resolveMprSeries(study, series ?? study?.series[0] ?? null)) return true
+  if (allStudies && study) {
+    return Boolean(resolveMprAcrossStudies(allStudies, study, series ?? undefined))
+  }
+  return false
 }
 
 /** First study that can feed MPR — host series for the tab, volumeSeries for reformats. */
