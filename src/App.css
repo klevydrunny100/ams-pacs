@@ -12,7 +12,9 @@
   --btn: #152231;
   --btn-hover: #1c2e42;
   --danger: #e57373;
-  height: 100vh;
+  height: 100%;
+  min-height: 100dvh;
+  min-height: -webkit-fill-available;
   display: flex;
   flex-direction: column;
   background:
@@ -23,6 +25,10 @@
   font-family: 'Outfit', 'Segoe UI', sans-serif;
   font-size: 13px;
   overflow: hidden;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
 }
 
 button,
@@ -1152,41 +1158,47 @@ button.primary {
 @media (max-width: 720px) {
   .weasis-app {
     font-size: 12px;
+    /* CSS zoom breaks layout on iOS Safari / installed PWA */
+    zoom: 1 !important;
   }
 
   .menu-bar {
-    flex-wrap: wrap;
-    gap: 0.4rem;
-    min-height: 0;
-    padding: 0.4rem 0.55rem;
-    row-gap: 0.35rem;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 0.45rem;
+    min-height: 52px;
+    height: auto;
+    padding: 0.45rem 0.65rem;
+    overflow: visible;
   }
 
   .app-title {
-    padding-right: 0.45rem;
+    padding: 0;
     border-right: none;
     min-width: 0;
     flex: 1 1 auto;
   }
 
   .brand-logo {
-    height: 40px;
-    max-width: min(210px, 58vw);
+    height: 36px;
+    max-width: min(180px, 48vw);
   }
 
   .nav-burger {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 40px;
-    height: 36px;
+    width: 44px;
+    height: 44px;
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: 10px;
     background: var(--btn);
     color: var(--text);
-    font-size: 18px;
+    font-size: 20px;
     cursor: pointer;
     flex-shrink: 0;
+    -webkit-appearance: none;
+    appearance: none;
   }
 
   .nav-burger.on {
@@ -1196,20 +1208,21 @@ button.primary {
 
   .menus {
     display: none;
-    position: absolute;
-    top: calc(100% + 4px);
-    left: 8px;
-    right: 8px;
-    z-index: 160;
+    position: fixed;
+    top: calc(env(safe-area-inset-top, 0px) + 56px);
+    left: 10px;
+    right: 10px;
+    z-index: 200;
     flex-direction: column;
     gap: 0.25rem;
-    padding: 0.45rem;
+    padding: 0.55rem;
     border: 1px solid var(--line);
-    border-radius: 12px;
+    border-radius: 14px;
     background: #101a26;
-    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
-    max-height: min(70vh, 480px);
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+    max-height: min(68dvh, 520px);
     overflow: auto;
+    -webkit-overflow-scrolling: touch;
   }
 
   .menus.open {
@@ -1223,7 +1236,9 @@ button.primary {
   .menus .menu > button {
     width: 100%;
     text-align: left;
-    padding: 0.55rem 0.7rem;
+    padding: 0.7rem 0.8rem;
+    min-height: 44px;
+    font-size: 15px;
   }
 
   .menu-dropdown {
@@ -1234,97 +1249,142 @@ button.primary {
     margin-top: 0.2rem;
   }
 
+  .menu-dropdown button {
+    padding: 0.65rem 0.8rem;
+    min-height: 44px;
+    font-size: 14px;
+  }
+
   .desktop-only {
     display: none !important;
   }
 
   .ai-launch {
-    margin-left: auto;
+    margin-left: 0;
+    min-width: 44px;
+    height: 44px;
+    padding: 0 0.75rem;
+    border-radius: 10px;
+    font-size: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
   }
 
   .menus.open .mobile-nav-extras {
     display: flex;
-    flex-wrap: wrap;
-    gap: 0.45rem;
-    padding: 0.45rem 0.35rem 0.2rem;
+    flex-direction: column;
+    gap: 0.55rem;
+    padding: 0.55rem 0.25rem 0.25rem;
     border-top: 1px solid var(--line);
-    margin-top: 0.25rem;
+    margin-top: 0.35rem;
   }
 
   .menus.open .mobile-nav-extras .lang-switch,
   .menus.open .mobile-nav-extras .ui-zoom {
     display: flex !important;
     margin-left: 0;
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .menus.open .mobile-nav-extras .lang-switch button,
+  .menus.open .mobile-nav-extras .ui-zoom button {
+    flex: 1;
+    min-height: 44px;
+    font-size: 14px;
   }
 
   .toolbar-row {
-    flex-wrap: wrap;
-    overflow: visible;
-    gap: 0.3rem;
-    padding: 0.35rem 0.45rem;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    gap: 0.35rem;
+    padding: 0.4rem 0.55rem;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .toolbar-row::-webkit-scrollbar {
+    display: none;
   }
 
   .tb-group {
-    flex-wrap: wrap;
-    padding-right: 0.35rem;
-    margin-right: 0;
+    flex-wrap: nowrap;
+    padding-right: 0.45rem;
+    margin-right: 0.15rem;
+    border-right: 1px solid var(--line);
+    flex-shrink: 0;
+  }
+
+  .tb-group:last-child {
     border-right: none;
   }
 
   .toolbar-row button {
-    padding: 0.4rem 0.5rem;
-    font-size: 12px;
+    padding: 0.55rem 0.65rem;
+    font-size: 13px;
+    min-height: 40px;
+    white-space: nowrap;
   }
 
   .tb-flyout .tb-dropdown,
   .tb-flyout.end .tb-dropdown {
     left: 0;
     right: auto;
-    max-width: calc(100vw - 20px);
+    max-width: calc(100vw - 24px);
     width: max-content;
     min-width: 180px;
     z-index: 140;
   }
 
   .empty-logo {
-    width: min(300px, 88vw);
+    width: min(260px, 72vw);
   }
 
   .empty-stage {
-    padding: 1.1rem 0.85rem 1.5rem;
-    gap: 0.55rem;
+    padding: 1.25rem 1rem calc(1.5rem + env(safe-area-inset-bottom, 0px));
+    gap: 0.65rem;
+    justify-content: center;
   }
 
   .empty-stage h2 {
-    font-size: 1.2rem;
+    font-size: 1.35rem;
+    line-height: 1.2;
   }
 
   .empty-stage .tagline {
-    font-size: 0.9rem;
+    font-size: 0.95rem;
   }
 
   .empty-stage > p {
-    font-size: 0.85rem;
-    max-width: 34ch;
+    font-size: 0.9rem;
+    max-width: 32ch;
+    line-height: 1.45;
   }
 
   .empty-actions {
     flex-direction: column;
     width: 100%;
-    max-width: 280px;
+    max-width: 300px;
+    gap: 0.55rem;
   }
 
   .empty-actions button {
     width: 100%;
+    min-height: 48px;
+    font-size: 15px;
+    border-radius: 12px;
   }
 
   .hints {
-    font-size: 11px;
-    max-width: 34ch;
+    font-size: 12px;
+    max-width: 32ch;
+    line-height: 1.4;
   }
 
   .dicom-explorer {
-    max-height: 160px;
+    max-height: 150px;
   }
 
   .viewport-grid {
@@ -1333,12 +1393,12 @@ button.primary {
   }
 
   .overlay {
-    font-size: 9px;
-    line-height: 1.25;
+    font-size: 10px;
+    line-height: 1.3;
   }
 
   .overlay.top-right {
-    max-width: 42%;
+    max-width: 44%;
     overflow: hidden;
   }
 
@@ -1348,10 +1408,41 @@ button.primary {
   }
 
   .ai-panel {
-    top: 12px;
+    top: calc(env(safe-area-inset-top, 0px) + 8px);
     right: 8px;
     left: 8px;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
     width: auto;
-    height: min(70vh, 520px);
+    height: auto;
+    max-height: none;
+    border-radius: 16px;
   }
+
+  .ai-panel textarea,
+  .ai-panel input {
+    font-size: 16px;
+  }
+}
+
+/* iPhone / installed PWA: keep chrome clear of notch & home indicator */
+html.is-ios .weasis-app,
+html.is-standalone .weasis-app {
+  zoom: 1 !important;
+}
+
+html.is-ios .menu-bar,
+html.is-standalone .menu-bar {
+  min-height: 56px;
+}
+
+html.is-ios .brand-logo,
+html.is-standalone .brand-logo {
+  height: 34px;
+  max-width: min(168px, 46vw);
+}
+
+/* UI zoom uses CSS zoom — hide on iPhone to avoid broken layout */
+html.is-ios .mobile-nav-extras .ui-zoom,
+html.is-standalone .mobile-nav-extras .ui-zoom {
+  display: none !important;
 }

@@ -94,6 +94,7 @@ export default function App() {
   const [tbMenu, setTbMenu] = useState<string | null>(null)
   const [shareAnon, setShareAnon] = useState(true)
   const [mobileNav, setMobileNav] = useState(false)
+  const [phoneUi, setPhoneUi] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
 
   const tr = (key: MsgKey, vars?: Record<string, string | number>) => t(lang, key, vars)
@@ -135,9 +136,20 @@ export default function App() {
   }, [lang])
 
   useEffect(() => {
+    const root = document.documentElement
     const mq = window.matchMedia('(max-width: 720px)')
     const apply = () => {
-      if (mq.matches) {
+      const ios =
+        /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+      const standalone =
+        window.matchMedia('(display-mode: standalone)').matches ||
+        Boolean((navigator as Navigator & { standalone?: boolean }).standalone)
+      root.classList.toggle('is-ios', ios)
+      root.classList.toggle('is-standalone', standalone)
+      const phone = mq.matches || ios || standalone
+      setPhoneUi(phone)
+      if (phone) {
         setExplorerOpen(false)
         setInfoOpen(false)
         applyUiZoom(1)
@@ -489,7 +501,7 @@ export default function App() {
   return (
     <div
       className="weasis-app"
-      style={{ zoom: uiZoom } as CSSProperties}
+      style={phoneUi ? undefined : ({ zoom: uiZoom } as CSSProperties)}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault()
