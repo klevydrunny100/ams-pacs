@@ -153,12 +153,21 @@ input {
 }
 
 .header-center {
-  flex: 1 1 auto;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
   display: flex;
   justify-content: center;
   align-items: center;
-  min-width: 0;
-  padding: 0 0.5rem;
+  z-index: 2;
+  pointer-events: none;
+  padding: 0;
+}
+
+.header-center .ai-launch-wrap,
+.header-center .ai-launch {
+  pointer-events: auto;
 }
 
 .header-right {
@@ -167,6 +176,7 @@ input {
   gap: 0.45rem;
   margin-left: auto;
   flex-shrink: 0;
+  z-index: 1;
 }
 
 .ai-launch-wrap {
@@ -1710,8 +1720,11 @@ button.primary {
   }
 
   .header-center {
-    flex: 0 0 auto;
-    order: 2;
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    order: unset;
     padding: 0;
   }
 
@@ -1719,7 +1732,7 @@ button.primary {
     display: flex;
     order: 3;
     gap: 0.25rem;
-    margin-left: 0;
+    margin-left: auto;
   }
 
   .header-right .status-line {
