@@ -950,12 +950,57 @@ button.primary {
   grid-template-columns: 1fr 240px auto;
 }
 
+.viewer-main {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+
 .viewport-grid {
   display: grid;
   gap: 3px;
   background: #02050a;
   min-height: 0;
   padding: 3px;
+  flex: 1;
+}
+
+.mpr-plane-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 8px;
+  background: rgba(8, 14, 22, 0.96);
+  border-bottom: 1px solid var(--line);
+  flex-shrink: 0;
+  z-index: 5;
+}
+
+.mpr-plane-bar button {
+  flex: 1 1 0;
+  min-width: 72px;
+  min-height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--btn);
+  color: var(--text);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mpr-plane-bar button.on {
+  background: var(--teal-dim);
+  border-color: var(--focus);
+  color: #e8fffc;
+}
+
+.mpr-plane-bar .mpr-exit {
+  flex: 0 0 auto;
+  min-width: 88px;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 500;
 }
 
 .viewport {
@@ -1447,6 +1492,18 @@ button.primary {
   .viewport-grid {
     grid-template-columns: 1fr !important;
     grid-template-rows: none !important;
+  }
+
+  /* Triple MPR on phone: stack three equal panes instead of unusable skinny columns */
+  .viewport-grid.mpr-triple {
+    grid-template-columns: 1fr !important;
+    grid-template-rows: repeat(3, minmax(140px, 1fr)) !important;
+    overflow: auto;
+  }
+
+  .mpr-plane-bar button {
+    min-height: 44px;
+    font-size: 14px;
   }
 
   .overlay {

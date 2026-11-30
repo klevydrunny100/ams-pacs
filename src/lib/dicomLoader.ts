@@ -388,6 +388,58 @@ async function decodeFramePixels(
   return { ...decoded, photometricInterpretation: photometric }
 }
 
+function parseImagePositionZ(ds: DicomDataSet): number | undefined {
+  const raw = tagString(ds, 'x00200032', '')
+  if (!raw) return undefined
+  const parts = raw.split('\\').map((p) => Number(p))
+  if (parts.length >= 3 && Number.isFinite(parts[2])) return parts[2]
+  return undefined
+}
+
+function sortFrames(frames: DicomFrame[]) {
+  return [...frames].sort((a, b) => {
+    const az = a.imagePositionZ
+    const bz = b.imagePositionZ
+    if (az != null && bz != null && az !== bz) return az - bz
+    const ai = a.instanceNumber ?? 0
+    const bi = b.instanceNumber ?? 0
+    if (ai !== bi) return ai - bi
+    return a.id.localeCompare(b.id)
+  })
+}
+
+/** Merge 1-frame series that clearly belong to the same stack (common after anonymization). */
+function consolidateSeries(seriesList: Series[]): Series[] {
+  const kept: Series[] = []
+  const mergeMap = new Map<string, Series>()
+
+  for (const s of seriesList) {
+    if (s.frames.length > 1) {
+      kept.push({ ...s, frames: sortFrames(s.frames) })
+      continue
+    }
+    const f = s.frames[0]
+    if (!f) continue
+    const key = [
+      s.modality,
+      s.seriesNumber,
+      s.seriesDescription || '',
+      `${f.rows}x${f.columns}`,
+    ].join('|')
+    const existing = mergeMap.get(key)
+    if (existing) {
+      existing.frames.push(f)
+    } else {
+      mergeMap.set(key, { ...s, frames: [f] })
+    }
+  }
+
+  for (const s of mergeMap.values()) {
+    kept.push({ ...s, frames: sortFrames(s.frames) })
+  }
+  return kept.sort((a, b) => a.seriesNumber - b.seriesNumber)
+}
+
 export async function loadDicomFiles(files: File[]): Promise<{ studies: Study[]; errors: string[] }> {
   const framesByStudy = new Map<
     string,
@@ -397,6 +449,8 @@ export async function loadDicomFiles(files: File[]): Promise<{ studies: Study[];
     }
   >()
   const errors: string[] = []
+  // Files imported together without Study UID share one study
+  const importBatchId = crypto.randomUUID()
 
   for (const file of files) {
     try {
@@ -417,8 +471,9 @@ export async function loadDicomFiles(files: File[]): Promise<{ studies: Study[];
         Math.max(1, decoded.max - decoded.min || 1),
       )
 
+      const instanceNumber = ds.intString('x00200013') ?? undefined
       const frame: DicomFrame = {
-        id: `${file.name}-${crypto.randomUUID()}`,
+        id: `${file.name}-${instanceNumber ?? crypto.randomUUID()}`,
         rows,
         columns: cols,
         bitsAllocated: decoded.bitsAllocated,
@@ -432,11 +487,20 @@ export async function loadDicomFiles(files: File[]): Promise<{ studies: Study[];
         pixels: decoded.pixels,
         min: decoded.min,
         max: decoded.max,
+        instanceNumber,
+        imagePositionZ: parseImagePositionZ(ds),
       }
 
-      const studyUid = tagString(ds, 'x0020000d', `local-${file.name}`)
-      const seriesUid = tagString(ds, 'x0020000e', `series-${file.name}`)
       const modality = (tagString(ds, 'x00080060', 'OT') as Modality) || 'OT'
+      const studyUidExplicit = tagString(ds, 'x0020000d', '')
+      const studyUid = studyUidExplicit || `batch-${importBatchId}`
+      const seriesUidExplicit = tagString(ds, 'x0020000e', '')
+      const seriesNumber = ds.intString('x00200011') ?? 1
+      const seriesDescription = tagString(ds, 'x0008103e', `Série ${seriesNumber}`)
+      // Never key by filename — anonymized DICOMs often lack Series UID
+      const seriesUid =
+        seriesUidExplicit ||
+        `ser-${studyUid}-${seriesNumber}-${seriesDescription}-${rows}x${cols}-${modality}`
 
       if (!framesByStudy.has(studyUid)) {
         framesByStudy.set(studyUid, {
@@ -463,8 +527,8 @@ export async function loadDicomFiles(files: File[]): Promise<{ studies: Study[];
       if (!entry.seriesMap.has(seriesUid)) {
         entry.seriesMap.set(seriesUid, {
           id: seriesUid,
-          seriesNumber: ds.intString('x00200011') ?? entry.seriesMap.size + 1,
-          seriesDescription: tagString(ds, 'x0008103e', `Série ${entry.seriesMap.size + 1}`),
+          seriesNumber,
+          seriesDescription,
           modality,
           frames: [],
         })
@@ -479,12 +543,7 @@ export async function loadDicomFiles(files: File[]): Promise<{ studies: Study[];
 
   const studies: Study[] = []
   for (const { study, seriesMap } of framesByStudy.values()) {
-    const series = [...seriesMap.values()]
-      .map((s) => ({
-        ...s,
-        frames: [...s.frames].sort((a, b) => a.id.localeCompare(b.id)),
-      }))
-      .sort((a, b) => a.seriesNumber - b.seriesNumber)
+    const series = consolidateSeries([...seriesMap.values()])
     if (series.length === 0) continue
     studies.push({
       ...study,

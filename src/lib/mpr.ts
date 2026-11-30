@@ -1,4 +1,4 @@
-import type { DicomFrame, Series } from './types'
+import type { DicomFrame, Series, Study } from './types'
 
 export type MprPlane = 'axial' | 'sagittal' | 'coronal'
 
@@ -20,6 +20,77 @@ export interface MprVolume {
 
 export function canBuildMpr(series: Series | undefined | null): boolean {
   return Boolean(series && series.frames.length >= 2)
+}
+
+/**
+ * Pick a multi-slice stack for MPR. If the active series has only one frame,
+ * merge sibling series in the same study that share geometry (common after
+ * anonymized imports that split each file into its own series).
+ */
+export function resolveMprSeries(
+  study: Study | undefined | null,
+  series: Series | undefined | null,
+): Series | null {
+  if (!study || !series) return null
+  if (canBuildMpr(series)) return series
+
+  const f0 = series.frames[0]
+  if (!f0) return null
+
+  const siblings = study.series.filter(
+    (s) =>
+      s.modality === series.modality &&
+      s.frames[0] &&
+      s.frames[0].rows === f0.rows &&
+      s.frames[0].columns === f0.columns &&
+      (s.seriesNumber === series.seriesNumber ||
+        s.seriesDescription === series.seriesDescription ||
+        s.id === series.id),
+  )
+
+  const frames = siblings
+    .flatMap((s) => s.frames)
+    .slice()
+    .sort((a, b) => {
+      const az = a.imagePositionZ
+      const bz = b.imagePositionZ
+      if (az != null && bz != null && az !== bz) return az - bz
+      const ai = a.instanceNumber ?? 0
+      const bi = b.instanceNumber ?? 0
+      if (ai !== bi) return ai - bi
+      return a.id.localeCompare(b.id)
+    })
+
+  if (frames.length < 2) {
+    // Last resort: any same-size frames in the study with same modality
+    const all = study.series
+      .filter(
+        (s) =>
+          s.modality === series.modality &&
+          s.frames[0]?.rows === f0.rows &&
+          s.frames[0]?.columns === f0.columns,
+      )
+      .flatMap((s) => s.frames)
+    if (all.length < 2) return null
+    return {
+      ...series,
+      id: `${series.id}-mpr-merged`,
+      frames: all,
+    }
+  }
+
+  return {
+    ...series,
+    id: `${series.id}-mpr-merged`,
+    frames,
+  }
+}
+
+export function canOpenMpr(
+  study: Study | undefined | null,
+  series: Series | undefined | null,
+): boolean {
+  return Boolean(resolveMprSeries(study, series))
 }
 
 export function buildVolume(series: Series, sliceSpacingMm = 0): MprVolume {

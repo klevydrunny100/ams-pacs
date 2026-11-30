@@ -56,6 +56,10 @@ export interface DicomFrame {
   pixels: Float32Array
   min: number
   max: number
+  /** DICOM Instance Number (0020,0013) — used to order stacks */
+  instanceNumber?: number
+  /** Image Position Patient Z (0020,0032) when available */
+  imagePositionZ?: number
 }
 
 export interface Series {

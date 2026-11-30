@@ -22,10 +22,11 @@ import {
 } from './lib/share'
 import {
   buildVolume,
-  canBuildMpr,
+  canOpenMpr,
   defaultMprIndices,
   extractPlane,
   planeCount,
+  resolveMprSeries,
   type MprPlane,
   type MprVolume,
 } from './lib/mpr'
@@ -113,6 +114,8 @@ export default function App() {
   const [mobileNav, setMobileNav] = useState(false)
   const [phoneUi, setPhoneUi] = useState(false)
   const [mprVolume, setMprVolume] = useState<MprVolume | null>(null)
+  const [mprPlane, setMprPlane] = useState<MprPlane>('axial')
+  const [mprIndices, setMprIndices] = useState({ axial: 0, sagittal: 0, coronal: 0 })
   const fileRef = useRef<HTMLInputElement>(null)
 
   const tr = (key: MsgKey, vars?: Record<string, string | number>) => t(lang, key, vars)
@@ -249,8 +252,8 @@ export default function App() {
     const existing = tabs.find((t) => t.patientKey === key)
 
     if (mode === 'new' || !existing) {
-      const mobile = window.matchMedia('(max-width: 720px)').matches
-      const layout: LayoutId = mobile ? '1x1' : study.series.length > 1 ? '1x2' : '1x1'
+      // Always start 1×1 — avoids empty side pane looking like a “broken” image
+      const layout: LayoutId = '1x1'
       const tab: ViewerTab = {
         id: crypto.randomUUID(),
         patientKey: key,
@@ -356,20 +359,51 @@ export default function App() {
       setStatus(tr('mprNeedVolume'))
       return
     }
-    if (!canBuildMpr(activeSeries)) {
+    const source = resolveMprSeries(activeStudy, activeSeries)
+    if (!source) {
       setStatus(tr('mprNeedVolume'))
       return
     }
     // Prefer ~3 mm slice spacing when unknown so reformats look less slab-like
-    const volume = buildVolume(activeSeries, 3)
+    const volume = buildVolume(source, 3)
     const indices = defaultMprIndices(volume)
-    const planes: MprPlane[] = ['axial', 'sagittal', 'coronal']
     const labels = {
       axial: tr('planeAxial'),
       sagittal: tr('planeSagittal'),
       coronal: tr('planeCoronal'),
     }
-    const midAxial = extractPlane(volume, 'axial', indices.axial)
+    setMprVolume(volume)
+    setMprIndices(indices)
+    setMprPlane('axial')
+    setTool('scroll')
+    setCine(false)
+    setTbMenu(null)
+
+    // Phone / narrow: one full pane + plane switcher (1×3 is unusable)
+    const narrow =
+      phoneUi ||
+      (typeof window !== 'undefined' && window.matchMedia('(max-width: 900px)').matches)
+
+    if (narrow) {
+      const frame = extractPlane(volume, 'axial', indices.axial)
+      updateActiveTab({
+        layout: '1x1',
+        panes: [
+          {
+            seriesId: activeSeries.id,
+            frameIndex: indices.axial,
+            viewport: defaultViewport(frame),
+            measurements: [],
+            mprPlane: 'axial',
+          },
+        ],
+        activePane: 0,
+      })
+      setStatus(`${tr('mprOpened')} · ${labels.axial}`)
+      return
+    }
+
+    const planes: MprPlane[] = ['axial', 'sagittal', 'coronal']
     const panes: Pane[] = planes.map((plane) => {
       const frame = extractPlane(volume, plane, indices[plane])
       return {
@@ -380,14 +414,33 @@ export default function App() {
         mprPlane: plane,
       }
     })
-    setMprVolume(volume)
     updateActiveTab({ layout: '1x3', panes, activePane: 0 })
-    setTool('scroll')
-    setCine(false)
-    setTbMenu(null)
     setStatus(`${tr('mprOpened')} · ${labels.axial}/${labels.sagittal}/${labels.coronal}`)
-    // Keep mid axial WL available for sync defaults
-    void midAxial
+  }
+
+  const switchMprPlane = (plane: MprPlane) => {
+    if (!mprVolume || !activeTab || !activeSeries) return
+    setMprPlane(plane)
+    const idx = mprIndices[plane]
+    const frame = extractPlane(mprVolume, plane, idx)
+    const base = defaultViewport(frame)
+    updateActiveTab({
+      layout: '1x1',
+      panes: [
+        {
+          seriesId: activeSeries.id,
+          frameIndex: idx,
+          viewport: {
+            ...base,
+            wl: activePane?.viewport.wl ?? base.wl,
+            invert: activePane?.viewport.invert ?? base.invert,
+          },
+          measurements: [],
+          mprPlane: plane,
+        },
+      ],
+      activePane: 0,
+    })
   }
 
   const exitMpr = () => {
@@ -396,6 +449,10 @@ export default function App() {
       return
     }
     setMprVolume(null)
+    const frame =
+      activeSeries.frames[
+        Math.min(activeSeries.frames.length - 1, Math.max(0, mprIndices.axial))
+      ] || activeSeries.frames[0]
     updateActiveTab({
       layout: '1x1',
       panes: [
@@ -403,9 +460,9 @@ export default function App() {
           seriesId: activeSeries.id,
           frameIndex: Math.min(
             activeSeries.frames.length - 1,
-            activePane?.frameIndex || 0,
+            Math.max(0, mprIndices.axial),
           ),
-          viewport: defaultViewport(activeSeries.frames[0]),
+          viewport: defaultViewport(frame),
           measurements: [],
         },
       ],
@@ -1005,7 +1062,7 @@ export default function App() {
             type="button"
             className={mprVolume ? 'on' : ''}
             title={tr('toolMpr')}
-            disabled={!activeTab || !canBuildMpr(activeSeries)}
+            disabled={!activeTab || !canOpenMpr(activeStudy, activeSeries)}
             onClick={() => {
               if (mprVolume) exitMpr()
               else openMpr()
@@ -1472,8 +1529,36 @@ export default function App() {
             </div>
           ) : (
             <div className="viewer-body">
+              <div className="viewer-main">
+              {mprVolume && activeTab.layout === '1x1' && (
+                <div className="mpr-plane-bar" role="tablist" aria-label="MPR">
+                  {(
+                    [
+                      ['axial', tr('planeAxial')],
+                      ['sagittal', tr('planeSagittal')],
+                      ['coronal', tr('planeCoronal')],
+                    ] as const
+                  ).map(([id, label]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      role="tab"
+                      aria-selected={mprPlane === id}
+                      className={mprPlane === id ? 'on' : ''}
+                      onClick={() => switchMprPlane(id)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                  <button type="button" className="mpr-exit" onClick={exitMpr}>
+                    {tr('mprExit')}
+                  </button>
+                </div>
+              )}
               <div
-                className="viewport-grid"
+                className={`viewport-grid ${mprVolume ? 'mpr-mode' : ''} ${
+                  mprVolume && activeTab.layout === '1x3' ? 'mpr-triple' : ''
+                }`}
                 style={{
                   gridTemplateColumns: `repeat(${LAYOUTS.find((l) => l.id === activeTab.layout)?.cols}, 1fr)`,
                   gridTemplateRows: `repeat(${LAYOUTS.find((l) => l.id === activeTab.layout)?.rows}, 1fr)`,
@@ -1548,6 +1633,10 @@ export default function App() {
                           totalFrames - 1,
                           Math.max(0, pane.frameIndex + delta),
                         )
+                        if (pane.mprPlane) {
+                          setMprIndices((prev) => ({ ...prev, [pane.mprPlane!]: next }))
+                          setMprPlane(pane.mprPlane)
+                        }
                         updatePane(index, { frameIndex: next })
                       }}
                       onContextAction={(action) => {
@@ -1587,6 +1676,7 @@ export default function App() {
                   )
                 })}
               </div>
+              </div>
 
               <aside className="mini-tool">
                 <div className="mini-head">{tr('miniTool')}</div>
@@ -1624,10 +1714,17 @@ export default function App() {
                         : activeSeries?.frames.length || 1) - 1,
                     )}
                     value={activePane?.frameIndex || 0}
-                    onChange={(e) =>
-                      activeTab &&
-                      updatePane(activeTab.activePane, { frameIndex: Number(e.target.value) })
-                    }
+                    onChange={(e) => {
+                      if (!activeTab) return
+                      const next = Number(e.target.value)
+                      if (activePane?.mprPlane) {
+                        setMprIndices((prev) => ({
+                          ...prev,
+                          [activePane.mprPlane!]: next,
+                        }))
+                      }
+                      updatePane(activeTab.activePane, { frameIndex: next })
+                    }}
                   />
                   <span>
                     {(activePane?.frameIndex || 0) + 1}/
