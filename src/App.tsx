@@ -924,18 +924,6 @@ export default function App() {
         <div className="app-title">
           <img className="brand-logo" src="/ams-pacs-logo-header.png?v=7" alt="AMS PACS" />
         </div>
-        <div className="lang-switch header-lang-left" onClick={(e) => e.stopPropagation()}>
-          {LANGS.map((l) => (
-            <button
-              key={l.id}
-              className={lang === l.id ? 'on' : ''}
-              title={l.label}
-              onClick={() => setLanguage(l.id)}
-            >
-              {l.native}
-            </button>
-          ))}
-        </div>
         <button
           type="button"
           className={`nav-burger ${mobileNav ? 'on' : ''}`}
@@ -1072,6 +1060,18 @@ export default function App() {
             </div>
           </div>
         </nav>
+        <div className="lang-switch header-lang-after" onClick={(e) => e.stopPropagation()}>
+          {LANGS.map((l) => (
+            <button
+              key={l.id}
+              className={lang === l.id ? 'on' : ''}
+              title={l.label}
+              onClick={() => setLanguage(l.id)}
+            >
+              {l.native}
+            </button>
+          ))}
+        </div>
         <div className="header-center">
           <button
             type="button"
@@ -1082,8 +1082,15 @@ export default function App() {
             }}
             title={tr('aiTitle')}
           >
-            <span className="ai-launch-mark" aria-hidden>
-              ✦
+            <span className="ai-launch-icon" aria-hidden>
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none">
+                <circle className="ai-orbit" cx="12" cy="12" r="9" />
+                <circle className="ai-core" cx="12" cy="12" r="2.2" fill="currentColor" />
+                <circle cx="12" cy="5.2" r="1.35" fill="currentColor" />
+                <circle cx="17.5" cy="14.8" r="1.35" fill="currentColor" />
+                <circle cx="6.5" cy="14.8" r="1.35" fill="currentColor" />
+                <path d="M12 7.2v2.5M13.9 13.3l2.1 1.3M10.1 13.3 8 14.6" />
+              </svg>
             </span>
             <span className="ai-launch-text">{tr('ai')}</span>
           </button>
