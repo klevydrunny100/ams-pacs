@@ -1,9 +1,8 @@
 import type { MprVolume } from '../lib/mpr'
-import type { VrPreset } from './presets'
+import type { ProjectionMode, VrPreset } from './presets'
 
 export interface ClipState {
   enabled: boolean
-  /** Normalized 0–1 along each axis (keep region below plane from +side) */
   xMax: number
   yMax: number
   zMax: number
@@ -18,6 +17,20 @@ export interface CameraState {
   zoom: number
   panX: number
   panY: number
+}
+
+export type RenderQuality = 'low' | 'medium' | 'high'
+
+const DEFAULT_CAMERA: CameraState = { rotX: 0.35, rotY: -0.6, zoom: 1.1, panX: 0, panY: 0 }
+
+const DEFAULT_CLIP: ClipState = {
+  enabled: false,
+  xMin: 0,
+  yMin: 0,
+  zMin: 0,
+  xMax: 1,
+  yMax: 1,
+  zMax: 1,
 }
 
 const VS = `#version 300 es
@@ -36,7 +49,7 @@ out vec4 outColor;
 
 uniform sampler3D uVol;
 uniform sampler3D uSeg;
-uniform vec3 uShape; // cols, rows, depth
+uniform vec3 uShape;
 uniform vec3 uSpacing;
 uniform mat3 uRot;
 uniform float uZoom;
@@ -44,7 +57,7 @@ uniform vec2 uPan;
 uniform float uOpacity;
 uniform float uThreshold;
 uniform vec3 uColor;
-uniform float uModeMip;
+uniform float uProjMode; // 0=VR 1=MIP 2=MinIP 3=AIP
 uniform float uSegVisible;
 uniform vec3 uClipMin;
 uniform vec3 uClipMax;
@@ -64,14 +77,12 @@ float sampleSeg(vec3 uvw) {
 
 void main() {
   vec2 uv = (vUv - 0.5) / uZoom - uPan;
-  // Orthographic ray from camera looking -Z in volume-centric cube
   float maxDim = max(uShape.x * uSpacing.x, max(uShape.y * uSpacing.y, uShape.z * uSpacing.z));
   vec3 aspect = vec3(uShape.x * uSpacing.x, uShape.y * uSpacing.y, uShape.z * uSpacing.z) / maxDim;
 
   vec3 ro = rotateCam(vec3(uv.x * aspect.x, uv.y * aspect.y, 1.6));
   vec3 rd = normalize(rotateCam(vec3(0.0, 0.0, -1.0)));
 
-  // Ray-box intersection in aspect space [-aspect/2, aspect/2]
   vec3 boxMin = -0.5 * aspect;
   vec3 boxMax = 0.5 * aspect;
   vec3 invRd = 1.0 / rd;
@@ -87,31 +98,45 @@ void main() {
   }
   tNear = max(tNear, 0.0);
 
-  float steps = max(64.0, uSteps);
+  float steps = max(48.0, uSteps);
   float dt = (tFar - tNear) / steps;
   vec4 acc = vec4(0.0);
   float mip = 0.0;
+  float minip = 1.0;
+  float aipSum = 0.0;
+  float aipN = 0.0;
+  bool anySample = false;
 
   for (float i = 0.0; i < 512.0; i++) {
     if (i >= steps) break;
     float t = tNear + (i + 0.5) * dt;
     vec3 p = ro + rd * t;
-    // aspect coords → uvw [0,1]
     vec3 uvw = (p / aspect) + 0.5;
     if (any(lessThan(uvw, uClipMin)) || any(greaterThan(uvw, uClipMax))) continue;
 
     float d = sampleVol(uvw);
-    if (uModeMip > 0.5) {
+    anySample = true;
+
+    if (uProjMode > 0.5 && uProjMode < 1.5) {
       mip = max(mip, d);
       continue;
     }
+    if (uProjMode > 1.5 && uProjMode < 2.5) {
+      minip = min(minip, d);
+      continue;
+    }
+    if (uProjMode > 2.5) {
+      aipSum += d;
+      aipN += 1.0;
+      continue;
+    }
+
     float alpha = smoothstep(uThreshold, uThreshold + 0.25, d) * uOpacity;
     if (alpha < 0.002) continue;
     vec3 rgb = uColor * d;
     if (uSegVisible > 0.5) {
       float s = sampleSeg(uvw);
       if (s > 0.02) {
-        // Distinct hues for label ids (quantized)
         float id = floor(s * 7.0 + 0.5);
         vec3 segCol = vec3(
           fract(id * 0.37),
@@ -127,10 +152,15 @@ void main() {
     if (acc.a > 0.97) break;
   }
 
-  if (uModeMip > 0.5) {
-    outColor = vec4(vec3(mip), 1.0);
+  vec3 bg = vec3(0.04, 0.07, 0.1);
+  if (uProjMode > 0.5 && uProjMode < 1.5) {
+    outColor = vec4(vec3(anySample ? mip : 0.0), 1.0);
+  } else if (uProjMode > 1.5 && uProjMode < 2.5) {
+    outColor = vec4(vec3(anySample ? minip : 0.0), 1.0);
+  } else if (uProjMode > 2.5) {
+    float avg = aipN > 0.0 ? aipSum / aipN : 0.0;
+    outColor = vec4(vec3(avg), 1.0);
   } else {
-    vec3 bg = vec3(0.04, 0.07, 0.1);
     outColor = vec4(mix(bg, acc.rgb, acc.a), 1.0);
   }
 }`
@@ -152,7 +182,6 @@ function mat3Rot(rotX: number, rotY: number): Float32Array {
   const sx = Math.sin(rotX)
   const cy = Math.cos(rotY)
   const sy = Math.sin(rotY)
-  // Ry * Rx
   return new Float32Array([cy, 0, -sy, sy * sx, cx, cy * sx, sy * cx, -sx, cy * cx])
 }
 
@@ -168,6 +197,20 @@ function normalizeToU8(vol: MprVolume, center: number, width: number): Uint8Arra
   return out
 }
 
+function projModeCode(mode: ProjectionMode): number {
+  if (mode === 'mip') return 1
+  if (mode === 'minip') return 2
+  if (mode === 'aip') return 3
+  return 0
+}
+
+function qualitySteps(q: RenderQuality, vol: MprVolume): number {
+  const base = Math.max(vol.cols, vol.rows, vol.depth)
+  if (q === 'low') return Math.min(96, Math.max(48, base * 0.6))
+  if (q === 'high') return Math.min(320, Math.max(160, base * 2.2))
+  return Math.min(220, Math.max(96, base * 1.4))
+}
+
 export class VolumeRenderer {
   private canvas: HTMLCanvasElement
   private gl: WebGL2RenderingContext | null = null
@@ -178,23 +221,16 @@ export class VolumeRenderer {
   private vol: MprVolume | null = null
   private destroyed = false
   private raf = 0
+  private cpuFallback = false
+  private quality: RenderQuality = 'medium'
+  private projection: ProjectionMode = 'vr'
+  private interactMode: 'rotate' | 'pan' | 'zoom' = 'rotate'
 
-  camera: CameraState = { rotX: 0.35, rotY: -0.6, zoom: 1.1, panX: 0, panY: 0 }
-  clip: ClipState = {
-    enabled: false,
-    xMin: 0,
-    yMin: 0,
-    zMin: 0,
-    xMax: 1,
-    yMax: 1,
-    zMax: 1,
-  }
+  camera: CameraState = { ...DEFAULT_CAMERA }
+  clip: ClipState = { ...DEFAULT_CLIP }
   preset: VrPreset | null = null
   segVisible = true
   private drag: null | { x: number; y: number; button: number } = null
-
-  /** When WebGL2 is missing, paint() uses a CPU MIP fallback. */
-  private cpuFallback = false
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas
@@ -254,10 +290,16 @@ export class VolumeRenderer {
       const dy = e.clientY - this.drag.y
       this.drag.x = e.clientX
       this.drag.y = e.clientY
-      if (this.drag.button === 2 || e.shiftKey) {
-        this.camera.panX += dx * 0.002 / this.camera.zoom
-        this.camera.panY -= dy * 0.002 / this.camera.zoom
-      } else if (this.drag.button === 1 || e.altKey) {
+      const mode =
+        this.drag.button === 2 || e.shiftKey
+          ? 'pan'
+          : this.drag.button === 1 || e.altKey
+            ? 'zoom'
+            : this.interactMode
+      if (mode === 'pan') {
+        this.camera.panX += (dx * 0.002) / this.camera.zoom
+        this.camera.panY -= (dy * 0.002) / this.camera.zoom
+      } else if (mode === 'zoom') {
         this.camera.zoom = Math.max(0.35, Math.min(4, this.camera.zoom * (1 - dy * 0.01)))
       } else {
         this.camera.rotY += dx * 0.01
@@ -266,17 +308,49 @@ export class VolumeRenderer {
       }
       this.paint()
     })
-    el.addEventListener('wheel', (e) => {
-      e.preventDefault()
-      this.camera.zoom = Math.max(0.35, Math.min(4, this.camera.zoom * (e.deltaY > 0 ? 0.92 : 1.08)))
-      this.paint()
-    }, { passive: false })
+    el.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault()
+        this.camera.zoom = Math.max(
+          0.35,
+          Math.min(4, this.camera.zoom * (e.deltaY > 0 ? 0.92 : 1.08)),
+        )
+        this.paint()
+      },
+      { passive: false },
+    )
     el.addEventListener('contextmenu', (e) => e.preventDefault())
+  }
+
+  setInteractMode(mode: 'rotate' | 'pan' | 'zoom') {
+    this.interactMode = mode
+  }
+
+  setQuality(q: RenderQuality) {
+    this.quality = q
+    this.paint()
+  }
+
+  setProjection(mode: ProjectionMode) {
+    this.projection = mode
+    this.paint()
+  }
+
+  resetCamera() {
+    this.camera = { ...DEFAULT_CAMERA }
+    this.paint()
+  }
+
+  resetClip() {
+    this.clip = { ...DEFAULT_CLIP }
+    this.paint()
   }
 
   setVolume(vol: MprVolume, preset: VrPreset) {
     this.vol = vol
     this.preset = preset
+    this.projection = preset.mode
     if (!this.cpuFallback) {
       this.uploadVolume()
       this.uploadSeg(new Uint8Array(vol.data.length))
@@ -286,7 +360,22 @@ export class VolumeRenderer {
 
   setPreset(preset: VrPreset) {
     this.preset = preset
+    this.projection = preset.mode
     if (this.vol && !this.cpuFallback) this.uploadVolume()
+    this.paint()
+  }
+
+  /** Live W/L without changing named preset identity. */
+  setWindowLevel(center: number, width: number) {
+    if (!this.preset) return
+    this.preset = { ...this.preset, windowCenter: center, windowWidth: width }
+    if (this.vol && !this.cpuFallback) this.uploadVolume()
+    this.paint()
+  }
+
+  setOpacity(opacity: number) {
+    if (!this.preset) return
+    this.preset = { ...this.preset, opacity }
     this.paint()
   }
 
@@ -301,9 +390,16 @@ export class VolumeRenderer {
     this.paint()
   }
 
-  /** True when running the CPU MIP path (no WebGL2). */
   get usingCpuFallback() {
     return this.cpuFallback
+  }
+
+  get qualityLevel() {
+    return this.quality
+  }
+
+  get projectionMode() {
+    return this.projection
   }
 
   private uploadVolume() {
@@ -396,18 +492,21 @@ export class VolumeRenderer {
     const lo = this.preset.windowCenter - this.preset.windowWidth / 2
     const hi = this.preset.windowCenter + this.preset.windowWidth / 2
     const span = Math.max(1e-3, hi - lo)
+    const mode = this.projection
+    const steps = this.quality === 'low' ? 28 : this.quality === 'high' ? 64 : 48
     for (let py = 0; py < ih; py++) {
       for (let px = 0; px < iw; px++) {
         const u = (px / iw - 0.5) * 2
         const v = (py / ih - 0.5) * 2
         let mip = -Infinity
-        for (let t = 0; t < 48; t++) {
-          const z = 1.2 - (t / 47) * 2.4
-          // inverse Ry*Rx roughly
+        let minip = Infinity
+        let sum = 0
+        let n = 0
+        for (let t = 0; t < steps; t++) {
+          const z = 1.2 - (t / (steps - 1)) * 2.4
           let x = u
           let y = v
           let zz = z
-          // apply camera rotation into volume space
           const y1 = y * cx - zz * sx
           const z1 = y * sx + zz * cx
           const x2 = x * cy + z1 * sy
@@ -415,7 +514,8 @@ export class VolumeRenderer {
           const vx = (x2 * 0.5 + 0.5) * (vol.cols - 1)
           const vy = (y1 * 0.5 + 0.5) * (vol.rows - 1)
           const vz = (z2 * 0.5 + 0.5) * (vol.depth - 1)
-          if (vx < 0 || vy < 0 || vz < 0 || vx >= vol.cols || vy >= vol.rows || vz >= vol.depth) continue
+          if (vx < 0 || vy < 0 || vz < 0 || vx >= vol.cols || vy >= vol.rows || vz >= vol.depth)
+            continue
           if (this.clip.enabled) {
             const nx = vx / Math.max(1, vol.cols - 1)
             const ny = vy / Math.max(1, vol.rows - 1)
@@ -436,9 +536,15 @@ export class VolumeRenderer {
           const zi = Math.round(vz)
           const val = vol.data[zi * vol.rows * vol.cols + yi * vol.cols + xi]
           if (val > mip) mip = val
+          if (val < minip) minip = val
+          sum += val
+          n++
         }
-        const g =
-          mip === -Infinity ? 12 : Math.max(0, Math.min(255, Math.round(((mip - lo) / span) * 255)))
+        let raw = 0
+        if (mode === 'minip') raw = minip === Infinity ? lo : minip
+        else if (mode === 'aip') raw = n ? sum / n : lo
+        else raw = mip === -Infinity ? lo : mip
+        const g = Math.max(0, Math.min(255, Math.round(((raw - lo) / span) * 255)))
         const o = (py * iw + px) * 4
         img.data[o] = g
         img.data[o + 1] = g
@@ -451,7 +557,7 @@ export class VolumeRenderer {
     ctx.putImageData(img, Math.floor(ox), Math.floor(oy))
     ctx.fillStyle = 'rgba(159,247,239,0.85)'
     ctx.font = `${Math.max(10, Math.floor(12 * (window.devicePixelRatio || 1)))}px sans-serif`
-    ctx.fillText('Fallback CPU MIP (WebGL2 indisponível)', 8, 18)
+    ctx.fillText(`Fallback CPU ${mode.toUpperCase()} (WebGL2 indisponível)`, 8, 18)
   }
 
   paint() {
@@ -472,12 +578,7 @@ export class VolumeRenderer {
     gl.activeTexture(gl.TEXTURE1)
     gl.bindTexture(gl.TEXTURE_3D, this.segTex)
     gl.uniform1i(gl.getUniformLocation(this.program, 'uSeg'), 1)
-    gl.uniform3f(
-      gl.getUniformLocation(this.program, 'uShape'),
-      vol.cols,
-      vol.rows,
-      vol.depth,
-    )
+    gl.uniform3f(gl.getUniformLocation(this.program, 'uShape'), vol.cols, vol.rows, vol.depth)
     gl.uniform3f(
       gl.getUniformLocation(this.program, 'uSpacing'),
       vol.spacing[1],
@@ -504,8 +605,8 @@ export class VolumeRenderer {
       preset.color[2],
     )
     gl.uniform1f(
-      gl.getUniformLocation(this.program, 'uModeMip'),
-      preset.mode === 'mip' ? 1 : 0,
+      gl.getUniformLocation(this.program, 'uProjMode'),
+      projModeCode(this.projection),
     )
     gl.uniform1f(
       gl.getUniformLocation(this.program, 'uSegVisible'),
@@ -516,8 +617,10 @@ export class VolumeRenderer {
       : { xMin: 0, yMin: 0, zMin: 0, xMax: 1, yMax: 1, zMax: 1 }
     gl.uniform3f(gl.getUniformLocation(this.program, 'uClipMin'), c.xMin, c.yMin, c.zMin)
     gl.uniform3f(gl.getUniformLocation(this.program, 'uClipMax'), c.xMax, c.yMax, c.zMax)
-    const steps = Math.min(256, Math.max(96, Math.max(vol.cols, vol.rows, vol.depth) * 1.5))
-    gl.uniform1f(gl.getUniformLocation(this.program, 'uSteps'), steps)
+    gl.uniform1f(
+      gl.getUniformLocation(this.program, 'uSteps'),
+      qualitySteps(this.quality, vol),
+    )
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
   }
 
