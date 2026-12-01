@@ -56,25 +56,46 @@ export function AssistantPanel({ lang, open, onClose, labels }: Props) {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' })
   }, [messages, open, busy])
 
-  // Stretch left until the panel covers the toolbar "Imagem" control (before Presets).
+  // Stretch left until the panel covers toolbar "Imagem" (the control before Presets).
   useEffect(() => {
     if (!open) {
       setPanelLeft(null)
       return
     }
     const place = () => {
-      const target = document.querySelector('[data-tb="transform"]') as HTMLElement | null
+      const target =
+        (document.querySelector('[data-tb="transform"]') as HTMLElement | null) ||
+        (Array.from(document.querySelectorAll('.tb-icon-btn')).find((el) => {
+          const label = (el.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase()
+          return (
+            label.startsWith('imagem') ||
+            label.startsWith('image') ||
+            label.startsWith('imagen') ||
+            label.startsWith('bild') ||
+            label.startsWith('图像')
+          )
+        }) as HTMLElement | undefined) ||
+        null
       if (!target) {
         setPanelLeft(null)
         return
       }
       const rect = target.getBoundingClientRect()
-      const left = Math.max(8, Math.floor(rect.left - 4))
+      // Cover the whole Imagem control (not just start after it).
+      const left = Math.max(8, Math.floor(rect.left - 6))
       setPanelLeft(left)
     }
     place()
+    const t1 = window.setTimeout(place, 50)
+    const t2 = window.setTimeout(place, 200)
     window.addEventListener('resize', place)
-    return () => window.removeEventListener('resize', place)
+    window.addEventListener('orientationchange', place)
+    return () => {
+      window.clearTimeout(t1)
+      window.clearTimeout(t2)
+      window.removeEventListener('resize', place)
+      window.removeEventListener('orientationchange', place)
+    }
   }, [open])
 
   if (!open) return null

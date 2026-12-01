@@ -480,11 +480,11 @@ input {
   position: fixed;
   top: 84px;
   right: 10px;
-  /* Fallback width; JS stretches left to cover the Imagem button */
+  /* Fallback: wide enough to cover Imagem on typical desktops before JS measures */
   left: auto;
-  width: min(720px, calc(100vw - 48px));
+  width: min(820px, calc(100vw - 40px));
   height: min(780px, calc(100vh - 96px));
-  z-index: 80;
+  z-index: 220;
   display: flex;
   flex-direction: column;
   background:
