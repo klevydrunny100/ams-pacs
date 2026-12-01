@@ -1493,27 +1493,6 @@ export default function App() {
             )}
           </div>
 
-          <div
-            className="ui-zoom tb-ui-zoom"
-            onClick={(e) => e.stopPropagation()}
-            title={tr('uiZoom')}
-          >
-            <button type="button" onClick={() => bumpUiZoom(-1)} title={`${tr('uiZoomOut')} (Ctrl+-)`}>
-              A−
-            </button>
-            <button
-              type="button"
-              className="ui-zoom-value"
-              onClick={() => applyUiZoom(DEFAULT_UI_ZOOM)}
-              title={tr('uiZoomReset')}
-            >
-              {Math.round(uiZoom * 100)}%
-            </button>
-            <button type="button" onClick={() => bumpUiZoom(1)} title={`${tr('uiZoomIn')} (Ctrl+=)`}>
-              A+
-            </button>
-          </div>
-
           <div className="tb-flyout end tb-phone-span2">
             <IconBtn
               icon="panels"
@@ -1590,6 +1569,27 @@ export default function App() {
                 </button>
               </div>
             )}
+          </div>
+
+          <div
+            className="ui-zoom tb-ui-zoom"
+            onClick={(e) => e.stopPropagation()}
+            title={tr('uiZoom')}
+          >
+            <button type="button" onClick={() => bumpUiZoom(-1)} title={`${tr('uiZoomOut')} (Ctrl+-)`}>
+              A−
+            </button>
+            <button
+              type="button"
+              className="ui-zoom-value"
+              onClick={() => applyUiZoom(DEFAULT_UI_ZOOM)}
+              title={tr('uiZoomReset')}
+            >
+              {Math.round(uiZoom * 100)}%
+            </button>
+            <button type="button" onClick={() => bumpUiZoom(1)} title={`${tr('uiZoomIn')} (Ctrl+=)`}>
+              A+
+            </button>
           </div>
         </div>
       </div>
