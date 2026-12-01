@@ -1624,6 +1624,17 @@ export default function App() {
           explorerOpen && activeTab && activeStudy ? 'has-explorer' : 'no-explorer'
         }`}
       >
+        {!explorerOpen && activeTab && activeStudy && (
+          <button
+            type="button"
+            className="panel-reopen panel-reopen-left"
+            title={tr('explorerToggle')}
+            onClick={() => setExplorerOpen(true)}
+          >
+            <span aria-hidden>⟩</span>
+            <span className="panel-reopen-label">{tr('explorerToggle')}</span>
+          </button>
+        )}
         {explorerOpen && activeTab && activeStudy && (
         <aside className="dicom-explorer">
           <div className="explorer-head">
@@ -2003,6 +2014,17 @@ export default function App() {
               </div>
               </div>
 
+              {!sideOpen && (
+                <button
+                  type="button"
+                  className="panel-reopen panel-reopen-right"
+                  title={tr('sideToggle')}
+                  onClick={() => setSideOpen(true)}
+                >
+                  <span className="panel-reopen-label">{tr('miniTool')}</span>
+                  <span aria-hidden>⟨</span>
+                </button>
+              )}
               {sideOpen && (
               <aside className="mini-tool side-rail">
                 <div className="mini-head">

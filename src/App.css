@@ -940,6 +940,7 @@ input {
 }
 
 .workspace {
+  position: relative;
   flex: 1;
   min-height: 0;
   display: grid;
@@ -990,6 +991,60 @@ input {
 .panel-collapse:hover {
   color: var(--text);
   background: var(--btn-hover);
+}
+
+.panel-reopen {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  border: 1px solid var(--line);
+  background: rgba(18, 28, 40, 0.96);
+  color: var(--muted);
+  cursor: pointer;
+  z-index: 6;
+  flex-shrink: 0;
+  transition:
+    color 0.15s ease,
+    background 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.panel-reopen:hover {
+  color: #e8fffc;
+  background: var(--teal-dim);
+  border-color: rgba(0, 196, 187, 0.45);
+}
+
+.panel-reopen-left {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  min-width: 28px;
+  padding: 0.85rem 0.35rem;
+  border-radius: 0 10px 10px 0;
+  border-left: none;
+}
+
+.panel-reopen-right {
+  align-self: center;
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  min-width: 28px;
+  padding: 0.85rem 0.35rem;
+  border-radius: 10px 0 0 10px;
+  border-right: none;
+  margin-left: auto;
+}
+
+.panel-reopen-label {
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .patient-select {
@@ -1281,6 +1336,7 @@ button.primary {
 }
 
 .viewer-body {
+  position: relative;
   flex: 1;
   min-height: 0;
   display: grid;
@@ -1289,6 +1345,10 @@ button.primary {
 
 .viewer-body.has-side {
   grid-template-columns: 1fr 280px;
+}
+
+.viewer-body.no-side {
+  grid-template-columns: 1fr auto;
 }
 
 .viewer-main {
@@ -1697,6 +1757,10 @@ button.primary {
   }
   .mini-tool,
   .dicom-info {
+    display: none !important;
+  }
+
+  .panel-reopen-right {
     display: none !important;
   }
   .status-line {
