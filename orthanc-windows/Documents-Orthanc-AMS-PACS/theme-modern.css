@@ -1,16 +1,25 @@
-/* AMS PACS theme */
-.ui-header .orthanc-name:before {
-  content: none;
+/* AMS PACS — visual limpo sobre o Orthanc Explorer */
+
+.ams-logo-wrap {
+  margin: 1.25rem 0 0.5rem;
+  padding: 0 1rem;
 }
-body, .ui-page {
-  background: #0f172a;
+
+.ams-logo {
+  display: inline-block;
+  max-width: min(420px, 88vw);
+  width: 100%;
+  height: auto;
 }
-.ui-bar-a, .ui-header {
-  background: #0b1220 !important;
-  border-color: #1e293b !important;
+
+/* Título AMS no header */
+.ui-header .ui-title .orthanc-name:empty + *,
+.ui-header .orthanc-name {
+  font-weight: 600;
 }
-#lookup .ui-content img[alt="Orthanc"],
-#lookup img[alt="AMS PACS"],
-img[src="orthanc-logo.png"] {
-  max-height: 72px;
+
+/* Botão AMS no menu Acesso */
+#study-ams-viewer,
+#series-ams-viewer {
+  font-weight: 600;
 }
