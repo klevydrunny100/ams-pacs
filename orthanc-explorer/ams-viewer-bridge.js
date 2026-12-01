@@ -12,7 +12,7 @@
   'use strict';
 
   var DEFAULT_VIEWER =
-    'https://rawcdn.githack.com/klevydrunny100/ams-pacs/949876a3eb3b02cb515c1b72f805c2981f9a7346/index.html';
+    'https://rawcdn.githack.com/klevydrunny100/ams-pacs/74fd7904e2bcb26c9a882db13c8dea436623c128/index.html';
 
   function getViewerBase() {
     try {
