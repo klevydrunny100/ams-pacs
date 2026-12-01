@@ -478,17 +478,17 @@ input {
 
 .ai-panel {
   position: fixed;
-  top: 100px;
-  right: 12px;
-  width: min(360px, calc(100vw - 24px));
-  height: min(560px, calc(100vh - 80px));
+  top: 88px;
+  right: 16px;
+  width: min(560px, calc(100vw - 32px));
+  height: min(720px, calc(100vh - 104px));
   z-index: 80;
   display: flex;
   flex-direction: column;
   background:
     linear-gradient(165deg, rgba(18, 28, 40, 0.98), rgba(8, 14, 22, 0.98));
   border: 1px solid rgba(0, 165, 158, 0.35);
-  border-radius: 14px;
+  border-radius: 16px;
   box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
   overflow: hidden;
 }
@@ -498,22 +498,22 @@ input {
   align-items: flex-start;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 0.85rem 0.95rem 0.65rem;
+  padding: 1rem 1.1rem 0.75rem;
   border-bottom: 1px solid var(--line);
   background: linear-gradient(90deg, rgba(11, 58, 103, 0.45), rgba(0, 165, 158, 0.12));
 }
 
 .ai-head strong {
   display: block;
-  font-size: 13px;
+  font-size: 15px;
   letter-spacing: 0.03em;
 }
 
 .ai-head span {
   display: block;
-  margin-top: 0.2rem;
+  margin-top: 0.25rem;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .ai-close {
@@ -534,24 +534,24 @@ input {
 }
 
 .ai-suggestions {
-  padding: 0.55rem 0.85rem 0.35rem;
+  padding: 0.7rem 1.05rem 0.45rem;
   border-bottom: 1px solid rgba(255, 255, 255, 0.04);
 }
 
 .ai-suggestions em {
   display: block;
   font-style: normal;
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--muted);
-  margin-bottom: 0.35rem;
+  margin-bottom: 0.4rem;
 }
 
 .ai-suggestions > div {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem;
+  gap: 0.4rem;
 }
 
 .ai-suggestions button {
@@ -559,8 +559,8 @@ input {
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.03);
   color: var(--text);
-  padding: 0.22rem 0.55rem;
-  font-size: 11px;
+  padding: 0.32rem 0.7rem;
+  font-size: 12px;
   cursor: pointer;
 }
 
@@ -572,18 +572,18 @@ input {
 .ai-messages {
   flex: 1;
   overflow: auto;
-  padding: 0.75rem 0.85rem;
+  padding: 0.95rem 1.1rem;
   display: flex;
   flex-direction: column;
-  gap: 0.55rem;
+  gap: 0.7rem;
 }
 
 .ai-bubble {
-  max-width: 92%;
-  padding: 0.55rem 0.7rem;
+  max-width: 94%;
+  padding: 0.7rem 0.9rem;
   border-radius: 12px;
-  line-height: 1.45;
-  font-size: 12px;
+  line-height: 1.5;
+  font-size: 13.5px;
   white-space: pre-wrap;
 }
 
@@ -617,8 +617,8 @@ input {
 
 .ai-input {
   display: flex;
-  gap: 0.4rem;
-  padding: 0.55rem 0.75rem 0.35rem;
+  gap: 0.5rem;
+  padding: 0.7rem 1.05rem 0.45rem;
   border-top: 1px solid var(--line);
 }
 
@@ -626,10 +626,11 @@ input {
   flex: 1;
   min-width: 0;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 10px;
   background: rgba(0, 0, 0, 0.25);
-  padding: 0.45rem 0.6rem;
+  padding: 0.6rem 0.8rem;
   outline: none;
+  font-size: 14px;
 }
 
 .ai-input input:focus {
@@ -638,12 +639,13 @@ input {
 
 .ai-input button {
   border: 1px solid rgba(0, 165, 158, 0.45);
-  border-radius: 8px;
+  border-radius: 10px;
   background: rgba(0, 165, 158, 0.28);
   color: #b8fffb;
-  padding: 0.45rem 0.7rem;
+  padding: 0.6rem 0.95rem;
   cursor: pointer;
   font-weight: 650;
+  font-size: 13px;
 }
 
 .ai-input button:hover {
@@ -653,10 +655,10 @@ input {
 
 .ai-disclaimer {
   margin: 0;
-  padding: 0 0.85rem 0.7rem;
+  padding: 0 1.05rem 0.85rem;
   color: var(--muted);
-  font-size: 10px;
-  line-height: 1.4;
+  font-size: 11px;
+  line-height: 1.45;
 }
 
 .toolbar-row {
