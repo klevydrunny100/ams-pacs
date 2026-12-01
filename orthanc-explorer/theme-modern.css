@@ -1,0 +1,25 @@
+/* AMS PACS — visual limpo sobre o Orthanc Explorer */
+
+.ams-logo-wrap {
+  margin: 1.25rem 0 0.5rem;
+  padding: 0 1rem;
+}
+
+.ams-logo {
+  display: inline-block;
+  max-width: min(420px, 88vw);
+  width: 100%;
+  height: auto;
+}
+
+/* Título AMS no header */
+.ui-header .ui-title .orthanc-name:empty + *,
+.ui-header .orthanc-name {
+  font-weight: 600;
+}
+
+/* Botão AMS no menu Acesso */
+#study-ams-viewer,
+#series-ams-viewer {
+  font-weight: 600;
+}

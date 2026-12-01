@@ -5,7 +5,7 @@
   'use strict';
 
   var DEFAULT_VIEWER =
-    'https://rawcdn.githack.com/klevydrunny100/ams-pacs/74fd7904e2bcb26c9a882db13c8dea436623c128/index.html';
+    'http://127.0.0.1:8042/ams/';
 
   function getViewerBase() {
     try {

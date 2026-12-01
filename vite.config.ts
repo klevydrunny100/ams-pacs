@@ -17,6 +17,11 @@ export default defineConfig({
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/orthanc/, ''),
       },
+      // Same-origin style path used when AMS is later served under Orthanc.
+      '/dicom-web': {
+        target: process.env.ORTHANC_URL || 'http://127.0.0.1:8042',
+        changeOrigin: true,
+      },
     },
   },
 })

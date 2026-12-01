@@ -1,0 +1,52 @@
+Conexão Orthanc ↔ AMS PACS (Windows)
+====================================
+
+Objectivo: abrir o AMS em http://127.0.0.1:8042/ams/
+e carregar exames do Orthanc via DICOMweb (mesmo PC, sem CORS).
+
+PASSO 1 — DICOMweb no Orthanc
+-----------------------------
+Na pasta Configuration do Orthanc, abre (ou cria) dicomweb.json:
+
+{
+  "DicomWeb": {
+    "Enable": true,
+    "Root": "/dicom-web/"
+  }
+}
+
+Confirma que em Plugins existe o DICOMweb (vem no instalador).
+
+PASSO 2 — Pasta do viewer AMS
+-----------------------------
+Extrai AMS-VIEWER.zip para:
+
+  C:\Users\LENOVO\Documents\Orthanc\AMS-VIEWER
+
+(deve ter index.html dentro)
+
+PASSO 3 — ServeFolders
+----------------------
+No orthanc.json (junto do Plugins), usa:
+
+  "ServeFolders" : {
+    "/ams" : "C:/Users/LENOVO/Documents/Orthanc/AMS-VIEWER"
+  },
+
+(Se já tinhas "/app", podes manter os dois.)
+
+PASSO 4 — Reiniciar
+-------------------
+Services → Orthanc → Restart
+
+PASSO 5 — Abrir e ligar
+-----------------------
+1) Browser: http://127.0.0.1:8042/ams/
+2) No AMS: menu → Abrir do Orthanc…
+3) URL DICOMweb: /dicom-web   (ou http://127.0.0.1:8042/dicom-web)
+4) Testar ligação → Pesquisar → Abrir série
+
+Teste rápido DICOMweb:
+  http://127.0.0.1:8042/dicom-web/studies
+
+Se isto não abrir JSON/lista, o plugin DICOMweb não está activo.

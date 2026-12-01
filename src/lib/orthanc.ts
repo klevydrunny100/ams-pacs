@@ -33,7 +33,12 @@ export function getDicomwebBase(): string {
   }
   const env = (import.meta as ImportMeta & { env?: Record<string, string> }).env
     ?.VITE_DICOMWEB_BASE
-  return (env || '/orthanc/dicom-web').replace(/\/$/, '')
+  if (env?.trim()) return env.trim().replace(/\/$/, '')
+  // Dev (Vite proxy) vs production served under Orthanc (/ams → /dicom-web)
+  const isDev = Boolean(
+    (import.meta as ImportMeta & { env?: { DEV?: boolean } }).env?.DEV,
+  )
+  return (isDev ? '/orthanc/dicom-web' : '/dicom-web').replace(/\/$/, '')
 }
 
 export function setDicomwebBase(url: string) {
