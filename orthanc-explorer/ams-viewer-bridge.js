@@ -168,4 +168,9 @@
   if (window.console && console.log) {
     console.log('[AMS PACS] bridge carregado');
   }
+  try {
+    alert('AMS PACS bridge OK — o script carregou');
+  } catch (e) {
+    /* ignore */
+  }
 })();
