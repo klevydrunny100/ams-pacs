@@ -4,62 +4,137 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>AMS Archive</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
-    <header class="top">
-      <div class="brand">
-        <img src="/logo.png" alt="AMS PACS" class="logo" />
+    <header class="oe-header">
+      <div class="oe-brand">
+        <img src="/logo.png" alt="AMS PACS" class="oe-logo" />
         <div>
           <h1>AMS Archive</h1>
-          <p>Arquivo DICOM · ligação directa ao AMS PACS</p>
+          <p>Explorer · arquivo DICOM</p>
         </div>
       </div>
-      <div class="stats" id="stats">A carregar…</div>
+      <div class="oe-header-meta" id="stats">A carregar…</div>
     </header>
 
-    <main class="layout">
-      <section class="panel">
-        <h2>Modalidades (DICOM)</h2>
-        <div id="dimseInfo" class="conn">A carregar…</div>
-        <h2>Importar (web)</h2>
-        <p class="hint">Arrasta ficheiros .dcm ou um .zip da série.</p>
-        <form id="uploadForm">
-          <input id="fileInput" type="file" multiple accept=".dcm,.dicom,.zip,application/dicom,application/zip" />
-          <button type="submit" class="primary">Carregar</button>
-        </form>
-        <div id="uploadStatus" class="status"></div>
-        <h2>Peers C-MOVE</h2>
-        <p class="hint">Destinos para C-MOVE (AET / host / porta).</p>
-        <form id="peerForm" class="peer-form">
-          <input id="peerAet" placeholder="AET" required />
-          <input id="peerHost" placeholder="Host" required />
-          <input id="peerPort" placeholder="Porta" type="number" required />
-          <button type="submit">Adicionar</button>
-        </form>
-        <div id="peers" class="list muted">Nenhum peer</div>
+    <nav class="oe-tabs" role="tablist">
+      <button type="button" class="oe-tab active" data-tab="studies">Estudos</button>
+      <button type="button" class="oe-tab" data-tab="import">Importar</button>
+      <button type="button" class="oe-tab" data-tab="system">Sistema</button>
+    </nav>
+
+    <main class="oe-main">
+      <section class="oe-page active" id="page-studies">
+        <div class="oe-toolbar">
+          <form id="searchForm" class="oe-search">
+            <label>
+              Paciente
+              <input id="qName" type="text" placeholder="Nome" autocomplete="off" />
+            </label>
+            <label>
+              ID
+              <input id="qId" type="text" placeholder="Patient ID" autocomplete="off" />
+            </label>
+            <button id="btnSearch" type="submit" class="oe-btn">Pesquisar</button>
+            <button id="btnReload" type="button" class="oe-btn oe-btn-ghost">Actualizar</button>
+          </form>
+        </div>
+
+        <div class="oe-split">
+          <div class="oe-pane">
+            <div class="oe-pane-title">Estudos encontrados</div>
+            <div class="oe-table-wrap">
+              <table class="oe-table" id="studiesTable">
+                <thead>
+                  <tr>
+                    <th>Paciente</th>
+                    <th>ID</th>
+                    <th>Data</th>
+                    <th>Modalidade</th>
+                    <th>Descrição</th>
+                    <th>Img</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody id="studies"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <aside class="oe-pane oe-side">
+            <div class="oe-pane-title">Séries do estudo</div>
+            <div id="series" class="oe-empty">Seleccione um estudo na tabela.</div>
+          </aside>
+        </div>
       </section>
 
-      <section class="panel grow">
-        <div class="toolbar">
-          <h2>Estudos</h2>
-          <div class="search">
-            <input id="qName" placeholder="Nome do paciente" />
-            <input id="qId" placeholder="ID do paciente" />
-            <button id="btnSearch" type="button">Pesquisar</button>
+      <section class="oe-page" id="page-import">
+        <div class="oe-card">
+          <h2>Carregar ficheiros DICOM</h2>
+          <p class="oe-hint">
+            Envie instâncias <code>.dcm</code> ou um <code>.zip</code> com a série. Para envio
+            directo da modalidade, use a aba Sistema (DIMSE).
+          </p>
+          <form id="uploadForm" class="oe-upload">
+            <input
+              id="fileInput"
+              type="file"
+              multiple
+              accept=".dcm,.dicom,.zip,application/dicom,application/zip"
+            />
+            <button type="submit" class="oe-btn oe-btn-primary">Carregar para o arquivo</button>
+          </form>
+          <pre id="uploadStatus" class="oe-status" hidden></pre>
+        </div>
+      </section>
+
+      <section class="oe-page" id="page-system">
+        <div class="oe-grid-2">
+          <div class="oe-card">
+            <h2>Ligação DICOM (modalidades)</h2>
+            <p class="oe-hint">Configure o equipamento com estes parâmetros (tipo Orthanc).</p>
+            <dl id="dimseInfo" class="oe-dl">
+              <div><dt>AET</dt><dd>—</dd></div>
+              <div><dt>Host</dt><dd>—</dd></div>
+              <div><dt>Porta</dt><dd>—</dd></div>
+              <div><dt>Serviços</dt><dd>—</dd></div>
+            </dl>
+          </div>
+
+          <div class="oe-card">
+            <h2>Peers C-MOVE</h2>
+            <p class="oe-hint">Destinos conhecidos para C-MOVE (AET / host / porta).</p>
+            <form id="peerForm" class="oe-peer-form">
+              <input id="peerAet" placeholder="AET" required />
+              <input id="peerHost" placeholder="Host" required />
+              <input id="peerPort" placeholder="Porta" type="number" required />
+              <button type="submit" class="oe-btn">Adicionar</button>
+            </form>
+            <table class="oe-table oe-table-compact">
+              <thead>
+                <tr>
+                  <th>AET</th>
+                  <th>Host</th>
+                  <th>Porta</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="peers"></tbody>
+            </table>
           </div>
         </div>
-        <div id="studies" class="list"></div>
-      </section>
-
-      <section class="panel side">
-        <h2>Séries</h2>
-        <div id="series" class="list muted">Selecciona um estudo</div>
       </section>
     </main>
 
-    <footer>
-      AMS Archive · DIMSE SCP · DICOMweb <code>/dicom-web</code> · Viewer AMS
+    <footer class="oe-footer">
+      AMS Archive · DIMSE SCP · DICOMweb <code>/dicom-web</code> · Viewer AMS PACS
     </footer>
     <script src="/app.js"></script>
   </body>

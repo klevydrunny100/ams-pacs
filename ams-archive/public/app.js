@@ -14,6 +14,23 @@ async function j(url, opts) {
   return res.json()
 }
 
+function esc(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+}
+
+document.querySelectorAll('.oe-tab').forEach((tab) => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.oe-tab').forEach((t) => t.classList.remove('active'))
+    document.querySelectorAll('.oe-page').forEach((p) => p.classList.remove('active'))
+    tab.classList.add('active')
+    document.getElementById(`page-${tab.dataset.tab}`).classList.add('active')
+  })
+})
+
 async function refreshStats() {
   const s = await j('/stats')
   statsEl.textContent = `${s.patients} pacientes · ${s.studies} estudos · ${s.series} séries · ${s.instances} imagens`
@@ -23,10 +40,10 @@ async function refreshSystem() {
   const sys = await j('/system')
   const host = location.hostname || '127.0.0.1'
   dimseInfo.innerHTML = `
-    <div><span>AET</span><code>${sys.DicomAet}</code></div>
-    <div><span>Host</span><code>${host}</code></div>
-    <div><span>Porta DICOM</span><code>${sys.DicomPort}</code></div>
-    <div><span>Serviços</span><code>C-ECHO · C-STORE · C-FIND · C-GET · C-MOVE</code></div>
+    <div><dt>AET</dt><dd>${esc(sys.DicomAet)}</dd></div>
+    <div><dt>Host</dt><dd>${esc(host)}</dd></div>
+    <div><dt>Porta</dt><dd>${esc(sys.DicomPort)}</dd></div>
+    <div><dt>Serviços</dt><dd>C-ECHO · C-STORE · C-FIND · C-GET · C-MOVE</dd></div>
   `
   peers = sys.Peers || (await j('/peers'))
   renderPeers()
@@ -35,17 +52,19 @@ async function refreshSystem() {
 function renderPeers() {
   peersEl.innerHTML = ''
   if (!peers.length) {
-    peersEl.textContent = 'Nenhum peer'
-    peersEl.classList.add('muted')
+    peersEl.innerHTML = `<tr><td colspan="4" class="oe-muted">Nenhum peer configurado</td></tr>`
     return
   }
-  peersEl.classList.remove('muted')
   for (const p of peers) {
-    const row = document.createElement('div')
-    row.className = 'peer-row'
-    row.innerHTML = `<code>${p.AET}</code> · ${p.Host}:${p.Port}
-      <button type="button" data-del>Remover</button>`
-    row.querySelector('[data-del]').onclick = async () => {
+    const tr = document.createElement('tr')
+    tr.innerHTML = `
+      <td class="mono">${esc(p.AET)}</td>
+      <td class="mono">${esc(p.Host)}</td>
+      <td class="mono">${esc(p.Port)}</td>
+      <td class="actions">
+        <button type="button" class="oe-btn oe-btn-sm oe-btn-danger" data-del>Remover</button>
+      </td>`
+    tr.querySelector('[data-del]').onclick = async () => {
       peers = peers.filter((x) => !(x.AET === p.AET && x.Host === p.Host && x.Port === p.Port))
       peers = await j('/peers', {
         method: 'PUT',
@@ -54,7 +73,7 @@ function renderPeers() {
       })
       renderPeers()
     }
-    peersEl.appendChild(row)
+    peersEl.appendChild(tr)
   }
 }
 
@@ -81,30 +100,42 @@ async function loadStudies() {
   const rows = await j(`/studies?${qs}`)
   studiesEl.innerHTML = ''
   if (!rows.length) {
-    studiesEl.innerHTML = '<div class="muted">Nenhum estudo</div>'
+    studiesEl.innerHTML = `<tr><td colspan="7" class="oe-muted">Nenhum estudo encontrado</td></tr>`
     return
   }
   for (const st of rows) {
-    const card = document.createElement('div')
-    card.className = 'card' + (selectedStudy === st.StudyInstanceUID ? ' active' : '')
-    card.innerHTML = `
-      <div class="title">${st.PatientName || '(sem nome)'} · ${st.PatientID || '—'}</div>
-      <div class="meta">${st.StudyDate || '----'} · ${st.Modalities || '?'} · ${st.Instances} img</div>
-      <div class="meta">${st.StudyDescription || ''}</div>
-      <div class="actions">
-        <button type="button" data-open>Séries</button>
-        <button type="button" class="danger" data-del>Apagar</button>
-      </div>`
-    card.querySelector('[data-open]').onclick = () => openStudy(st.StudyInstanceUID)
-    card.querySelector('[data-del]').onclick = async () => {
-      if (!confirm('Apagar este estudo?')) return
+    const tr = document.createElement('tr')
+    if (selectedStudy === st.StudyInstanceUID) tr.classList.add('active')
+    tr.innerHTML = `
+      <td><strong>${esc(st.PatientName || '(sem nome)')}</strong></td>
+      <td class="mono">${esc(st.PatientID || '—')}</td>
+      <td class="mono">${esc(st.StudyDate || '————')}</td>
+      <td>${esc(st.Modalities || '?')}</td>
+      <td>${esc(st.StudyDescription || '')}</td>
+      <td class="mono">${esc(st.Instances)}</td>
+      <td class="actions">
+        <button type="button" class="oe-btn oe-btn-sm" data-open>Abrir</button>
+        <button type="button" class="oe-btn oe-btn-sm oe-btn-danger" data-del>Apagar</button>
+      </td>`
+    tr.onclick = (ev) => {
+      if (ev.target.closest('button')) return
+      openStudy(st.StudyInstanceUID)
+    }
+    tr.querySelector('[data-open]').onclick = (ev) => {
+      ev.stopPropagation()
+      openStudy(st.StudyInstanceUID)
+    }
+    tr.querySelector('[data-del]').onclick = async (ev) => {
+      ev.stopPropagation()
+      if (!confirm('Apagar este estudo do arquivo?')) return
       await j(`/studies/${encodeURIComponent(st.StudyInstanceUID)}`, { method: 'DELETE' })
       selectedStudy = null
-      seriesEl.innerHTML = 'Selecciona um estudo'
+      seriesEl.className = 'oe-empty'
+      seriesEl.textContent = 'Seleccione um estudo na tabela.'
       await refreshStats()
       await loadStudies()
     }
-    studiesEl.appendChild(card)
+    studiesEl.appendChild(tr)
   }
 }
 
@@ -112,41 +143,55 @@ async function openStudy(studyUid) {
   selectedStudy = studyUid
   await loadStudies()
   const rows = await j(`/studies/${encodeURIComponent(studyUid)}/series`)
-  seriesEl.innerHTML = ''
+  seriesEl.className = ''
   if (!rows.length) {
-    seriesEl.textContent = 'Sem séries'
+    seriesEl.className = 'oe-empty'
+    seriesEl.textContent = 'Sem séries neste estudo'
     return
   }
+  const ul = document.createElement('ul')
+  ul.className = 'oe-series'
   for (const se of rows) {
-    const card = document.createElement('div')
-    card.className = 'card'
-    card.innerHTML = `
-      <div class="title">${se.Modality || '?'} · ${se.SeriesDescription || se.SeriesNumber || 'Série'}</div>
-      <div class="meta">${se.Instances} imagens</div>
-      <div class="actions">
-        <button type="button" class="open-ams" data-ams>Abrir no AMS PACS</button>
-      </div>`
-    card.querySelector('[data-ams]').onclick = async () => {
+    const li = document.createElement('li')
+    li.innerHTML = `
+      <div>
+        <div class="title">${esc(se.Modality || '?')} · ${esc(se.SeriesDescription || se.SeriesNumber || 'Série')}</div>
+        <div class="meta">${esc(se.Instances)} imagens · #${esc(se.SeriesNumber || '—')}</div>
+      </div>
+      <button type="button" class="oe-btn oe-btn-primary oe-btn-sm" data-ams>Abrir no AMS PACS</button>`
+    li.querySelector('[data-ams]').onclick = async () => {
       const link = await j(
         `/viewer-link?studyUid=${encodeURIComponent(studyUid)}&seriesUid=${encodeURIComponent(se.SeriesInstanceUID)}`,
       )
       window.open(link.url, '_blank')
     }
-    seriesEl.appendChild(card)
+    ul.appendChild(li)
   }
+  seriesEl.innerHTML = ''
+  seriesEl.appendChild(ul)
 }
 
-document.getElementById('btnSearch').onclick = () => loadStudies()
+document.getElementById('searchForm').onsubmit = (e) => {
+  e.preventDefault()
+  loadStudies()
+}
+document.getElementById('btnReload').onclick = () => {
+  refreshStats()
+  loadStudies()
+}
+
 document.getElementById('uploadForm').onsubmit = async (e) => {
   e.preventDefault()
   const input = document.getElementById('fileInput')
   if (!input.files?.length) return
   const fd = new FormData()
   for (const f of input.files) fd.append('files', f)
+  uploadStatus.hidden = false
   uploadStatus.textContent = 'A carregar…'
   try {
     const out = await j('/tools/upload', { method: 'POST', body: fd })
-    uploadStatus.textContent = `OK: ${out.ok} ficheiro(s)` + (out.errors?.length ? `\nFalhas: ${out.errors.length}` : '')
+    uploadStatus.textContent =
+      `OK: ${out.ok} ficheiro(s)` + (out.errors?.length ? `\nFalhas: ${out.errors.length}` : '')
     input.value = ''
     await refreshStats()
     await loadStudies()
