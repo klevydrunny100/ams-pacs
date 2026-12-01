@@ -116,10 +116,12 @@ code {
 
 .oe-tab.active {
   background: var(--bg-panel);
-  color: var(--text);
+  color: var(--accent-strong);
   border-color: var(--border-strong);
+  border-bottom: 2px solid var(--accent);
   position: relative;
   top: 1px;
+  font-weight: 600;
 }
 
 /* —— Main —— */
