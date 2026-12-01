@@ -1,11 +1,11 @@
 /**
- * AMS PACS — bridge Orthanc Explorer → visualizador web.
- * Drop into Orthanc Explorer next to explorer.js / explorer.html.
+ * AMS PACS — Orthanc Explorer bridge
+ * 1) Put this file next to explorer.html
+ * 2) In explorer.html <head>, after explorer.js, add:
+ *      <script src="ams-viewer-bridge.js"></script>
+ * 3) Ctrl+F5 on Orthanc
  *
- * Configure the viewer URL once in the browser console (on Orthanc):
- *   localStorage.setItem('ams.pacs.viewerUrl', 'https://…/index.html')
- * Optional DICOMweb base (defaults to same-origin /dicom-web):
- *   localStorage.setItem('ams.pacs.dicomwebBase', 'https://teu-orthanc/dicom-web')
+ * Injects "Abrir no AMS PACS" into study/series Access menus automatically.
  */
 
 (function () {
@@ -29,7 +29,6 @@
     } catch (e) {
       /* ignore */
     }
-    // Orthanc DICOMweb plugin on the same host
     return window.location.origin.replace(/\/$/, '') + '/dicom-web';
   }
 
@@ -42,7 +41,7 @@
     try {
       url = new URL(getViewerBase(), window.location.href);
     } catch (e) {
-      alert('URL do AMS PACS inválida. Configure localStorage ams.pacs.viewerUrl');
+      alert('URL do AMS PACS inválida.');
       return;
     }
     url.searchParams.set('orthancStudy', studyUid);
@@ -60,13 +59,47 @@
     return mainTags[tag] == null ? '' : String(mainTags[tag]);
   }
 
-  $('#study-ams-viewer').live('click', function (e) {
+  function ensureButton(listId, buttonId, beforeSelector) {
+    var $list = $('#' + listId);
+    if (!$list.length) return;
+    if ($('#' + buttonId).length) return;
+
+    var $li = $(
+      '<li data-icon="arrow-r" data-theme="b">' +
+        '<a href="#" id="' + buttonId + '">Abrir no AMS PACS</a>' +
+      '</li>'
+    );
+
+    var $before = beforeSelector ? $list.find(beforeSelector).closest('li') : $();
+    if ($before.length) {
+      $li.insertBefore($before);
+    } else {
+      $list.append($li);
+    }
+
+    try {
+      $list.listview('refresh');
+    } catch (e) {
+      /* listview may not be ready yet */
+    }
+  }
+
+  function injectButtons() {
+    ensureButton('study-access', 'study-ams-viewer', '#study-archive');
+    ensureButton('series-access', 'series-ams-viewer', '#series-archive');
+  }
+
+  $(document).on('pageinit pageshow pagechange', injectButtons);
+  $(injectButtons);
+  setTimeout(injectButtons, 500);
+  setTimeout(injectButtons, 1500);
+
+  $(document).on('click', '#study-ams-viewer', function (e) {
     e.preventDefault();
-    if (!$.mobile.pageData || !$.mobile.pageData.uuid) return;
+    if (!$.mobile || !$.mobile.pageData || !$.mobile.pageData.uuid) return;
     var studyId = $.mobile.pageData.uuid;
     GetResource('/studies/' + studyId + '?full', function (study) {
       var studyUid = tagValue(study.MainDicomTags, STUDY_INSTANCE_UID);
-      // Prefer first series when opening from study page
       GetResource('/studies/' + studyId + '/series?full', function (seriesList) {
         var seriesUid = '';
         if (seriesList && seriesList.length) {
@@ -77,15 +110,16 @@
     });
   });
 
-  $('#series-ams-viewer').live('click', function (e) {
+  $(document).on('click', '#series-ams-viewer', function (e) {
     e.preventDefault();
-    if (!$.mobile.pageData || !$.mobile.pageData.uuid) return;
+    if (!$.mobile || !$.mobile.pageData || !$.mobile.pageData.uuid) return;
     var seriesId = $.mobile.pageData.uuid;
     GetResource('/series/' + seriesId + '?full', function (series) {
       GetResource('/studies/' + series.ParentStudy + '?full', function (study) {
-        var studyUid = tagValue(study.MainDicomTags, STUDY_INSTANCE_UID);
-        var seriesUid = tagValue(series.MainDicomTags, SERIES_INSTANCE_UID);
-        openAmsViewer(studyUid, seriesUid);
+        openAmsViewer(
+          tagValue(study.MainDicomTags, STUDY_INSTANCE_UID),
+          tagValue(series.MainDicomTags, SERIES_INSTANCE_UID),
+        );
       });
     });
   });
