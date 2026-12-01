@@ -95,6 +95,7 @@ export default function App() {
   const [menuOpen, setMenuOpen] = useState<string | null>(null)
   const [aiOpen, setAiOpen] = useState(false)
   const [explorerOpen, setExplorerOpen] = useState(true)
+  const [sideOpen, setSideOpen] = useState(true)
   const [infoOpen, setInfoOpen] = useState(false)
   const [cineFps, setCineFps] = useState(8)
   const [crosshair, setCrosshair] = useState<{ x: number; y: number } | null>(null)
@@ -182,6 +183,7 @@ export default function App() {
       setPhoneUi(phone)
       if (phone) {
         setExplorerOpen(false)
+        setSideOpen(false)
         setInfoOpen(false)
         applyUiZoom(1)
         setMobileNav(false)
@@ -1095,6 +1097,17 @@ export default function App() {
               </button>
             ))}
           </div>
+          <button
+            type="button"
+            className="profile-chip"
+            title={tr('profile')}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <span className="profile-avatar" aria-hidden>
+              A
+            </span>
+            <span>{tr('profile')}</span>
+          </button>
           <div className="status-line">{status}</div>
         </div>
       </header>
@@ -1500,7 +1513,7 @@ export default function App() {
               icon="panels"
               label={tr('tbView')}
               caret
-              active={tbMenu === 'panels' || explorerOpen || infoOpen}
+              active={tbMenu === 'panels' || explorerOpen || sideOpen || infoOpen}
               onClick={(e) => {
                 e.stopPropagation()
                 toggleTb('panels')
@@ -1518,9 +1531,19 @@ export default function App() {
                   {tr('explorerToggle')}
                 </button>
                 <button
+                  className={sideOpen ? 'on' : ''}
+                  onClick={() => {
+                    setSideOpen((v) => !v)
+                    setTbMenu(null)
+                  }}
+                >
+                  {tr('sideToggle')}
+                </button>
+                <button
                   className={infoOpen ? 'on' : ''}
                   onClick={() => {
                     setInfoOpen((v) => !v)
+                    if (!sideOpen) setSideOpen(true)
                     setTbMenu(null)
                   }}
                 >
@@ -1596,10 +1619,24 @@ export default function App() {
         </div>
       </div>
 
-      <div className={`workspace ${!activeTab || !activeStudy ? 'workspace-empty' : ''}`}>
+      <div
+        className={`workspace ${!activeTab || !activeStudy ? 'workspace-empty' : ''} ${
+          explorerOpen && activeTab && activeStudy ? 'has-explorer' : 'no-explorer'
+        }`}
+      >
         {explorerOpen && activeTab && activeStudy && (
         <aside className="dicom-explorer">
-          <div className="explorer-head">{tr('explorer')}</div>
+          <div className="explorer-head">
+            <span>{tr('explorer')}</span>
+            <button
+              type="button"
+              className="panel-collapse"
+              title={tr('explorerToggle')}
+              onClick={() => setExplorerOpen(false)}
+            >
+              ⟨
+            </button>
+          </div>
           <label className="patient-select">
             <span>{tr('patient')}</span>
             <select
@@ -1737,7 +1774,7 @@ export default function App() {
               </ul>
             </div>
           ) : (
-            <div className="viewer-body">
+            <div className={`viewer-body ${sideOpen ? 'has-side' : 'no-side'}`}>
               <div className="viewer-main">
               {mprVolume && (
                 <div className="mpr-plane-bar" role="tablist" aria-label="MPR">
@@ -1966,8 +2003,19 @@ export default function App() {
               </div>
               </div>
 
-              <aside className="mini-tool">
-                <div className="mini-head">{tr('miniTool')}</div>
+              {sideOpen && (
+              <aside className="mini-tool side-rail">
+                <div className="mini-head">
+                  <span>{tr('miniTool')}</span>
+                  <button
+                    type="button"
+                    className="panel-collapse"
+                    title={tr('sideToggle')}
+                    onClick={() => setSideOpen(false)}
+                  >
+                    ⟩
+                  </button>
+                </div>
                 <label>
                   {tr('series')}
                   <select
@@ -2074,72 +2122,117 @@ export default function App() {
                     </em>
                   </div>
                 )}
+                <div className="meta-block">
+                  <div>
+                    <span>{tr('tbMeasure')}</span>
+                    <strong>{activePane?.measurements.length ?? 0}</strong>
+                  </div>
+                </div>
+                <button type="button" className="side-ai-btn" onClick={() => setAiOpen(true)}>
+                  ✦ {tr('ai')}
+                </button>
                 <p className="note">{tr('disclaimer')}</p>
+                {infoOpen && (
+                  <div className="dicom-info nested-info">
+                    <div className="mini-head">{tr('infoPanel')}</div>
+                    <dl>
+                      {[
+                        ['PatientName', activeStudy.patientName],
+                        ['PatientID', activeStudy.patientId],
+                        ['PatientSex', activeStudy.patientSex],
+                        ['PatientAge', activeStudy.patientAge],
+                        ['StudyDate', activeStudy.studyDate],
+                        ['StudyTime', activeStudy.studyTime],
+                        ['StudyDescription', activeStudy.studyDescription],
+                        ['AccessionNumber', activeStudy.accessionNumber],
+                        ['Modality', activeStudy.modality],
+                        ['ReferringPhysician', activeStudy.referringPhysician],
+                        ['InstitutionName', activeStudy.institution],
+                        [
+                          'SeriesDescription',
+                          activeSeries?.seriesDescription || '—',
+                        ],
+                        [
+                          'Rows×Columns',
+                          activeSeries
+                            ? `${activeSeries.frames[activePane?.frameIndex || 0]?.rows}×${activeSeries.frames[activePane?.frameIndex || 0]?.columns}`
+                            : '—',
+                        ],
+                        [
+                          'PixelSpacing',
+                          activeSeries
+                            ? activeSeries.frames[activePane?.frameIndex || 0]?.pixelSpacing
+                                .map((n) => n.toFixed(3))
+                                .join('\\')
+                            : '—',
+                        ],
+                        [
+                          'WindowCenter',
+                          String(
+                            Math.round(
+                              activePane?.viewport.wl.center ??
+                                activeSeries?.frames[0]?.windowCenter ??
+                                0,
+                            ),
+                          ),
+                        ],
+                        [
+                          'WindowWidth',
+                          String(
+                            Math.round(
+                              activePane?.viewport.wl.width ??
+                                activeSeries?.frames[0]?.windowWidth ??
+                                0,
+                            ),
+                          ),
+                        ],
+                      ].map(([k, v]) => (
+                        <div key={k}>
+                          <dt>{k}</dt>
+                          <dd>{v}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </div>
+                )}
               </aside>
-              {infoOpen && (
-                <aside className="dicom-info">
-                  <div className="mini-head">{tr('infoPanel')}</div>
-                  <dl>
-                    {[
-                      ['PatientName', activeStudy.patientName],
-                      ['PatientID', activeStudy.patientId],
-                      ['PatientSex', activeStudy.patientSex],
-                      ['PatientAge', activeStudy.patientAge],
-                      ['StudyDate', activeStudy.studyDate],
-                      ['StudyTime', activeStudy.studyTime],
-                      ['StudyDescription', activeStudy.studyDescription],
-                      ['AccessionNumber', activeStudy.accessionNumber],
-                      ['Modality', activeStudy.modality],
-                      ['ReferringPhysician', activeStudy.referringPhysician],
-                      ['InstitutionName', activeStudy.institution],
-                      [
-                        'SeriesDescription',
-                        activeSeries?.seriesDescription || '—',
-                      ],
-                      [
-                        'Rows×Columns',
-                        activeSeries
-                          ? `${activeSeries.frames[activePane?.frameIndex || 0]?.rows}×${activeSeries.frames[activePane?.frameIndex || 0]?.columns}`
-                          : '—',
-                      ],
-                      [
-                        'PixelSpacing',
-                        activeSeries
-                          ? activeSeries.frames[activePane?.frameIndex || 0]?.pixelSpacing
-                              .map((n) => n.toFixed(3))
-                              .join('\\')
-                          : '—',
-                      ],
-                      [
-                        'WindowCenter',
-                        String(
-                          Math.round(
-                            activePane?.viewport.wl.center ??
-                              activeSeries?.frames[0]?.windowCenter ??
-                              0,
-                          ),
-                        ),
-                      ],
-                      [
-                        'WindowWidth',
-                        String(
-                          Math.round(
-                            activePane?.viewport.wl.width ??
-                              activeSeries?.frames[0]?.windowWidth ??
-                              0,
-                          ),
-                        ),
-                      ],
-                    ].map(([k, v]) => (
-                      <div key={k}>
-                        <dt>{k}</dt>
-                        <dd>{v}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                </aside>
               )}
             </div>
+          )}
+          {activeTab && activeStudy && activePane && (
+            <footer className="viewer-footer">
+              <span>
+                {tr('image')} {(activePane.frameIndex || 0) + 1}/
+                {activePane.mprPlane && mprVolume
+                  ? planeCount(mprVolume, activePane.mprPlane)
+                  : activeSeries?.frames.length || 0}
+              </span>
+              <span>
+                {tr('series')}{' '}
+                {activeSeries
+                  ? `S${activeSeries.seriesNumber} · ${activeSeries.seriesDescription}`
+                  : '—'}
+              </span>
+              <span>
+                {activeSeries
+                  ? `${activeSeries.frames[activePane.frameIndex]?.columns ?? '—'}×${
+                      activeSeries.frames[activePane.frameIndex]?.rows ?? '—'
+                    }`
+                  : '—'}
+              </span>
+              <span>
+                {tr('zoom')} {Math.round((activePane.viewport.scale || 1) * 100)}%
+              </span>
+              <span>
+                W/L {Math.round(activePane.viewport.wl.width)} /{' '}
+                {Math.round(activePane.viewport.wl.center)}
+              </span>
+              <span>
+                {tr('footerOrient')} {activePane.viewport.rotation}°
+                {activePane.viewport.hflip ? ' · H' : ''}
+                {activePane.viewport.vflip ? ' · V' : ''}
+              </span>
+            </footer>
           )}
         </section>
       </div>

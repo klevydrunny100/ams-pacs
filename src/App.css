@@ -43,10 +43,10 @@ input {
   z-index: 50;
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  padding: 0.35rem 0.85rem;
-  min-height: 88px;
-  height: auto;
+  gap: 0.55rem;
+  padding: 0.25rem 0.75rem;
+  min-height: 56px;
+  height: 56px;
   background: rgba(8, 14, 22, 0.92);
   border-bottom: 1px solid var(--line);
   backdrop-filter: blur(12px);
@@ -58,14 +58,14 @@ input {
   display: flex;
   align-items: center;
   gap: 0;
-  padding: 0.2rem 1.15rem 0.2rem 0.15rem;
+  padding: 0.1rem 0.85rem 0.1rem 0.1rem;
   border-right: 1px solid var(--line);
   min-width: max-content;
   flex-shrink: 0;
 }
 
 .brand-logo {
-  height: clamp(84px, 11vh, 110px);
+  height: clamp(40px, 5.5vh, 52px);
   width: auto;
   max-width: min(680px, 55vw);
   display: block;
@@ -478,7 +478,7 @@ input {
 
 .ai-panel {
   position: fixed;
-  top: 84px;
+  top: 56px;
   right: 10px;
   /* Fallback: wide enough to cover Imagem on typical desktops before JS measures */
   left: auto;
@@ -671,10 +671,11 @@ input {
   z-index: 40;
   display: flex;
   flex-wrap: wrap;
-  gap: 0.45rem;
-  row-gap: 0.45rem;
-  align-items: flex-start;
-  padding: 0.55rem 0.7rem;
+  gap: 0.35rem;
+  row-gap: 0.35rem;
+  align-items: center;
+  padding: 0.35rem 0.55rem;
+  min-height: 50px;
   background: linear-gradient(180deg, #1a222c 0%, #121820 100%);
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   flex-shrink: 0;
@@ -696,17 +697,17 @@ input {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  min-width: 64px;
-  min-height: 58px;
-  padding: 0.45rem 0.55rem !important;
+  gap: 2px;
+  min-width: 56px;
+  min-height: 48px;
+  padding: 0.28rem 0.4rem !important;
   border-radius: 8px !important;
   background: #152231 !important;
   border: 1px solid rgba(148, 180, 210, 0.22) !important;
   color: #e8eef4 !important;
-  font-size: 11px !important;
+  font-size: 10px !important;
   font-weight: 650;
-  line-height: 1.15;
+  line-height: 1.1;
   white-space: nowrap;
   overflow: visible !important;
   text-overflow: clip !important;
@@ -942,7 +943,12 @@ input {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 300px 1fr;
+  grid-template-columns: 240px 1fr;
+}
+
+.workspace.no-explorer,
+.workspace.workspace-empty {
+  grid-template-columns: 1fr;
 }
 
 .dicom-explorer {
@@ -955,6 +961,10 @@ input {
 
 .explorer-head,
 .mini-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
   padding: 0.55rem 0.75rem;
   background: linear-gradient(90deg, rgba(11, 58, 103, 0.45), rgba(0, 165, 158, 0.12));
   border-bottom: 1px solid var(--line);
@@ -962,6 +972,24 @@ input {
   font-size: 12px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
+}
+
+.panel-collapse {
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--btn);
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.panel-collapse:hover {
+  color: var(--text);
+  background: var(--btn-hover);
 }
 
 .patient-select {
@@ -1256,7 +1284,11 @@ button.primary {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 1fr 240px auto;
+  grid-template-columns: 1fr;
+}
+
+.viewer-body.has-side {
+  grid-template-columns: 1fr 280px;
 }
 
 .viewer-main {
@@ -1446,6 +1478,78 @@ button.primary {
   padding-bottom: 0.7rem;
   min-height: 0;
   overflow: auto;
+  width: 280px;
+  max-width: 100%;
+}
+
+.side-ai-btn {
+  margin: 0 0.75rem;
+  min-height: 40px;
+  border: 1px solid rgba(0, 180, 172, 0.45);
+  border-radius: 10px;
+  background: linear-gradient(180deg, #163247 0%, #0d1c2b 100%);
+  color: #e7fbff;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+
+.side-ai-btn:hover {
+  border-color: rgba(126, 240, 231, 0.75);
+  color: #fff;
+}
+
+.profile-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 34px;
+  padding: 0.2rem 0.6rem 0.2rem 0.25rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 650;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.profile-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #0b3a67, #00a59e);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.profile-chip:hover {
+  color: var(--text);
+  background: var(--teal-dim);
+}
+
+.viewer-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem 1.1rem;
+  align-items: center;
+  min-height: 36px;
+  padding: 0.35rem 0.75rem;
+  border-top: 1px solid var(--line);
+  background: rgba(8, 14, 22, 0.96);
+  color: var(--muted);
+  font-size: 11px;
+  font-family: 'IBM Plex Mono', monospace;
+  flex-shrink: 0;
+}
+
+.viewer-footer span {
+  white-space: nowrap;
 }
 
 .mini-tool label {
@@ -1535,10 +1639,15 @@ button.primary {
 .dicom-info {
   border-left: 1px solid var(--line);
   background: rgba(8, 14, 22, 0.98);
-  min-width: 220px;
-  max-width: 260px;
+  min-width: 0;
   overflow: auto;
   padding-bottom: 0.7rem;
+}
+
+.dicom-info.nested-info {
+  border-left: none;
+  border-top: 1px solid var(--line);
+  margin-top: 0.25rem;
 }
 
 .dicom-info dl {

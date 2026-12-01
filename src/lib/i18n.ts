@@ -186,6 +186,9 @@ const dict = {
     tbPresets: "Presets",
     tbView: "Painéis",
     tbLayout: "Layout",
+    sideToggle: "Painel direito",
+    profile: "Perfil",
+    footerOrient: "Orientação",
   },
   en: {
     statusDemo: "AMS PACS · demonstration data",
@@ -363,6 +366,9 @@ const dict = {
     tbPresets: "Presets",
     tbView: "Panels",
     tbLayout: "Layout",
+    sideToggle: "Right panel",
+    profile: "Profile",
+    footerOrient: "Orientation",
   },
   fr: {
     statusDemo: "AMS PACS · données de démonstration",
@@ -540,6 +546,9 @@ const dict = {
     tbPresets: "Presets",
     tbView: "Panneaux",
     tbLayout: "Layout",
+    sideToggle: "Panneau droit",
+    profile: "Profil",
+    footerOrient: "Orientation",
   },
   es: {
     statusDemo: "AMS PACS · datos de demostración",
@@ -717,6 +726,9 @@ const dict = {
     tbPresets: "Presets",
     tbView: "Paneles",
     tbLayout: "Layout",
+    sideToggle: "Panel derecho",
+    profile: "Perfil",
+    footerOrient: "Orientación",
   },
   de: {
     statusDemo: "AMS PACS · Demonstrationsdaten",
@@ -894,6 +906,9 @@ const dict = {
     tbPresets: "Presets",
     tbView: "Panels",
     tbLayout: "Layout",
+    sideToggle: "Rechtes Panel",
+    profile: "Profil",
+    footerOrient: "Ausrichtung",
   },
   zh: {
     statusDemo: "AMS PACS · 演示数据",
@@ -1071,6 +1086,9 @@ const dict = {
     tbPresets: "预设",
     tbView: "面板",
     tbLayout: "布局",
+    sideToggle: "右侧面板",
+    profile: "个人资料",
+    footerOrient: "方向",
   },
 } as const
 
