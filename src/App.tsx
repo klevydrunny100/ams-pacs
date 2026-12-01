@@ -2060,56 +2060,169 @@ export default function App() {
                     ))}
                   </select>
                 </label>
-                <label>
-                  {tr('image')}
-                  <input
-                    type="range"
-                    min={0}
-                    max={Math.max(
-                      0,
-                      (activePane?.mprPlane && mprVolume
-                        ? planeCount(mprVolume, activePane.mprPlane)
-                        : activeSeries?.frames.length || 1) - 1,
-                    )}
-                    value={activePane?.frameIndex || 0}
-                    onChange={(e) => {
-                      if (!activeTab) return
-                      const next = Number(e.target.value)
-                      if (activePane?.mprPlane) {
-                        setMprIndices((prev) => ({
-                          ...prev,
-                          [activePane.mprPlane!]: next,
-                        }))
+                <div className="mini-control">
+                  <span className="mini-control-label">{tr('image')}</span>
+                  <div className="mini-control-row">
+                    <button
+                      type="button"
+                      className="mini-step"
+                      title={tr('imagePrev')}
+                      disabled={!activeTab || !activePane || (activePane.frameIndex || 0) <= 0}
+                      onClick={() => {
+                        if (!activeTab || !activePane) return
+                        const next = Math.max(0, (activePane.frameIndex || 0) - 1)
+                        if (activePane.mprPlane) {
+                          setMprIndices((prev) => ({
+                            ...prev,
+                            [activePane.mprPlane!]: next,
+                          }))
+                        }
+                        updatePane(activeTab.activePane, { frameIndex: next })
+                      }}
+                    >
+                      ‹
+                    </button>
+                    <input
+                      type="range"
+                      min={0}
+                      max={Math.max(
+                        0,
+                        (activePane?.mprPlane && mprVolume
+                          ? planeCount(mprVolume, activePane.mprPlane)
+                          : activeSeries?.frames.length || 1) - 1,
+                      )}
+                      value={activePane?.frameIndex || 0}
+                      onChange={(e) => {
+                        if (!activeTab) return
+                        const next = Number(e.target.value)
+                        if (activePane?.mprPlane) {
+                          setMprIndices((prev) => ({
+                            ...prev,
+                            [activePane.mprPlane!]: next,
+                          }))
+                        }
+                        updatePane(activeTab.activePane, { frameIndex: next })
+                      }}
+                    />
+                    <button
+                      type="button"
+                      className="mini-step"
+                      title={tr('imageNext')}
+                      disabled={
+                        !activeTab ||
+                        !activePane ||
+                        (activePane.frameIndex || 0) >=
+                          Math.max(
+                            0,
+                            (activePane.mprPlane && mprVolume
+                              ? planeCount(mprVolume, activePane.mprPlane)
+                              : activeSeries?.frames.length || 1) - 1,
+                          )
                       }
-                      updatePane(activeTab.activePane, { frameIndex: next })
-                    }}
-                  />
-                  <span>
+                      onClick={() => {
+                        if (!activeTab || !activePane) return
+                        const maxIdx = Math.max(
+                          0,
+                          (activePane.mprPlane && mprVolume
+                            ? planeCount(mprVolume, activePane.mprPlane)
+                            : activeSeries?.frames.length || 1) - 1,
+                        )
+                        const next = Math.min(maxIdx, (activePane.frameIndex || 0) + 1)
+                        if (activePane.mprPlane) {
+                          setMprIndices((prev) => ({
+                            ...prev,
+                            [activePane.mprPlane!]: next,
+                          }))
+                        }
+                        updatePane(activeTab.activePane, { frameIndex: next })
+                      }}
+                    >
+                      ›
+                    </button>
+                  </div>
+                  <span className="mini-control-value">
                     {(activePane?.frameIndex || 0) + 1}/
                     {activePane?.mprPlane && mprVolume
                       ? planeCount(mprVolume, activePane.mprPlane)
                       : activeSeries?.frames.length || 0}
                   </span>
-                </label>
-                <label>
-                  {tr('zoom')}
-                  <input
-                    type="range"
-                    min={20}
-                    max={800}
-                    value={Math.round((activePane?.viewport.scale || 1) * 100)}
-                    onChange={(e) =>
-                      activeTab &&
-                      activePane &&
-                      updatePane(activeTab.activePane, {
-                        viewport: {
-                          ...activePane.viewport,
-                          scale: Number(e.target.value) / 100,
-                        },
-                      })
-                    }
-                  />
-                </label>
+                  <em className="mini-control-hint">{tr('imageHint')}</em>
+                </div>
+                <div className="mini-control">
+                  <span className="mini-control-label">{tr('zoom')}</span>
+                  <div className="mini-control-row">
+                    <button
+                      type="button"
+                      className="mini-step"
+                      title={tr('zoomOutView')}
+                      disabled={!activeTab || !activePane}
+                      onClick={() => {
+                        if (!activeTab || !activePane) return
+                        const next = Math.max(0.2, Math.round(activePane.viewport.scale * 100 - 10) / 100)
+                        updatePane(activeTab.activePane, {
+                          viewport: { ...activePane.viewport, scale: next },
+                        })
+                      }}
+                    >
+                      −
+                    </button>
+                    <input
+                      type="range"
+                      min={20}
+                      max={800}
+                      value={Math.round((activePane?.viewport.scale || 1) * 100)}
+                      onChange={(e) =>
+                        activeTab &&
+                        activePane &&
+                        updatePane(activeTab.activePane, {
+                          viewport: {
+                            ...activePane.viewport,
+                            scale: Number(e.target.value) / 100,
+                          },
+                        })
+                      }
+                    />
+                    <button
+                      type="button"
+                      className="mini-step"
+                      title={tr('zoomInView')}
+                      disabled={!activeTab || !activePane}
+                      onClick={() => {
+                        if (!activeTab || !activePane) return
+                        const next = Math.min(8, Math.round(activePane.viewport.scale * 100 + 10) / 100)
+                        updatePane(activeTab.activePane, {
+                          viewport: { ...activePane.viewport, scale: next },
+                        })
+                      }}
+                    >
+                      +
+                    </button>
+                  </div>
+                  <span className="mini-control-value">
+                    {Math.round((activePane?.viewport.scale || 1) * 100)}%
+                  </span>
+                  <em className="mini-control-hint">{tr('zoomHint')}</em>
+                </div>
+                <div className="mini-control mini-control-tools">
+                  <span className="mini-control-label">{tr('tool')}</span>
+                  <div className="mini-tool-btns">
+                    <button
+                      type="button"
+                      className={tool === 'zoom' ? 'on' : ''}
+                      onClick={() => setTool('zoom')}
+                    >
+                      {tr('ctxZoom')}
+                    </button>
+                    <button
+                      type="button"
+                      className={tool === 'pan' ? 'on' : ''}
+                      onClick={() => setTool('pan')}
+                    >
+                      {tr('ctxPan')}
+                    </button>
+                  </div>
+                  <em className="mini-control-hint">{tr('panHint')}</em>
+                </div>
                 <div className="meta-block">
                   <div>
                     <span>{tr('patient')}</span>

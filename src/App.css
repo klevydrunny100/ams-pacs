@@ -1618,6 +1618,93 @@ button.primary {
   padding: 0 0.75rem;
 }
 
+.mini-control {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0 0.75rem;
+}
+
+.mini-control-label {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.mini-control-row {
+  display: grid;
+  grid-template-columns: 32px 1fr 32px;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+.mini-control-row input[type='range'] {
+  width: 100%;
+  accent-color: var(--teal);
+}
+
+.mini-step {
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--btn);
+  color: var(--text);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.mini-step:hover:not(:disabled) {
+  background: var(--btn-hover);
+  border-color: rgba(0, 196, 187, 0.45);
+}
+
+.mini-step:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.mini-control-value {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px;
+  color: #b8fffb;
+}
+
+.mini-control-hint {
+  margin: 0;
+  font-style: normal;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.mini-tool-btns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.35rem;
+}
+
+.mini-tool-btns button {
+  min-height: 34px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--btn);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.mini-tool-btns button:hover {
+  background: var(--btn-hover);
+}
+
+.mini-tool-btns button.on {
+  background: rgba(30, 136, 229, 0.22);
+  border-color: rgba(66, 165, 245, 0.7);
+  color: #e3f2fd;
+}
+
 .meta-block {
   display: grid;
   gap: 0.5rem;
