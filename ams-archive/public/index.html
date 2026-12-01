@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="pt">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AMS Archive</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="brand">
+        <img src="/logo.png" alt="AMS PACS" class="logo" />
+        <div>
+          <h1>AMS Archive</h1>
+          <p>Arquivo DICOM · ligação directa ao AMS PACS</p>
+        </div>
+      </div>
+      <div class="stats" id="stats">A carregar…</div>
+    </header>
+
+    <main class="layout">
+      <section class="panel">
+        <h2>Importar</h2>
+        <p class="hint">Arrasta ficheiros .dcm ou um .zip da série.</p>
+        <form id="uploadForm">
+          <input id="fileInput" type="file" multiple accept=".dcm,.dicom,.zip,application/dicom,application/zip" />
+          <button type="submit" class="primary">Carregar</button>
+        </form>
+        <div id="uploadStatus" class="status"></div>
+      </section>
+
+      <section class="panel grow">
+        <div class="toolbar">
+          <h2>Estudos</h2>
+          <div class="search">
+            <input id="qName" placeholder="Nome do paciente" />
+            <input id="qId" placeholder="ID do paciente" />
+            <button id="btnSearch" type="button">Pesquisar</button>
+          </div>
+        </div>
+        <div id="studies" class="list"></div>
+      </section>
+
+      <section class="panel side">
+        <h2>Séries</h2>
+        <div id="series" class="list muted">Selecciona um estudo</div>
+      </section>
+    </main>
+
+    <footer>
+      AMS Archive · DICOMweb em <code>/dicom-web</code> · Viewer AMS configurável
+    </footer>
+    <script src="/app.js"></script>
+  </body>
+</html>
