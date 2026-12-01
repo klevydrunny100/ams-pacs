@@ -1062,37 +1062,6 @@ export default function App() {
         </nav>
         <div className="header-center">
           <div className={`ai-launch-wrap ${aiOpen ? 'on' : ''}`}>
-            <svg className="ai-side-rays ai-side-rays-left" viewBox="0 0 120 72" aria-hidden>
-              <defs>
-                <linearGradient id="aiVeinL" x1="1" y1="0" x2="0" y2="0">
-                  <stop offset="0%" stopColor="#e8fffc" stopOpacity="1" />
-                  <stop offset="55%" stopColor="#5ef0e4" stopOpacity="0.95" />
-                  <stop offset="100%" stopColor="#1aa8ff" stopOpacity="0.15" />
-                </linearGradient>
-                <filter id="aiGlowL" x="-40%" y="-40%" width="180%" height="180%">
-                  <feGaussianBlur stdDeviation="2.4" result="b" />
-                  <feMerge>
-                    <feMergeNode in="b" />
-                    <feMergeNode in="SourceGraphic" />
-                  </feMerge>
-                </filter>
-              </defs>
-              <path className="ai-vein-glow v1" d="M118 36 C92 30 74 8 52 12 C34 15 18 28 2 24" />
-              <path className="ai-vein-glow v2" d="M118 36 C94 42 76 62 52 58 C34 55 18 44 2 48" />
-              <path className="ai-vein-glow v3" d="M118 36 C90 36 70 28 48 30 C28 32 14 36 2 36" />
-              <path className="ai-vein v1" d="M118 36 C92 30 74 8 52 12 C34 15 18 28 2 24" stroke="url(#aiVeinL)" filter="url(#aiGlowL)" />
-              <path className="ai-vein v2" d="M118 36 C94 42 76 62 52 58 C34 55 18 44 2 48" stroke="url(#aiVeinL)" filter="url(#aiGlowL)" />
-              <path className="ai-vein v3" d="M118 36 C90 36 70 28 48 30 C28 32 14 36 2 36" stroke="url(#aiVeinL)" filter="url(#aiGlowL)" />
-              <path className="ai-vein v4" d="M118 36 C100 22 88 14 70 18 C58 20 48 28 40 22" stroke="url(#aiVeinL)" />
-              <path className="ai-vein v5" d="M118 36 C100 50 88 58 70 54 C58 52 48 44 40 50" stroke="url(#aiVeinL)" />
-              <path className="ai-bolt b1" d="M110 18 86 36 98 36 68 54" />
-              <path className="ai-bolt b2" d="M108 54 84 36 94 36 66 18" />
-              <circle className="ai-node n1" cx="92" cy="30" r="2.2" />
-              <circle className="ai-node n2" cx="70" cy="18" r="1.8" />
-              <circle className="ai-node n3" cx="70" cy="54" r="1.8" />
-              <circle className="ai-node n4" cx="48" cy="30" r="2" />
-              <circle className="ai-node n5" cx="40" cy="50" r="1.5" />
-            </svg>
             <button
               type="button"
               className={`ai-launch ai-launch-center ${aiOpen ? 'on' : ''}`}
@@ -1102,62 +1071,16 @@ export default function App() {
               }}
               title={tr('aiTitle')}
             >
-              <span className="ai-launch-aura" aria-hidden />
+              <span className="ai-launch-glow" aria-hidden />
+              <span className="ai-launch-ring" aria-hidden />
               <span className="ai-launch-mark" aria-hidden>
                 ✦
               </span>
               <span className="ai-launch-text">{tr('ai')}</span>
             </button>
-            <svg className="ai-side-rays ai-side-rays-right" viewBox="0 0 120 72" aria-hidden>
-              <defs>
-                <linearGradient id="aiVeinR" x1="0" y1="0" x2="1" y2="0">
-                  <stop offset="0%" stopColor="#e8fffc" stopOpacity="1" />
-                  <stop offset="55%" stopColor="#5ef0e4" stopOpacity="0.95" />
-                  <stop offset="100%" stopColor="#1aa8ff" stopOpacity="0.15" />
-                </linearGradient>
-                <filter id="aiGlowR" x="-40%" y="-40%" width="180%" height="180%">
-                  <feGaussianBlur stdDeviation="2.4" result="b" />
-                  <feMerge>
-                    <feMergeNode in="b" />
-                    <feMergeNode in="SourceGraphic" />
-                  </feMerge>
-                </filter>
-              </defs>
-              <path className="ai-vein-glow v1" d="M2 36 C28 30 46 8 68 12 C86 15 102 28 118 24" />
-              <path className="ai-vein-glow v2" d="M2 36 C26 42 44 62 68 58 C86 55 102 44 118 48" />
-              <path className="ai-vein-glow v3" d="M2 36 C30 36 50 28 72 30 C92 32 106 36 118 36" />
-              <path className="ai-vein v1" d="M2 36 C28 30 46 8 68 12 C86 15 102 28 118 24" stroke="url(#aiVeinR)" filter="url(#aiGlowR)" />
-              <path className="ai-vein v2" d="M2 36 C26 42 44 62 68 58 C86 55 102 44 118 48" stroke="url(#aiVeinR)" filter="url(#aiGlowR)" />
-              <path className="ai-vein v3" d="M2 36 C30 36 50 28 72 30 C92 32 106 36 118 36" stroke="url(#aiVeinR)" filter="url(#aiGlowR)" />
-              <path className="ai-vein v4" d="M2 36 C20 22 32 14 50 18 C62 20 72 28 80 22" stroke="url(#aiVeinR)" />
-              <path className="ai-vein v5" d="M2 36 C20 50 32 58 50 54 C62 52 72 44 80 50" stroke="url(#aiVeinR)" />
-              <path className="ai-bolt b1" d="M10 18 34 36 22 36 52 54" />
-              <path className="ai-bolt b2" d="M12 54 36 36 26 36 54 18" />
-              <circle className="ai-node n1" cx="28" cy="30" r="2.2" />
-              <circle className="ai-node n2" cx="50" cy="18" r="1.8" />
-              <circle className="ai-node n3" cx="50" cy="54" r="1.8" />
-              <circle className="ai-node n4" cx="72" cy="30" r="2" />
-              <circle className="ai-node n5" cx="80" cy="50" r="1.5" />
-            </svg>
           </div>
         </div>
         <div className="header-right">
-          <div className="ui-zoom desktop-only" onClick={(e) => e.stopPropagation()} title={tr('uiZoom')}>
-            <button type="button" onClick={() => bumpUiZoom(-1)} title={`${tr('uiZoomOut')} (Ctrl+-)`}>
-              A−
-            </button>
-            <button
-              type="button"
-              className="ui-zoom-value"
-              onClick={() => applyUiZoom(DEFAULT_UI_ZOOM)}
-              title={tr('uiZoomReset')}
-            >
-              {Math.round(uiZoom * 100)}%
-            </button>
-            <button type="button" onClick={() => bumpUiZoom(1)} title={`${tr('uiZoomIn')} (Ctrl+=)`}>
-              A+
-            </button>
-          </div>
           <div className="lang-switch header-lang-right" onClick={(e) => e.stopPropagation()}>
             {LANGS.map((l) => (
               <button
@@ -1568,6 +1491,27 @@ export default function App() {
                 ))}
               </div>
             )}
+          </div>
+
+          <div
+            className="ui-zoom tb-ui-zoom"
+            onClick={(e) => e.stopPropagation()}
+            title={tr('uiZoom')}
+          >
+            <button type="button" onClick={() => bumpUiZoom(-1)} title={`${tr('uiZoomOut')} (Ctrl+-)`}>
+              A−
+            </button>
+            <button
+              type="button"
+              className="ui-zoom-value"
+              onClick={() => applyUiZoom(DEFAULT_UI_ZOOM)}
+              title={tr('uiZoomReset')}
+            >
+              {Math.round(uiZoom * 100)}%
+            </button>
+            <button type="button" onClick={() => bumpUiZoom(1)} title={`${tr('uiZoomIn')} (Ctrl+=)`}>
+              A+
+            </button>
           </div>
 
           <div className="tb-flyout end tb-phone-span2">
