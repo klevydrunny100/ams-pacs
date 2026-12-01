@@ -1,11 +1,10 @@
 /**
  * AMS PACS — Orthanc Explorer bridge
- * 1) Put this file next to explorer.html
- * 2) In explorer.html <head>, after explorer.js, add:
- *      <script src="ams-viewer-bridge.js"></script>
- * 3) Ctrl+F5 on Orthanc
  *
- * Injects "Abrir no AMS PACS" into study/series Access menus automatically.
+ * 1) Guardar este ficheiro ao lado do explorer.html
+ * 2) No explorer.html, depois de explorer.js:
+ *      <script src="ams-viewer-bridge.js"></script>
+ * 3) Ctrl+F5 no Orthanc
  */
 
 (function () {
@@ -32,22 +31,12 @@
     return window.location.origin.replace(/\/$/, '') + '/dicom-web';
   }
 
-  function openAmsViewer(studyUid, seriesUid) {
-    if (!studyUid) {
-      alert('Study Instance UID em falta — não é possível abrir no AMS PACS.');
-      return;
+  function pageUuid() {
+    if (typeof currentUuid === 'string' && currentUuid.length) return currentUuid;
+    if ($.mobile && $.mobile.pageData && $.mobile.pageData.uuid) {
+      return $.mobile.pageData.uuid;
     }
-    var url;
-    try {
-      url = new URL(getViewerBase(), window.location.href);
-    } catch (e) {
-      alert('URL do AMS PACS inválida.');
-      return;
-    }
-    url.searchParams.set('orthancStudy', studyUid);
-    if (seriesUid) url.searchParams.set('orthancSeries', seriesUid);
-    url.searchParams.set('dicomweb', getDicomwebBase());
-    window.open(url.toString(), '_blank');
+    return '';
   }
 
   function tagValue(mainTags, tag) {
@@ -57,6 +46,29 @@
       return v == null ? '' : String(v);
     }
     return mainTags[tag] == null ? '' : String(mainTags[tag]);
+  }
+
+  function buildViewerUrl(studyUid, seriesUid) {
+    var url = new URL(getViewerBase(), window.location.href);
+    url.searchParams.set('orthancStudy', studyUid);
+    if (seriesUid) url.searchParams.set('orthancSeries', seriesUid);
+    url.searchParams.set('dicomweb', getDicomwebBase());
+    return url.toString();
+  }
+
+  /** Open blank tab NOW (user click), then navigate after AJAX — avoids popup block. */
+  function openBlankTab() {
+    var w = window.open('about:blank', '_blank');
+    if (!w) {
+      alert('O browser bloqueou a janela. Permite pop-ups para o Orthanc e tenta outra vez.');
+      return null;
+    }
+    try {
+      w.document.write('<p style="font-family:sans-serif;padding:1rem">A abrir AMS PACS…</p>');
+    } catch (e) {
+      /* ignore */
+    }
+    return w;
   }
 
   function ensureButton(listId, buttonId, beforeSelector) {
@@ -71,16 +83,13 @@
     );
 
     var $before = beforeSelector ? $list.find(beforeSelector).closest('li') : $();
-    if ($before.length) {
-      $li.insertBefore($before);
-    } else {
-      $list.append($li);
-    }
+    if ($before.length) $li.insertBefore($before);
+    else $list.append($li);
 
     try {
       $list.listview('refresh');
     } catch (e) {
-      /* listview may not be ready yet */
+      /* ignore */
     }
   }
 
@@ -96,8 +105,19 @@
 
   $(document).on('click', '#study-ams-viewer', function (e) {
     e.preventDefault();
-    if (!$.mobile || !$.mobile.pageData || !$.mobile.pageData.uuid) return;
-    var studyId = $.mobile.pageData.uuid;
+    var studyId = pageUuid();
+    if (!studyId) {
+      alert('Não sei qual estudo está aberto. Abre o estudo outra vez e clica de novo.');
+      return;
+    }
+    if (typeof GetResource !== 'function') {
+      alert('explorer.js não carregou. Verifica a ordem dos scripts.');
+      return;
+    }
+
+    var tab = openBlankTab();
+    if (!tab) return;
+
     GetResource('/studies/' + studyId + '?full', function (study) {
       var studyUid = tagValue(study.MainDicomTags, STUDY_INSTANCE_UID);
       GetResource('/studies/' + studyId + '/series?full', function (seriesList) {
@@ -105,22 +125,47 @@
         if (seriesList && seriesList.length) {
           seriesUid = tagValue(seriesList[0].MainDicomTags, SERIES_INSTANCE_UID);
         }
-        openAmsViewer(studyUid, seriesUid);
+        if (!studyUid) {
+          tab.close();
+          alert('Este estudo não tem Study Instance UID.');
+          return;
+        }
+        tab.location = buildViewerUrl(studyUid, seriesUid);
       });
     });
   });
 
   $(document).on('click', '#series-ams-viewer', function (e) {
     e.preventDefault();
-    if (!$.mobile || !$.mobile.pageData || !$.mobile.pageData.uuid) return;
-    var seriesId = $.mobile.pageData.uuid;
+    var seriesId = pageUuid();
+    if (!seriesId) {
+      alert('Não sei qual série está aberta. Abre a série outra vez e clica de novo.');
+      return;
+    }
+    if (typeof GetResource !== 'function') {
+      alert('explorer.js não carregou. Verifica a ordem dos scripts.');
+      return;
+    }
+
+    var tab = openBlankTab();
+    if (!tab) return;
+
     GetResource('/series/' + seriesId + '?full', function (series) {
       GetResource('/studies/' + series.ParentStudy + '?full', function (study) {
-        openAmsViewer(
-          tagValue(study.MainDicomTags, STUDY_INSTANCE_UID),
-          tagValue(series.MainDicomTags, SERIES_INSTANCE_UID),
-        );
+        var studyUid = tagValue(study.MainDicomTags, STUDY_INSTANCE_UID);
+        var seriesUid = tagValue(series.MainDicomTags, SERIES_INSTANCE_UID);
+        if (!studyUid) {
+          tab.close();
+          alert('UID do estudo em falta.');
+          return;
+        }
+        tab.location = buildViewerUrl(studyUid, seriesUid);
       });
     });
   });
+
+  // Confirma no console que o ficheiro carregou
+  if (window.console && console.log) {
+    console.log('[AMS PACS] bridge carregado');
+  }
 })();
