@@ -1052,10 +1052,10 @@ export default function App() {
                 onClick={() => applyUiZoom(DEFAULT_UI_ZOOM)}
                 title={tr('uiZoomReset')}
               >
-                {Math.round(uiZoom * 100)}
+                {Math.round(uiZoom * 100)}%
               </button>
               <button type="button" onClick={() => bumpUiZoom(1)} title={tr('uiZoomIn')}>
-                A mais
+                A+
               </button>
             </div>
           </div>
@@ -1507,10 +1507,10 @@ export default function App() {
               onClick={() => applyUiZoom(DEFAULT_UI_ZOOM)}
               title={tr('uiZoomReset')}
             >
-              {Math.round(uiZoom * 100)}
+              {Math.round(uiZoom * 100)}%
             </button>
             <button type="button" onClick={() => bumpUiZoom(1)} title={`${tr('uiZoomIn')} (Ctrl+=)`}>
-              A mais
+              A+
             </button>
           </div>
 
