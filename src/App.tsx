@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { AssistantPanel } from './components/AssistantPanel'
+import { OrthancBrowser } from './components/OrthancBrowser'
 import { ReportModal } from './components/ReportModal'
 import { IconBtn } from './components/TbIcon'
 import { Viewport } from './components/Viewport'
@@ -125,6 +126,7 @@ export default function App() {
   const [mprIndices, setMprIndices] = useState({ axial: 0, sagittal: 0, coronal: 0 })
   const [mprProjection, setMprProjection] = useState<MprProjection>('thin')
   const [mprSlabHalf, setMprSlabHalf] = useState(2)
+  const [orthancOpen, setOrthancOpen] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
   const folderRef = useRef<HTMLInputElement>(null)
 
@@ -642,6 +644,46 @@ export default function App() {
     return changed ? { ...study, series } : study
   }
 
+  const ingestFiles = async (
+    files: File[],
+    source: Study['source'] = 'local',
+    statusLabel?: string,
+  ) => {
+    if (!files.length) return
+    setStatus(tr('statusImporting', { n: files.length }))
+    const { studies: loadedRaw, errors } = await loadDicomFiles(files, source)
+    if (!loadedRaw.length) {
+      setStatus(errors[0] ? `${tr('statusNoDicom')} — ${errors[0]}` : tr('statusNoDicom'))
+      return
+    }
+    const loaded = loadedRaw.map((st) => hydrateStudyStacks(st, loadedRaw))
+    setStudies((prev) => [...loaded, ...prev])
+    const first = loaded[0]
+    setSelectedPatient(patientKey(first))
+    setSelectedStudyId(first.id)
+    const firstSeries =
+      [...first.series].sort((a, b) => b.frames.length - a.frames.length)[0] || first.series[0]
+    if (firstSeries) openSeries(first, firstSeries.id, 'new')
+    const warn = errors.length ? ` (${errors.length} falha${errors.length > 1 ? 's' : ''})` : ''
+    if (statusLabel) {
+      setStatus(`${tr('orthancStatusOk', { label: statusLabel })}${warn}`)
+      return
+    }
+    const mprReady = canOpenMpr(first, firstSeries, loaded)
+    const sliceCount =
+      resolveMprAcrossStudies(loaded, first, firstSeries)?.frames.length ||
+      resolveMprSeries(first, firstSeries)?.frames.length ||
+      firstSeries?.frames.length ||
+      0
+    const singleSliceHint =
+      sliceCount <= 1 ? ` · ${tr('statusImportFolderHint')}` : ''
+    setStatus(
+      mprReady
+        ? `${tr('statusImported', { n: loaded.length })}${warn} · ${tr('statusMprReady', { n: sliceCount })}`
+        : `${tr('statusImported', { n: loaded.length })}${warn} · ${tr('statusMprNotReady')}${singleSliceHint}`,
+    )
+  }
+
   const onImport = async (fileList: FileList | null) => {
     if (!fileList?.length) return
     setStatus(tr('statusImporting', { n: fileList.length }))
@@ -679,36 +721,7 @@ export default function App() {
       setStatus(tr('statusNoDicom'))
       return
     }
-    const { studies: loadedRaw, errors } = await loadDicomFiles(expanded)
-    if (!loadedRaw.length) {
-      setStatus(errors[0] ? `${tr('statusNoDicom')} — ${errors[0]}` : tr('statusNoDicom'))
-      return
-    }
-    const loaded = loadedRaw.map((st) => hydrateStudyStacks(st, loadedRaw))
-    setStudies((prev) => [...loaded, ...prev])
-    const first = loaded[0]
-    setSelectedPatient(patientKey(first))
-    setSelectedStudyId(first.id)
-    // Prefer the series with the most frames (MPR-ready stack)
-    const firstSeries =
-      [...first.series].sort((a, b) => b.frames.length - a.frames.length)[0] || first.series[0]
-    if (firstSeries) {
-      openSeries(first, firstSeries.id, 'new')
-    }
-    const warn = errors.length ? ` (${errors.length} falha${errors.length > 1 ? 's' : ''})` : ''
-    const mprReady = canOpenMpr(first, firstSeries, loaded)
-    const sliceCount =
-      resolveMprAcrossStudies(loaded, first, firstSeries)?.frames.length ||
-      resolveMprSeries(first, firstSeries)?.frames.length ||
-      firstSeries?.frames.length ||
-      0
-    const singleSliceHint =
-      sliceCount <= 1 ? ` · ${tr('statusImportFolderHint')}` : ''
-    setStatus(
-      mprReady
-        ? `${tr('statusImported', { n: loaded.length })}${warn} · ${tr('statusMprReady', { n: sliceCount })}`
-        : `${tr('statusImported', { n: loaded.length })}${warn} · ${tr('statusMprNotReady')}${singleSliceHint}`,
-    )
+    await ingestFiles(expanded, 'local')
   }
 
   const exportView = () => {
@@ -999,6 +1012,7 @@ export default function App() {
               items: [
                 { label: tr('importDicom'), action: () => fileRef.current?.click() },
                 { label: tr('importFolder'), action: () => folderRef.current?.click() },
+                { label: tr('orthancOpen'), action: () => setOrthancOpen(true) },
                 { label: tr('exportPng'), action: exportView },
                 { label: tr('copyViewport'), action: () => void copyViewport() },
                 { label: tr('reportCreate'), action: openReport },
@@ -1176,6 +1190,12 @@ export default function App() {
             label={tr('importFolderShort')}
             title={tr('importFolder')}
             onClick={() => folderRef.current?.click()}
+          />
+          <IconBtn
+            icon="import"
+            label="Orthanc"
+            title={tr('orthancOpen')}
+            onClick={() => setOrthancOpen(true)}
           />
           <IconBtn
             icon="demo3d"
@@ -1847,6 +1867,7 @@ export default function App() {
                 </button>
                 <button onClick={() => fileRef.current?.click()}>{tr('importDicomBtn')}</button>
                 <button onClick={() => folderRef.current?.click()}>{tr('importFolderBtn')}</button>
+                <button onClick={() => setOrthancOpen(true)}>{tr('orthancOpen')}</button>
               </div>
               <ul className="hints">
                 <li>{tr('hintLeft')}</li>
@@ -2468,6 +2489,28 @@ export default function App() {
           }}
         />
       )}
+
+      <OrthancBrowser
+        open={orthancOpen}
+        onClose={() => setOrthancOpen(false)}
+        onLoadSeries={async ({ files, label }) => {
+          await ingestFiles(files, 'orthanc', label)
+        }}
+        labels={{
+          title: tr('orthancTitle'),
+          baseUrl: tr('orthancBaseUrl'),
+          save: tr('orthancSave'),
+          test: tr('orthancTest'),
+          search: tr('orthancSearch'),
+          patientName: tr('orthancPatientName'),
+          patientId: tr('orthancPatientId'),
+          close: tr('orthancClose'),
+          empty: tr('orthancEmpty'),
+          loading: tr('orthancLoading'),
+          openSeries: tr('orthancOpenSeries'),
+          hint: tr('orthancHint'),
+        }}
+      />
 
     </div>
   )

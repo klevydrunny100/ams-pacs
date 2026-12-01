@@ -116,7 +116,7 @@ export interface Study {
   referringPhysician: string
   institution: string
   series: Series[]
-  source: 'demo' | 'local'
+  source: 'demo' | 'local' | 'orthanc'
 }
 
 export const WL_PRESETS: Record<string, WindowLevel> = {

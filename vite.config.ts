@@ -10,5 +10,13 @@ export default defineConfig({
   server: {
     host: true,
     allowedHosts: true,
+    proxy: {
+      // Viewer talks to Orthanc via proxy — admin UI/credentials stay server-side.
+      '/orthanc': {
+        target: process.env.ORTHANC_URL || 'http://127.0.0.1:8042',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/orthanc/, ''),
+      },
+    },
   },
 })

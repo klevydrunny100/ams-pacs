@@ -524,7 +524,10 @@ function consolidateSeries(seriesList: Series[]): Series[] {
     .sort((a, b) => a.seriesNumber - b.seriesNumber)
 }
 
-export async function loadDicomFiles(files: File[]): Promise<{ studies: Study[]; errors: string[] }> {
+export async function loadDicomFiles(
+  files: File[],
+  source: Study['source'] = 'local',
+): Promise<{ studies: Study[]; errors: string[] }> {
   const framesByStudy = new Map<
     string,
     {
@@ -577,8 +580,12 @@ export async function loadDicomFiles(files: File[]): Promise<{ studies: Study[];
             accessionNumber: tagString(ds, 'x00080050', ''),
             modality,
             referringPhysician: tagString(ds, 'x00080090', ''),
-            institution: tagString(ds, 'x00080080', 'Importação local'),
-            source: 'local',
+            institution: tagString(
+              ds,
+              'x00080080',
+              source === 'orthanc' ? 'Orthanc' : 'Importação local',
+            ),
+            source,
           },
           seriesMap: new Map(),
         })
@@ -697,7 +704,7 @@ function mergeFragmentedImportStudies(studies: Study[], batchId: string): Study[
             ? seed.studyDescription
             : `${seed.modality} stack (${frames.length} cortes)`,
         modality: seedSeries.modality,
-        source: 'local',
+        source: seed.source,
         series: [
           {
             id: `${mergedId}-ser`,

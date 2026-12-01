@@ -290,8 +290,8 @@ I do not diagnose or prescribe — that belongs to healthcare professionals.`,
   {
     keys: ['orthanc', 'pacs', 'servidor', 'server', 'c-store', 'query'],
     answer: {
-      pt: 'O **Orthanc** é o armazenamento DICOM (C-STORE, Q/R). Nesta build web usa sobretudo importação local/demo; a ligação ao Orthanc faz-se por URL/API no ambiente de instalação. Eu explico o fluxo AMS ↔ Orthanc quando estiver configurado.',
-      en: '**Orthanc** is the DICOM store (C-STORE, Q/R). This web build mainly uses local import/demo; Orthanc is wired by URL/API in a deployed environment. I can explain the AMS ↔ Orthanc flow when configured.',
+      pt: '**Orthanc:** use **Ficheiro → Abrir do Orthanc** (ou o botão Orthanc). Configure a URL DICOMweb (ex. `/orthanc/dicom-web` via proxy, ou a URL do seu Orthanc com CORS). Pesquise paciente e abra a série no visualizador AMS — a worklist continua no Orthanc.',
+      en: '**Orthanc:** use **File → Open from Orthanc** (or the Orthanc button). Set the DICOMweb URL (e.g. `/orthanc/dicom-web` via proxy, or your Orthanc URL with CORS). Search a patient and open the series in the AMS viewer — the worklist stays in Orthanc.',
     },
   },
   {

@@ -2576,3 +2576,132 @@ html.is-standalone .mobile-nav-extras .ui-zoom {
   width: 100%;
   text-align: left;
 }
+
+/* Orthanc browser (viewer ↔ DICOMweb) */
+.orthanc-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 280;
+  background: rgba(4, 10, 16, 0.72);
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+}
+.orthanc-panel {
+  width: min(720px, 100%);
+  max-height: min(88vh, 860px);
+  overflow: auto;
+  background: #0e1822;
+  border: 1px solid rgba(0, 196, 187, 0.28);
+  border-radius: 12px;
+  padding: 0.9rem 1rem 1.1rem;
+  color: var(--text, #e8f0ef);
+  display: grid;
+  gap: 0.65rem;
+}
+.orthanc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.orthanc-head button,
+.orthanc-actions button,
+.orthanc-series-row button,
+.orthanc-search button {
+  border: 1px solid rgba(0, 196, 187, 0.28);
+  background: rgba(0, 196, 187, 0.1);
+  color: inherit;
+  border-radius: 8px;
+  padding: 0.35rem 0.7rem;
+  font: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+.orthanc-search button.primary {
+  background: rgba(0, 196, 187, 0.22);
+}
+.orthanc-hint,
+.orthanc-probe {
+  font-size: 0.78rem;
+  color: var(--muted, #8fa3a1);
+  margin: 0;
+  line-height: 1.4;
+}
+.orthanc-field,
+.orthanc-search label {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.78rem;
+  color: var(--muted, #8fa3a1);
+}
+.orthanc-field input,
+.orthanc-search input {
+  border: 1px solid rgba(0, 196, 187, 0.22);
+  background: #071018;
+  color: inherit;
+  border-radius: 8px;
+  padding: 0.4rem 0.55rem;
+  font: inherit;
+}
+.orthanc-actions,
+.orthanc-search {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  align-items: end;
+}
+.orthanc-search label {
+  flex: 1 1 160px;
+}
+.orthanc-error {
+  padding: 0.5rem 0.65rem;
+  border-radius: 8px;
+  background: rgba(180, 50, 60, 0.2);
+  border: 1px solid rgba(255, 120, 130, 0.35);
+  color: #ffd4d8;
+  font-size: 0.82rem;
+}
+.orthanc-progress {
+  font-size: 0.8rem;
+  color: #9ff7ef;
+}
+.orthanc-list {
+  display: grid;
+  gap: 0.45rem;
+}
+.orthanc-study {
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 10px;
+  overflow: hidden;
+  background: #0a121a;
+}
+.orthanc-study-head {
+  width: 100%;
+  text-align: left;
+  display: grid;
+  gap: 0.15rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  padding: 0.55rem 0.7rem;
+  cursor: pointer;
+  font: inherit;
+}
+.orthanc-study-head span {
+  font-size: 0.75rem;
+  color: var(--muted, #8fa3a1);
+}
+.orthanc-series {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.35rem 0.55rem 0.55rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+.orthanc-series-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.8rem;
+}
