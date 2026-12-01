@@ -6,6 +6,11 @@ import { IconBtn } from './components/TbIcon'
 import { Viewport } from './components/Viewport'
 import { loadDicomFiles } from './lib/dicomLoader'
 import {
+  fetchSeriesDicoms,
+  listSeries,
+  setDicomwebBase,
+} from './lib/orthanc'
+import {
   LANGS,
   detectLang,
   langLabel,
@@ -127,6 +132,7 @@ export default function App() {
   const [mprProjection, setMprProjection] = useState<MprProjection>('thin')
   const [mprSlabHalf, setMprSlabHalf] = useState(2)
   const [orthancOpen, setOrthancOpen] = useState(false)
+  const orthancDeepLinkDone = useRef(false)
   const fileRef = useRef<HTMLInputElement>(null)
   const folderRef = useRef<HTMLInputElement>(null)
 
@@ -683,6 +689,72 @@ export default function App() {
         : `${tr('statusImported', { n: loaded.length })}${warn} · ${tr('statusMprNotReady')}${singleSliceHint}`,
     )
   }
+
+  /** Deep-link from Orthanc Explorer: ?orthancStudy=&orthancSeries=&dicomweb= */
+  useEffect(() => {
+    if (orthancDeepLinkDone.current) return
+    let params: URLSearchParams
+    try {
+      params = new URLSearchParams(window.location.search)
+    } catch {
+      return
+    }
+    const studyUid = params.get('orthancStudy')?.trim()
+    if (!studyUid) return
+    orthancDeepLinkDone.current = true
+    const seriesUid = params.get('orthancSeries')?.trim() || ''
+    const dicomweb = params.get('dicomweb')?.trim()
+    if (dicomweb) {
+      try {
+        setDicomwebBase(dicomweb)
+      } catch {
+        /* ignore */
+      }
+    }
+
+    let cancelled = false
+    ;(async () => {
+      setStatus(tr('orthancDeepLinkLoading'))
+      try {
+        let targetSeries = seriesUid
+        if (!targetSeries) {
+          const series = await listSeries(studyUid)
+          targetSeries = series[0]?.seriesInstanceUid || ''
+        }
+        if (!targetSeries) {
+          if (!cancelled) setStatus(tr('orthancDeepLinkEmpty'))
+          return
+        }
+        const bufs = await fetchSeriesDicoms(studyUid, targetSeries)
+        if (cancelled) return
+        const files = bufs.map(
+          (b) => new File([b.data], b.name, { type: 'application/dicom' }),
+        )
+        await ingestFiles(files, 'orthanc', `${studyUid.slice(-8)} · ${targetSeries.slice(-8)}`)
+        // Clean query so refresh does not re-fetch
+        try {
+          const url = new URL(window.location.href)
+          url.searchParams.delete('orthancStudy')
+          url.searchParams.delete('orthancSeries')
+          url.searchParams.delete('dicomweb')
+          window.history.replaceState({}, '', url.toString())
+        } catch {
+          /* ignore */
+        }
+      } catch (e) {
+        if (!cancelled) {
+          setStatus(
+            `${tr('orthancDeepLinkFail')}: ${e instanceof Error ? e.message : String(e)}`,
+          )
+        }
+      }
+    })()
+
+    return () => {
+      cancelled = true
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- one-shot deep link on mount
+  }, [])
 
   const onImport = async (fileList: FileList | null) => {
     if (!fileList?.length) return
