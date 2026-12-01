@@ -164,7 +164,9 @@ function planeLabelOverlay(
   segments: Segment[],
   plane: MprPlane,
   index: number,
+  hasLabels: boolean,
 ): ImageData | null {
+  if (!hasLabels) return null
   const frame = extractPlane(vol, plane, index)
   const img = new ImageData(frame.columns, frame.rows)
   const { cols, rows, depth } = vol
@@ -325,63 +327,90 @@ export function Professional3DWorkspace({ study, series, onClose }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- mount once per volume
   }, [vol])
 
+  // Split renderer updates so opacity/clip/tool don't re-normalize the whole volume.
   useEffect(() => {
     const r = rendererRef.current
     if (!r) return
     r.setPreset(livePreset)
     r.setProjection(projection)
     r.setQuality(quality)
+  }, [livePreset, projection, quality])
+
+  useEffect(() => {
+    const r = rendererRef.current
+    if (!r) return
     r.segVisible = true
-    r.setSegmentation(labelsForTexture(labels, segments))
-    r.setClip(clip)
-    if (tool === 'pan' || tool === 'rotate' || tool === 'zoom') {
-      r.setInteractMode(tool)
-    }
-  }, [livePreset, labels, segments, clip, projection, quality, tool])
+    // Defer heavy label texture rebuild so brush strokes stay responsive.
+    const id = window.setTimeout(() => {
+      r.setSegmentation(labelsForTexture(labels, segments))
+    }, 40)
+    return () => window.clearTimeout(id)
+  }, [labels, segments])
+
+  useEffect(() => {
+    rendererRef.current?.setClip(clip)
+  }, [clip])
+
+  useEffect(() => {
+    const r = rendererRef.current
+    if (!r) return
+    if (tool === 'pan' || tool === 'rotate' || tool === 'zoom') r.setInteractMode(tool)
+  }, [tool])
+
+  const [labelDirty, setLabelDirty] = useState(false)
+  const hasLabels = labelDirty
 
   useEffect(() => {
     const ax = axRef.current
     const sag = sagRef.current
     const cor = corRef.current
     if (!ax || !sag || !cor) return
-    const overlaysFor = (plane: MprPlane) =>
-      [
-        ...measures.filter((m) => m.plane === plane).map((m) => ({ pts: m.pts, kind: m.kind })),
-        ...(activePlane === plane && draftPts.length
-          ? [{ pts: draftPts, kind: tool === 'angle' ? 'angle' : tool === 'roi' ? 'roi' : 'distance' }]
-          : []),
-      ]
-    drawFrameToCanvas(
-      ax,
-      extractPlane(vol, 'axial', indices.axial),
-      planeLabelOverlay(vol, labels, segments, 'axial', indices.axial),
-      {
-        v: indices.sagittal / Math.max(1, vol.cols - 1),
-        h: indices.coronal / Math.max(1, vol.rows - 1),
-      },
-      overlaysFor('axial'),
-    )
-    drawFrameToCanvas(
-      sag,
-      extractPlane(vol, 'sagittal', indices.sagittal),
-      planeLabelOverlay(vol, labels, segments, 'sagittal', indices.sagittal),
-      {
-        v: indices.axial / Math.max(1, vol.depth - 1),
-        h: indices.coronal / Math.max(1, vol.rows - 1),
-      },
-      overlaysFor('sagittal'),
-    )
-    drawFrameToCanvas(
-      cor,
-      extractPlane(vol, 'coronal', indices.coronal),
-      planeLabelOverlay(vol, labels, segments, 'coronal', indices.coronal),
-      {
-        v: indices.sagittal / Math.max(1, vol.cols - 1),
-        h: 1 - indices.axial / Math.max(1, vol.depth - 1),
-      },
-      overlaysFor('coronal'),
-    )
-  }, [vol, indices, labels, segments, measures, draftPts, activePlane, tool])
+    let cancelled = false
+    const raf = requestAnimationFrame(() => {
+      if (cancelled) return
+      const overlaysFor = (plane: MprPlane) =>
+        [
+          ...measures.filter((m) => m.plane === plane).map((m) => ({ pts: m.pts, kind: m.kind })),
+          ...(activePlane === plane && draftPts.length
+            ? [{ pts: draftPts, kind: tool === 'angle' ? 'angle' : tool === 'roi' ? 'roi' : 'distance' }]
+            : []),
+        ]
+      drawFrameToCanvas(
+        ax,
+        extractPlane(vol, 'axial', indices.axial),
+        planeLabelOverlay(vol, labels, segments, 'axial', indices.axial, hasLabels),
+        {
+          v: indices.sagittal / Math.max(1, vol.cols - 1),
+          h: indices.coronal / Math.max(1, vol.rows - 1),
+        },
+        overlaysFor('axial'),
+      )
+      drawFrameToCanvas(
+        sag,
+        extractPlane(vol, 'sagittal', indices.sagittal),
+        planeLabelOverlay(vol, labels, segments, 'sagittal', indices.sagittal, hasLabels),
+        {
+          v: indices.axial / Math.max(1, vol.depth - 1),
+          h: indices.coronal / Math.max(1, vol.rows - 1),
+        },
+        overlaysFor('sagittal'),
+      )
+      drawFrameToCanvas(
+        cor,
+        extractPlane(vol, 'coronal', indices.coronal),
+        planeLabelOverlay(vol, labels, segments, 'coronal', indices.coronal, hasLabels),
+        {
+          v: indices.sagittal / Math.max(1, vol.cols - 1),
+          h: 1 - indices.axial / Math.max(1, vol.depth - 1),
+        },
+        overlaysFor('coronal'),
+      )
+    })
+    return () => {
+      cancelled = true
+      cancelAnimationFrame(raf)
+    }
+  }, [vol, indices, labels, segments, measures, draftPts, activePlane, tool, hasLabels])
 
   const applyPreset = (id: VrPresetId) => {
     const p = id === 'custom' ? custom : VR_PRESETS.find((x) => x.id === id) || VR_PRESETS[0]
@@ -451,6 +480,7 @@ export function Professional3DWorkspace({ study, series, onClose }: Props) {
       const next = labels.slice()
       paintBrush(next, vol, plane, indices[plane], x, y, brush, activeSeg, tool === 'erase')
       setLabels(next)
+      if (tool === 'paint') setLabelDirty(true)
       return
     }
 
@@ -953,6 +983,7 @@ export function Professional3DWorkspace({ study, series, onClose }: Props) {
                   return
                 }
                 setLabels(parsed.labels)
+                setLabelDirty(true)
                 if (parsed.segments?.length) setSegments(parsed.segments)
                 pushHistory('Labelmap importado')
               } catch (err) {

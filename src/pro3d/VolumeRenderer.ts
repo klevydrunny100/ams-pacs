@@ -225,6 +225,11 @@ export class VolumeRenderer {
   private quality: RenderQuality = 'medium'
   private projection: ProjectionMode = 'vr'
   private interactMode: 'rotate' | 'pan' | 'zoom' = 'rotate'
+  /** True while pointer is dragging — forces low-cost preview paint. */
+  private interacting = false
+  private paintQueued = false
+  private lastWlKey = ''
+  private cachedU8: Uint8Array | null = null
 
   camera: CameraState = { ...DEFAULT_CAMERA }
   clip: ClipState = { ...DEFAULT_CLIP }
@@ -238,9 +243,11 @@ export class VolumeRenderer {
       alpha: false,
       antialias: false,
       powerPreference: 'high-performance',
+      desynchronized: true,
     })
     if (!gl) {
       this.cpuFallback = true
+      this.quality = 'low'
       this.bindInput()
       return
     }
@@ -275,15 +282,32 @@ export class VolumeRenderer {
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0)
   }
 
+  /** Coalesce paints to one per animation frame — prevents main-thread freezes. */
+  private schedulePaint(full = false) {
+    if (full) this.interacting = false
+    if (this.paintQueued) return
+    this.paintQueued = true
+    this.raf = requestAnimationFrame(() => {
+      this.paintQueued = false
+      this.paint()
+    })
+  }
+
   private bindInput() {
     const el = this.canvas
     el.addEventListener('pointerdown', (e) => {
       el.setPointerCapture(e.pointerId)
       this.drag = { x: e.clientX, y: e.clientY, button: e.button }
+      this.interacting = true
     })
-    el.addEventListener('pointerup', () => {
+    const endDrag = () => {
+      if (!this.drag && !this.interacting) return
       this.drag = null
-    })
+      this.interacting = false
+      this.schedulePaint(true)
+    }
+    el.addEventListener('pointerup', endDrag)
+    el.addEventListener('pointercancel', endDrag)
     el.addEventListener('pointermove', (e) => {
       if (!this.drag) return
       const dx = e.clientX - this.drag.x
@@ -306,7 +330,7 @@ export class VolumeRenderer {
         this.camera.rotX += dy * 0.01
         this.camera.rotX = Math.max(-1.4, Math.min(1.4, this.camera.rotX))
       }
-      this.paint()
+      this.schedulePaint()
     })
     el.addEventListener(
       'wheel',
@@ -316,7 +340,15 @@ export class VolumeRenderer {
           0.35,
           Math.min(4, this.camera.zoom * (e.deltaY > 0 ? 0.92 : 1.08)),
         )
-        this.paint()
+        this.interacting = true
+        this.schedulePaint()
+        // settle to full quality shortly after scroll stops
+        window.setTimeout(() => {
+          if (!this.drag) {
+            this.interacting = false
+            this.schedulePaint(true)
+          }
+        }, 140)
       },
       { passive: false },
     )
@@ -329,65 +361,73 @@ export class VolumeRenderer {
 
   setQuality(q: RenderQuality) {
     this.quality = q
-    this.paint()
+    this.schedulePaint(true)
   }
 
   setProjection(mode: ProjectionMode) {
     this.projection = mode
-    this.paint()
+    this.schedulePaint(true)
   }
 
   resetCamera() {
     this.camera = { ...DEFAULT_CAMERA }
-    this.paint()
+    this.schedulePaint(true)
   }
 
   resetClip() {
     this.clip = { ...DEFAULT_CLIP }
-    this.paint()
+    this.schedulePaint(true)
   }
 
   setVolume(vol: MprVolume, preset: VrPreset) {
     this.vol = vol
     this.preset = preset
     this.projection = preset.mode
+    this.lastWlKey = ''
+    this.cachedU8 = null
     if (!this.cpuFallback) {
-      this.uploadVolume()
+      this.uploadVolume(true)
       this.uploadSeg(new Uint8Array(vol.data.length))
     }
-    this.paint()
+    this.schedulePaint(true)
   }
 
   setPreset(preset: VrPreset) {
+    const prev = this.preset
     this.preset = preset
     this.projection = preset.mode
-    if (this.vol && !this.cpuFallback) this.uploadVolume()
-    this.paint()
+    const wlChanged =
+      !prev ||
+      prev.windowCenter !== preset.windowCenter ||
+      prev.windowWidth !== preset.windowWidth
+    if (this.vol && !this.cpuFallback && wlChanged) this.uploadVolume(true)
+    this.schedulePaint(true)
   }
 
   /** Live W/L without changing named preset identity. */
   setWindowLevel(center: number, width: number) {
     if (!this.preset) return
     this.preset = { ...this.preset, windowCenter: center, windowWidth: width }
-    if (this.vol && !this.cpuFallback) this.uploadVolume()
-    this.paint()
+    if (this.vol && !this.cpuFallback) this.uploadVolume(true)
+    this.schedulePaint(true)
   }
 
   setOpacity(opacity: number) {
     if (!this.preset) return
     this.preset = { ...this.preset, opacity }
-    this.paint()
+    // Opacity is a shader uniform — no volume re-upload.
+    this.schedulePaint(true)
   }
 
   setSegmentation(labels: Uint8Array) {
     if (!this.vol) return
     if (!this.cpuFallback) this.uploadSeg(labels)
-    this.paint()
+    this.schedulePaint(true)
   }
 
   setClip(clip: ClipState) {
     this.clip = clip
-    this.paint()
+    this.schedulePaint(true)
   }
 
   get usingCpuFallback() {
@@ -402,12 +442,16 @@ export class VolumeRenderer {
     return this.projection
   }
 
-  private uploadVolume() {
+  private uploadVolume(force = false) {
     const gl = this.gl
     if (!gl || !this.vol || !this.preset) return
     const vol = this.vol
     const preset = this.preset
+    const wlKey = `${preset.windowCenter}|${preset.windowWidth}|${vol.cols}x${vol.rows}x${vol.depth}`
+    if (!force && wlKey === this.lastWlKey && this.cachedU8) return
     const u8 = normalizeToU8(vol, preset.windowCenter, preset.windowWidth)
+    this.cachedU8 = u8
+    this.lastWlKey = wlKey
     if (!this.volTex) this.volTex = gl.createTexture()
     gl.bindTexture(gl.TEXTURE_3D, this.volTex)
     gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
@@ -472,8 +516,17 @@ export class VolumeRenderer {
 
   private paintCpuMip() {
     if (!this.vol || !this.preset) return
-    this.resize()
+    // Cap backing store during interaction to avoid freezing the UI thread.
     const canvas = this.canvas
+    const dprCap = this.interacting ? 1 : Math.min(1.5, window.devicePixelRatio || 1)
+    const cssW = Math.max(1, canvas.clientWidth)
+    const cssH = Math.max(1, canvas.clientHeight)
+    const bw = Math.max(1, Math.floor(cssW * dprCap))
+    const bh = Math.max(1, Math.floor(cssH * dprCap))
+    if (canvas.width !== bw || canvas.height !== bh) {
+      canvas.width = bw
+      canvas.height = bh
+    }
     const ctx = canvas.getContext('2d')
     if (!ctx) return
     const vol = this.vol
@@ -481,10 +534,18 @@ export class VolumeRenderer {
     const h = canvas.height
     ctx.fillStyle = '#0a121a'
     ctx.fillRect(0, 0, w, h)
-    const size = Math.min(w, h) * 0.85 * this.camera.zoom
-    const img = ctx.createImageData(Math.floor(size), Math.floor(size))
-    const iw = img.width
-    const ih = img.height
+    // Preview resolution: keep interaction under ~120² samples.
+    const maxSide = this.interacting
+      ? 120
+      : this.quality === 'low'
+        ? 160
+        : this.quality === 'high'
+          ? 280
+          : 220
+    const target = Math.min(maxSide, Math.floor(Math.min(w, h) * 0.85 * Math.min(1.4, this.camera.zoom)))
+    const iw = Math.max(32, target)
+    const ih = Math.max(32, target)
+    const img = ctx.createImageData(iw, ih)
     const cy = Math.cos(this.camera.rotY)
     const sy = Math.sin(this.camera.rotY)
     const cx = Math.cos(this.camera.rotX)
@@ -493,7 +554,18 @@ export class VolumeRenderer {
     const hi = this.preset.windowCenter + this.preset.windowWidth / 2
     const span = Math.max(1e-3, hi - lo)
     const mode = this.projection
-    const steps = this.quality === 'low' ? 28 : this.quality === 'high' ? 64 : 48
+    const steps = this.interacting
+      ? 12
+      : this.quality === 'low'
+        ? 18
+        : this.quality === 'high'
+          ? 36
+          : 24
+    const cols = vol.cols
+    const rows = vol.rows
+    const depth = vol.depth
+    const data = vol.data
+    const clipOn = this.clip.enabled
     for (let py = 0; py < ih; py++) {
       for (let px = 0; px < iw; px++) {
         const u = (px / iw - 0.5) * 2
@@ -503,23 +575,19 @@ export class VolumeRenderer {
         let sum = 0
         let n = 0
         for (let t = 0; t < steps; t++) {
-          const z = 1.2 - (t / (steps - 1)) * 2.4
-          let x = u
-          let y = v
-          let zz = z
-          const y1 = y * cx - zz * sx
-          const z1 = y * sx + zz * cx
-          const x2 = x * cy + z1 * sy
-          const z2 = -x * sy + z1 * cy
-          const vx = (x2 * 0.5 + 0.5) * (vol.cols - 1)
-          const vy = (y1 * 0.5 + 0.5) * (vol.rows - 1)
-          const vz = (z2 * 0.5 + 0.5) * (vol.depth - 1)
-          if (vx < 0 || vy < 0 || vz < 0 || vx >= vol.cols || vy >= vol.rows || vz >= vol.depth)
-            continue
-          if (this.clip.enabled) {
-            const nx = vx / Math.max(1, vol.cols - 1)
-            const ny = vy / Math.max(1, vol.rows - 1)
-            const nz = vz / Math.max(1, vol.depth - 1)
+          const z = 1.2 - (t / Math.max(1, steps - 1)) * 2.4
+          const y1 = v * cx - z * sx
+          const z1 = v * sx + z * cx
+          const x2 = u * cy + z1 * sy
+          const z2 = -u * sy + z1 * cy
+          const vx = (x2 * 0.5 + 0.5) * (cols - 1)
+          const vy = (y1 * 0.5 + 0.5) * (rows - 1)
+          const vz = (z2 * 0.5 + 0.5) * (depth - 1)
+          if (vx < 0 || vy < 0 || vz < 0 || vx >= cols || vy >= rows || vz >= depth) continue
+          if (clipOn) {
+            const nx = vx / Math.max(1, cols - 1)
+            const ny = vy / Math.max(1, rows - 1)
+            const nz = vz / Math.max(1, depth - 1)
             if (
               nx < this.clip.xMin ||
               nx > this.clip.xMax ||
@@ -531,10 +599,10 @@ export class VolumeRenderer {
               continue
             }
           }
-          const xi = Math.round(vx)
-          const yi = Math.round(vy)
-          const zi = Math.round(vz)
-          const val = vol.data[zi * vol.rows * vol.cols + yi * vol.cols + xi]
+          const xi = (vx + 0.5) | 0
+          const yi = (vy + 0.5) | 0
+          const zi = (vz + 0.5) | 0
+          const val = data[zi * rows * cols + yi * cols + xi]
           if (val > mip) mip = val
           if (val < minip) minip = val
           sum += val
@@ -544,20 +612,32 @@ export class VolumeRenderer {
         if (mode === 'minip') raw = minip === Infinity ? lo : minip
         else if (mode === 'aip') raw = n ? sum / n : lo
         else raw = mip === -Infinity ? lo : mip
-        const g = Math.max(0, Math.min(255, Math.round(((raw - lo) / span) * 255)))
+        const g = (((raw - lo) / span) * 255) | 0
+        const gg = g < 0 ? 0 : g > 255 ? 255 : g
         const o = (py * iw + px) * 4
-        img.data[o] = g
-        img.data[o + 1] = g
-        img.data[o + 2] = g
+        img.data[o] = gg
+        img.data[o + 1] = gg
+        img.data[o + 2] = gg
         img.data[o + 3] = 255
       }
     }
-    const ox = (w - iw) / 2 + this.camera.panX * w
-    const oy = (h - ih) / 2 - this.camera.panY * h
-    ctx.putImageData(img, Math.floor(ox), Math.floor(oy))
+    // Upscale preview into canvas (fast) — avoids painting millions of CPU rays.
+    const dw = Math.min(w, h) * 0.85 * Math.min(1.6, this.camera.zoom)
+    const ox = (w - dw) / 2 + this.camera.panX * w
+    const oy = (h - dw) / 2 - this.camera.panY * h
+    const tmp = document.createElement('canvas')
+    tmp.width = iw
+    tmp.height = ih
+    tmp.getContext('2d')!.putImageData(img, 0, 0)
+    ctx.imageSmoothingEnabled = true
+    ctx.drawImage(tmp, ox, oy, dw, dw)
     ctx.fillStyle = 'rgba(159,247,239,0.85)'
-    ctx.font = `${Math.max(10, Math.floor(12 * (window.devicePixelRatio || 1)))}px sans-serif`
-    ctx.fillText(`Fallback CPU ${mode.toUpperCase()} (WebGL2 indisponível)`, 8, 18)
+    ctx.font = `${Math.max(10, Math.floor(12 * dprCap))}px sans-serif`
+    ctx.fillText(
+      `CPU ${mode.toUpperCase()} · ${this.interacting ? 'preview' : 'settle'} (WebGL2 off)`,
+      8,
+      18,
+    )
   }
 
   paint() {
@@ -617,21 +697,24 @@ export class VolumeRenderer {
       : { xMin: 0, yMin: 0, zMin: 0, xMax: 1, yMax: 1, zMax: 1 }
     gl.uniform3f(gl.getUniformLocation(this.program, 'uClipMin'), c.xMin, c.yMin, c.zMin)
     gl.uniform3f(gl.getUniformLocation(this.program, 'uClipMax'), c.xMax, c.yMax, c.zMax)
-    gl.uniform1f(
-      gl.getUniformLocation(this.program, 'uSteps'),
-      qualitySteps(this.quality, vol),
-    )
+    const steps = this.interacting
+      ? Math.min(96, qualitySteps('low', vol))
+      : qualitySteps(this.quality, vol)
+    gl.uniform1f(gl.getUniformLocation(this.program, 'uSteps'), steps)
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
   }
 
   capturePng(): string {
+    this.interacting = false
     this.paint()
     return this.canvas.toDataURL('image/png')
   }
 
   destroy() {
     this.destroyed = true
+    this.paintQueued = false
     cancelAnimationFrame(this.raf)
+    this.cachedU8 = null
     const gl = this.gl
     if (gl) {
       if (this.volTex) gl.deleteTexture(this.volTex)
