@@ -926,7 +926,7 @@ export default function App() {
     >
       <header className="menu-bar">
         <div className="app-title">
-          <img className="brand-logo" src={`${import.meta.env.BASE_URL}ams-pacs-logo-header.png?v=8`} alt="AMS PACS" />
+          <img className="brand-logo" src={`${import.meta.env.BASE_URL}ams-pacs-logo-header.png?v=10`} alt="AMS PACS" />
         </div>
         <button
           type="button"
@@ -1748,7 +1748,7 @@ export default function App() {
 
           {!activeTab || !activeStudy ? (
             <div className="empty-stage">
-              <img className="empty-logo" src={`${import.meta.env.BASE_URL}ams-pacs-logo-header.png?v=8`} alt="AMS PACS" />
+              <img className="empty-logo" src={`${import.meta.env.BASE_URL}ams-pacs-logo-header.png?v=10`} alt="AMS PACS" />
               <h2>{tr('emptyTitle')}</h2>
               <p className="tagline">{tr('emptyTagline')}</p>
               <p>{tr('emptyBody')}</p>
