@@ -1,0 +1,6 @@
+{
+  "ServeFolders": {
+    "/app": "/agent/ams-orthanc-runtime/ams-explorer",
+    "/ams": "/agent/ams-orthanc-runtime/ams-viewer"
+  }
+}

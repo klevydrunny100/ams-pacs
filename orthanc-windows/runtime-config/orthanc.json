@@ -1,0 +1,15 @@
+{
+  "Name": "AMS-PACS-Orthanc",
+  "StorageDirectory": "/agent/ams-orthanc-runtime/db",
+  "IndexDirectory": "/agent/ams-orthanc-runtime/db",
+  "RemoteAccessAllowed": true,
+  "AuthenticationEnabled": false,
+  "HttpPort": 8042,
+  "DicomAet": "AMSORTHANC",
+  "DicomPort": 4242,
+  "DicomAlwaysAllowStore": true,
+  "Plugins": [
+    "/usr/share/orthanc/plugins",
+    "/usr/lib/orthanc"
+  ]
+}
