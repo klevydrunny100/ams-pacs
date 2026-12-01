@@ -126,6 +126,7 @@ export default function App() {
   const [mprProjection, setMprProjection] = useState<MprProjection>('thin')
   const [mprSlabHalf, setMprSlabHalf] = useState(2)
   const fileRef = useRef<HTMLInputElement>(null)
+  const folderRef = useRef<HTMLInputElement>(null)
 
   const tr = (key: MsgKey, vars?: Record<string, string | number>) => t(lang, key, vars)
 
@@ -598,6 +599,20 @@ export default function App() {
     return () => window.clearInterval(id)
   }, [cine, tool, activeTabId, activeStudy, cineFps])
 
+  /** Persist multi-slice stacks onto the study so Mini-tool Imagem is not stuck on 1/1. */
+  const hydrateStudyStacks = (study: Study, pool: Study[]): Study => {
+    let changed = false
+    const series = study.series.map((host) => {
+      if (host.frames.length >= 2) return host
+      const source =
+        resolveMprSeries(study, host) || resolveMprAcrossStudies(pool, study, host)
+      if (!source || source.frames.length <= host.frames.length) return host
+      changed = true
+      return { ...host, frames: source.frames }
+    })
+    return changed ? { ...study, series } : study
+  }
+
   const onImport = async (fileList: FileList | null) => {
     if (!fileList?.length) return
     setStatus(tr('statusImporting', { n: fileList.length }))
@@ -635,11 +650,12 @@ export default function App() {
       setStatus(tr('statusNoDicom'))
       return
     }
-    const { studies: loaded, errors } = await loadDicomFiles(expanded)
-    if (!loaded.length) {
+    const { studies: loadedRaw, errors } = await loadDicomFiles(expanded)
+    if (!loadedRaw.length) {
       setStatus(errors[0] ? `${tr('statusNoDicom')} — ${errors[0]}` : tr('statusNoDicom'))
       return
     }
+    const loaded = loadedRaw.map((st) => hydrateStudyStacks(st, loadedRaw))
     setStudies((prev) => [...loaded, ...prev])
     const first = loaded[0]
     setSelectedPatient(patientKey(first))
@@ -654,10 +670,12 @@ export default function App() {
     const mprReady = canOpenMpr(first, firstSeries)
     const sliceCount =
       resolveMprSeries(first, firstSeries)?.frames.length || firstSeries?.frames.length || 0
+    const singleSliceHint =
+      sliceCount <= 1 ? ` · ${tr('statusImportFolderHint')}` : ''
     setStatus(
       mprReady
         ? `${tr('statusImported', { n: loaded.length })}${warn} · ${tr('statusMprReady', { n: sliceCount })}`
-        : `${tr('statusImported', { n: loaded.length })}${warn} · ${tr('statusMprNotReady')}`,
+        : `${tr('statusImported', { n: loaded.length })}${warn} · ${tr('statusMprNotReady')}${singleSliceHint}`,
     )
   }
 
@@ -948,6 +966,7 @@ export default function App() {
               label: tr('menuFile'),
               items: [
                 { label: tr('importDicom'), action: () => fileRef.current?.click() },
+                { label: tr('importFolder'), action: () => folderRef.current?.click() },
                 { label: tr('exportPng'), action: exportView },
                 { label: tr('copyViewport'), action: () => void copyViewport() },
                 { label: tr('reportCreate'), action: openReport },
@@ -1121,6 +1140,12 @@ export default function App() {
             onClick={() => fileRef.current?.click()}
           />
           <IconBtn
+            icon="import"
+            label={tr('importFolderShort')}
+            title={tr('importFolder')}
+            onClick={() => folderRef.current?.click()}
+          />
+          <IconBtn
             icon="demo3d"
             label={tr('openDemo3d')}
             title={tr('openDemo3dTitle')}
@@ -1162,6 +1187,19 @@ export default function App() {
             type="file"
             multiple
             accept=".dcm,.dicom,.zip,application/dicom,application/zip,*/*"
+            hidden
+            onChange={(e) => onImport(e.target.files)}
+          />
+          <input
+            ref={(el) => {
+              folderRef.current = el
+              if (el) {
+                el.setAttribute('webkitdirectory', '')
+                el.setAttribute('directory', '')
+              }
+            }}
+            type="file"
+            multiple
             hidden
             onChange={(e) => onImport(e.target.files)}
           />
@@ -1776,6 +1814,7 @@ export default function App() {
                   {tr('openDemo')}
                 </button>
                 <button onClick={() => fileRef.current?.click()}>{tr('importDicomBtn')}</button>
+                <button onClick={() => folderRef.current?.click()}>{tr('importFolderBtn')}</button>
               </div>
               <ul className="hints">
                 <li>{tr('hintLeft')}</li>
@@ -2043,8 +2082,19 @@ export default function App() {
                   <select
                     value={activePane?.seriesId || ''}
                     onChange={(e) => {
-                      const series = activeStudy.series.find((s) => s.id === e.target.value)
+                      const seriesId = e.target.value
+                      let series = activeStudy.series.find((s) => s.id === seriesId)
                       if (!series || !activeTab) return
+                      if (series.frames.length < 2) {
+                        const hydrated = hydrateStudyStacks(activeStudy, studies)
+                        const richer = hydrated.series.find((s) => s.id === seriesId)
+                        if (richer && richer.frames.length > series.frames.length) {
+                          setStudies((prev) =>
+                            prev.map((st) => (st.id === activeStudy.id ? hydrated : st)),
+                          )
+                          series = richer
+                        }
+                      }
                       updatePane(activeTab.activePane, {
                         seriesId: series.id,
                         frameIndex: 0,

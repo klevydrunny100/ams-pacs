@@ -148,6 +148,23 @@ async function decodeJpegBaselineToPixels(
   }
 }
 
+function pickJpegFragment(
+  fragments: DicomFragment[],
+  frameIndex: number,
+  basicOffsetTable?: number[],
+): DicomFragment | undefined {
+  // Prefer fragments that look like JPEG payloads (skip tiny BOT stubs).
+  const jpegFrags = fragments.filter((f) => f.length > 100)
+  if (jpegFrags.length > 0) {
+    return jpegFrags[Math.min(frameIndex, jpegFrags.length - 1)] ?? jpegFrags[0]
+  }
+  if (basicOffsetTable && basicOffsetTable.length > frameIndex) {
+    // Fall back to BOT-ordered fragments when lengths are small/unusual.
+    return fragments[Math.min(frameIndex + 1, fragments.length - 1)] ?? fragments[0]
+  }
+  return fragments[Math.min(frameIndex, fragments.length - 1)] ?? fragments[0]
+}
+
 async function decodeJpegToPixels(
   byteArray: Uint8Array,
   fragments: DicomFragment[],
@@ -156,8 +173,10 @@ async function decodeJpegToPixels(
   ts: string,
   slope: number,
   intercept: number,
+  frameIndex = 0,
+  basicOffsetTable?: number[],
 ): Promise<{ pixels: Float32Array; min: number; max: number; bitsAllocated: number }> {
-  const frag = fragments.find((f) => f.length > 100) ?? fragments[0]
+  const frag = pickJpegFragment(fragments, frameIndex, basicOffsetTable)
   if (!frag) throw new Error('Fragmentos JPEG em falta')
   const jpegBytes = fragmentBytes(byteArray, frag)
   if (jpegBytes.length < 4 || jpegBytes[0] !== 0xff || jpegBytes[1] !== 0xd8) {
@@ -182,6 +201,7 @@ function decodeUncompressedPixels(
   rows: number,
   cols: number,
   ts: string,
+  frameIndex = 0,
 ): {
   pixels: Float32Array
   bitsAllocated: number
@@ -207,9 +227,14 @@ function decodeUncompressedPixels(
   }
 
   const count = rows * cols
+  const bytesPerSample = bitsAllocated <= 8 ? 1 : 2
+  const frameBytes = count * Math.max(1, samples) * bytesPerSample
   const pixels = new Float32Array(count)
   const ba = ds.byteArray
-  const offset = element.dataOffset
+  const offset = element.dataOffset + frameIndex * frameBytes
+  if (offset + Math.min(frameBytes, count) > ba.byteLength + ba.byteOffset) {
+    throw new Error(`Frame ${frameIndex + 1} fora do Pixel Data`)
+  }
   const le = littleEndian(ts)
   const mask = bitsStored < 16 ? (1 << bitsStored) - 1 : 0xffff
   let min = Infinity
@@ -314,6 +339,7 @@ async function decodeFramePixels(
   ds: DicomDataSet,
   rows: number,
   cols: number,
+  frameIndex = 0,
 ): Promise<{
   pixels: Float32Array
   bitsAllocated: number
@@ -361,6 +387,8 @@ async function decodeFramePixels(
         ts,
         slope,
         intercept,
+        frameIndex,
+        element.basicOffsetTable,
       )
       return {
         pixels: decoded.pixels,
@@ -384,7 +412,7 @@ async function decodeFramePixels(
     )
   }
 
-  const decoded = decodeUncompressedPixels(ds, rows, cols, ts)
+  const decoded = decodeUncompressedPixels(ds, rows, cols, ts, frameIndex)
   return { ...decoded, photometricInterpretation: photometric }
 }
 
@@ -408,11 +436,15 @@ function sortFrames(frames: DicomFrame[]) {
   })
 }
 
+function normSeriesDesc(desc: string) {
+  return desc.trim().toLowerCase().replace(/\s+/g, ' ')
+}
+
 /**
  * Merge 1-frame series that belong to the same stack.
  * Anonymized exports often give every file a unique Series UID / description —
  * ignore description and merge by modality + series number + geometry first,
- * then by modality + geometry when many singletons remain.
+ * then by description + geometry, then by modality + geometry.
  */
 function consolidateSeries(seriesList: Series[]): Series[] {
   const multi: Series[] = []
@@ -441,18 +473,55 @@ function consolidateSeries(seriesList: Series[]): Series[] {
       `${s.modality}|${s.seriesNumber}|${s.frames[0].rows}x${s.frames[0].columns}`,
   )
 
-  // Pass 2: if still mostly singletons, merge same modality + geometry
-  const stillSingle = merged.filter((s) => s.frames.length === 1)
-  const alreadyStacked = merged.filter((s) => s.frames.length > 1)
-  if (stillSingle.length >= 2) {
-    const byGeom = mergeBy(
-      stillSingle,
-      (s) => `${s.modality}|${s.frames[0].rows}x${s.frames[0].columns}`,
-    )
-    merged = [...alreadyStacked, ...byGeom]
+  // Pass 1b: fold leftover singles into already-multi series with same seriesNumber+geometry
+  {
+    const still = merged.filter((s) => s.frames.length === 1)
+    const stacked = merged.filter((s) => s.frames.length > 1)
+    const leftovers: Series[] = []
+    for (const s of still) {
+      const host = [...stacked, ...multi].find(
+        (m) =>
+          m.modality === s.modality &&
+          m.seriesNumber === s.seriesNumber &&
+          m.frames[0]?.rows === s.frames[0].rows &&
+          m.frames[0]?.columns === s.frames[0].columns,
+      )
+      if (host) host.frames = sortFrames([...host.frames, ...s.frames])
+      else leftovers.push(s)
+    }
+    merged = [...stacked, ...leftovers]
   }
 
-  return [...multi, ...merged].sort((a, b) => a.seriesNumber - b.seriesNumber)
+  // Pass 2: same modality + description + geometry (keeps T1 vs T2 apart)
+  {
+    const stillSingle = merged.filter((s) => s.frames.length === 1)
+    const alreadyStacked = merged.filter((s) => s.frames.length > 1)
+    if (stillSingle.length >= 2) {
+      const byDesc = mergeBy(
+        stillSingle,
+        (s) =>
+          `${s.modality}|${normSeriesDesc(s.seriesDescription)}|${s.frames[0].rows}x${s.frames[0].columns}`,
+      )
+      merged = [...alreadyStacked, ...byDesc]
+    }
+  }
+
+  // Pass 3: if still mostly singletons, merge same modality + geometry
+  {
+    const stillSingle = merged.filter((s) => s.frames.length === 1)
+    const alreadyStacked = merged.filter((s) => s.frames.length > 1)
+    if (stillSingle.length >= 2) {
+      const byGeom = mergeBy(
+        stillSingle,
+        (s) => `${s.modality}|${s.frames[0].rows}x${s.frames[0].columns}`,
+      )
+      merged = [...alreadyStacked, ...byGeom]
+    }
+  }
+
+  return [...multi, ...merged]
+    .map((s) => ({ ...s, frames: sortFrames(s.frames) }))
+    .sort((a, b) => a.seriesNumber - b.seriesNumber)
 }
 
 export async function loadDicomFiles(files: File[]): Promise<{ studies: Study[]; errors: string[] }> {
@@ -478,34 +547,7 @@ export async function loadDicomFiles(files: File[]): Promise<{ studies: Study[];
         continue
       }
 
-      const decoded = await decodeFramePixels(ds, rows, cols)
-      // Apply rescale already in decode; for JPEG luminance keep as-is
-      const wl = parseWindow(
-        ds,
-        (decoded.min + decoded.max) / 2,
-        Math.max(1, decoded.max - decoded.min || 1),
-      )
-
-      const instanceNumber = ds.intString('x00200013') ?? undefined
-      const frame: DicomFrame = {
-        id: `${file.name}-${instanceNumber ?? crypto.randomUUID()}`,
-        rows,
-        columns: cols,
-        bitsAllocated: decoded.bitsAllocated,
-        pixelRepresentation: decoded.pixelRepresentation,
-        slope: decoded.slope,
-        intercept: decoded.intercept,
-        pixelSpacing: parseSpacing(ds),
-        windowCenter: wl.center,
-        windowWidth: wl.width,
-        photometricInterpretation: decoded.photometricInterpretation,
-        pixels: decoded.pixels,
-        min: decoded.min,
-        max: decoded.max,
-        instanceNumber,
-        imagePositionZ: parseImagePositionZ(ds),
-      }
-
+      const numberOfFrames = Math.max(1, ds.intString('x00280008') || 1)
       const modality = (tagString(ds, 'x00080060', 'OT') as Modality) || 'OT'
       const studyUidExplicit = tagString(ds, 'x0020000d', '')
       const studyUid = studyUidExplicit || `batch-${importBatchId}`
@@ -516,6 +558,10 @@ export async function loadDicomFiles(files: File[]): Promise<{ studies: Study[];
       const seriesUid =
         seriesUidExplicit ||
         `ser-${studyUid}-${seriesNumber}-${seriesDescription}-${rows}x${cols}-${modality}`
+      const baseInstance = ds.intString('x00200013') ?? undefined
+      const basePositionZ = parseImagePositionZ(ds)
+      const spacingBetween =
+        ds.floatString('x00180088') ?? ds.floatString('x00180050') ?? undefined
 
       if (!framesByStudy.has(studyUid)) {
         framesByStudy.set(studyUid, {
@@ -548,7 +594,43 @@ export async function loadDicomFiles(files: File[]): Promise<{ studies: Study[];
           frames: [],
         })
       }
-      entry.seriesMap.get(seriesUid)!.frames.push(frame)
+
+      for (let frameIndex = 0; frameIndex < numberOfFrames; frameIndex++) {
+        const decoded = await decodeFramePixels(ds, rows, cols, frameIndex)
+        const wl = parseWindow(
+          ds,
+          (decoded.min + decoded.max) / 2,
+          Math.max(1, decoded.max - decoded.min || 1),
+        )
+        const instanceNumber =
+          numberOfFrames > 1
+            ? (baseInstance ?? 1) + frameIndex
+            : baseInstance
+        const imagePositionZ =
+          basePositionZ != null && spacingBetween != null && numberOfFrames > 1
+            ? basePositionZ + frameIndex * spacingBetween
+            : basePositionZ
+
+        const frame: DicomFrame = {
+          id: `${file.name}-${instanceNumber ?? crypto.randomUUID()}-f${frameIndex}`,
+          rows,
+          columns: cols,
+          bitsAllocated: decoded.bitsAllocated,
+          pixelRepresentation: decoded.pixelRepresentation,
+          slope: decoded.slope,
+          intercept: decoded.intercept,
+          pixelSpacing: parseSpacing(ds),
+          windowCenter: wl.center,
+          windowWidth: wl.width,
+          photometricInterpretation: decoded.photometricInterpretation,
+          pixels: decoded.pixels,
+          min: decoded.min,
+          max: decoded.max,
+          instanceNumber,
+          imagePositionZ,
+        }
+        entry.seriesMap.get(seriesUid)!.frames.push(frame)
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err)
       console.warn('Falha ao ler DICOM', file.name, err)
@@ -597,10 +679,12 @@ function mergeFragmentedImportStudies(studies: Study[], batchId: string): Study[
   const out: Study[] = []
 
   for (const [key, refs] of buckets) {
-    // Only collapse when the batch produced many tiny studies/series
+    // Collapse when the batch produced many tiny studies/series.
+    // Allow a couple of non-tiny peers so partial stacks still reunite.
     const uniqueStudies = new Set(refs.map((r) => r.from.id))
-    const allTiny = refs.every((r) => r.series.frames.length <= 2)
-    if (uniqueStudies.size >= 2 && refs.length >= 2 && allTiny) {
+    const tinyCount = refs.filter((r) => r.series.frames.length <= 2).length
+    const mostlyTiny = tinyCount >= Math.max(2, Math.ceil(refs.length * 0.7))
+    if (uniqueStudies.size >= 2 && refs.length >= 2 && mostlyTiny) {
       const seed = refs[0].from
       const seedSeries = refs[0].series
       const frames = sortFrames(refs.map((r) => r.frame))
