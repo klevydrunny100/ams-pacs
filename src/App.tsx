@@ -3,12 +3,6 @@ import { AssistantPanel } from './components/AssistantPanel'
 import { ReportModal } from './components/ReportModal'
 import { IconBtn } from './components/TbIcon'
 import { Viewport } from './components/Viewport'
-import {
-  getSession,
-  hasPermission,
-  logStudyAction,
-  type Session,
-} from './lib/auth'
 import { loadDicomFiles } from './lib/dicomLoader'
 import {
   LANGS,
@@ -83,21 +77,7 @@ function patientKey(s: Study) {
   return `${s.patientId}|${s.patientName}`
 }
 
-export default function App({
-  session: sessionProp,
-  forceAiOpen = false,
-  onOpenAiSection,
-}: {
-  session?: Session | null
-  forceAiOpen?: boolean
-  onOpenAiSection?: () => void
-} = {}) {
-  const session = sessionProp ?? getSession()
-  const canUpload = !session || hasPermission(session.role, 'studies.upload')
-  const canExport = !session || hasPermission(session.role, 'studies.export')
-  const canReport = !session || hasPermission(session.role, 'reports.write')
-  const canAi = !session || hasPermission(session.role, 'ai.use')
-
+export default function App() {
   const [studies, setStudies] = useState<Study[]>(() => buildDemoStudies())
   const [selectedPatient, setSelectedPatient] = useState<string>('')
   const [selectedStudyId, setSelectedStudyId] = useState<string | null>(null)
@@ -148,20 +128,7 @@ export default function App({
   const fileRef = useRef<HTMLInputElement>(null)
   const folderRef = useRef<HTMLInputElement>(null)
 
-  useEffect(() => {
-    if (forceAiOpen && canAi) setAiOpen(true)
-  }, [forceAiOpen, canAi])
-
   const tr = (key: MsgKey, vars?: Record<string, string | number>) => t(lang, key, vars)
-
-  const requestImport = (kind: 'files' | 'folder' = 'files') => {
-    if (!canUpload) {
-      setStatus('Sem permissão para carregar exames')
-      return
-    }
-    if (kind === 'folder') folderRef.current?.click()
-    else fileRef.current?.click()
-  }
 
   const UI_ZOOM_STEPS = [0.85, 1, 1.1, 1.25, 1.4, 1.55, 1.7]
 
@@ -294,13 +261,6 @@ export default function App({
 
   const openSeries = (study: Study, seriesId: string, mode: 'replace' | 'new' | 'add' = 'replace') => {
     setMprVolume(null)
-    if (session) {
-      logStudyAction(
-        session,
-        'studies.open',
-        `${displayName(study.patientName)} · ${study.studyDescription || study.modality}`,
-      )
-    }
     const key = patientKey(study)
     const existing = tabs.find((t) => t.patientKey === key)
 
@@ -684,10 +644,6 @@ export default function App({
 
   const onImport = async (fileList: FileList | null) => {
     if (!fileList?.length) return
-    if (!canUpload) {
-      setStatus('Sem permissão para carregar exames')
-      return
-    }
     setStatus(tr('statusImporting', { n: fileList.length }))
     // Expand a .zip of DICOMs if the user picked the sample archive
     const expanded: File[] = []
@@ -730,9 +686,6 @@ export default function App({
     }
     const loaded = loadedRaw.map((st) => hydrateStudyStacks(st, loadedRaw))
     setStudies((prev) => [...loaded, ...prev])
-    if (session) {
-      logStudyAction(session, 'studies.upload', `${expanded.length} ficheiro(s) · ${loaded.length} estudo(s)`)
-    }
     const first = loaded[0]
     setSelectedPatient(patientKey(first))
     setSelectedStudyId(first.id)
@@ -759,17 +712,12 @@ export default function App({
   }
 
   const exportView = () => {
-    if (!canExport) {
-      setStatus('Sem permissão para exportar exames')
-      return
-    }
     const canvas = document.querySelector('.viewport.active canvas') as HTMLCanvasElement | null
     if (!canvas) return
     const a = document.createElement('a')
     a.href = canvas.toDataURL('image/png')
     a.download = `ams-pacs-${Date.now()}.png`
     a.click()
-    if (session) logStudyAction(session, 'studies.export', a.download)
   }
 
   const copyViewport = async () => {
@@ -843,11 +791,6 @@ export default function App({
   }
 
   const openReport = () => {
-    if (!canReport) {
-      setStatus('Sem permissão para elaborar relatórios')
-      setTbMenu(null)
-      return
-    }
     const ctx = getShareContext()
     if (!ctx) {
       setStatus(tr('shareNeedView'))
@@ -1054,8 +997,8 @@ export default function App({
               id: 'file',
               label: tr('menuFile'),
               items: [
-                { label: tr('importDicom'), action: () => requestImport('files') },
-                { label: tr('importFolder'), action: () => requestImport('folder') },
+                { label: tr('importDicom'), action: () => fileRef.current?.click() },
+                { label: tr('importFolder'), action: () => folderRef.current?.click() },
                 { label: tr('exportPng'), action: exportView },
                 { label: tr('copyViewport'), action: () => void copyViewport() },
                 { label: tr('reportCreate'), action: openReport },
@@ -1177,14 +1120,11 @@ export default function App({
             <button
               type="button"
               className={`ai-launch ai-launch-center ${aiOpen ? 'on' : ''}`}
-              disabled={!canAi}
               onClick={(e) => {
                 e.stopPropagation()
-                if (!canAi) return
-                onOpenAiSection?.()
                 setAiOpen((v) => !v)
               }}
-              title={canAi ? tr('aiTitle') : 'Sem permissão para AMS PACS IA'}
+              title={tr('aiTitle')}
             >
               <span className="ai-launch-glow" aria-hidden />
               <span className="ai-launch-ring" aria-hidden />
@@ -1229,15 +1169,13 @@ export default function App({
             icon="import"
             label={tr('import')}
             title={tr('importDicom')}
-            disabled={!canUpload}
-            onClick={() => requestImport('files')}
+            onClick={() => fileRef.current?.click()}
           />
           <IconBtn
             icon="import"
             label={tr('importFolderShort')}
             title={tr('importFolder')}
-            disabled={!canUpload}
-            onClick={() => requestImport('folder')}
+            onClick={() => folderRef.current?.click()}
           />
           <IconBtn
             icon="demo3d"
@@ -1251,7 +1189,7 @@ export default function App({
             label={tr('export')}
             title={tr('exportPng')}
             className="tb-phone-hide"
-            disabled={!activeTab || !canExport}
+            disabled={!activeTab}
             onClick={exportView}
           />
           <IconBtn
@@ -1907,12 +1845,8 @@ export default function App({
                 >
                   {tr('openDemo')}
                 </button>
-                <button disabled={!canUpload} onClick={() => requestImport('files')}>
-                  {tr('importDicomBtn')}
-                </button>
-                <button disabled={!canUpload} onClick={() => requestImport('folder')}>
-                  {tr('importFolderBtn')}
-                </button>
+                <button onClick={() => fileRef.current?.click()}>{tr('importDicomBtn')}</button>
+                <button onClick={() => folderRef.current?.click()}>{tr('importFolderBtn')}</button>
               </div>
               <ul className="hints">
                 <li>{tr('hintLeft')}</li>
@@ -2375,16 +2309,7 @@ export default function App({
                     <strong>{activePane?.measurements.length ?? 0}</strong>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  className="side-ai-btn"
-                  disabled={!canAi}
-                  onClick={() => {
-                    if (!canAi) return
-                    onOpenAiSection?.()
-                    setAiOpen(true)
-                  }}
-                >
+                <button type="button" className="side-ai-btn" onClick={() => setAiOpen(true)}>
                   ✦ {tr('ai')}
                 </button>
                 <p className="note">{tr('disclaimer')}</p>
