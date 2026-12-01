@@ -1,3 +1,8 @@
+.ams-shell-body.viewer-mode .weasis-app {
+  min-height: 0;
+  height: 100%;
+}
+
 .weasis-app {
   --bg: #070d14;
   --panel: #0e1620;
