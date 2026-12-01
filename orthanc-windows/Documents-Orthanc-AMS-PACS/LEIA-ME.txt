@@ -1,0 +1,46 @@
+AMS PACS — Orthanc (pasta para Documentos do Windows)
+=====================================================
+
+O QUE É
+-------
+Esta pasta é o Orthanc Explorer com:
+- logo AMS PACS
+- interface em português
+- botão "Abrir no AMS PACS" (estudo e série)
+
+INSTALAÇÃO (Windows)
+--------------------
+1) Copia esta pasta inteira para:
+
+   Documentos\Orthanc\AMS-PACS
+
+   Exemplo completo:
+   C:\Users\TEU_NOME\Documents\Orthanc\AMS-PACS
+
+2) No Orthanc, abre o ficheiro de configuração (orthanc.json).
+   Se não encontrares "Configuration", procura orthanc.json no PC.
+
+3) Acrescenta (ajusta o caminho para o TEU utilizador):
+
+   "ServeFolders" : {
+     "/app" : "C:/Users/TEU_NOME/Documents/Orthanc/AMS-PACS"
+   }
+
+   Nota: usa barras / ou \\ no caminho.
+   Precisas do plugin ServeFolders na pasta Plugins do Orthanc.
+
+4) Reinicia o serviço Orthanc (Services → Orthanc → Restart).
+
+5) Abre no browser:
+
+   http://127.0.0.1:8042
+
+   Deves ver a logo AMS PACS.
+   Abre um estudo → Acesso → "Abrir no AMS PACS".
+
+LIGAÇÃO AO VIEWER
+-----------------
+O botão abre:
+https://rawcdn.githack.com/klevydrunny100/ams-pacs/74fd7904e2bcb26c9a882db13c8dea436623c128/index.html
+
+No Orthanc é preciso o plugin DICOMweb activo.
