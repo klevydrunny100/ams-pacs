@@ -1,0 +1,711 @@
+/* ==========================================================================
+   ORTHANC EXPLORER — TEMA "READING ROOM"
+   Identidade visual inspirada em salas de leitura radiológica: fundo escuro
+   de baixa luminosidade (como os monitores de diagnóstico), acento ciano
+   tipo crosshair/viewport, e tipografia monospace para dados clínicos
+   (tags DICOM, IDs, números de acesso) — para ler como instrumento clínico,
+   não como app genérica.
+   Este ficheiro é puramente visual: não define nem altera nenhum
+   comportamento, ID ou estrutura usada pelo explorer.js / query-retrieve.js.
+   ========================================================================== */
+
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+
+:root{
+  /* --- paleta ------------------------------------------------------- */
+  --bg:            #0A0F1A;   /* fundo geral, quase-preto azulado */
+  --surface:       #111827;   /* barras, cabeçalhos */
+  --surface-raised:#182233;   /* cartões / itens de lista */
+  --surface-hover: #1E2A40;
+  --border:        #26334A;
+  --border-bright: #37507A;
+
+  --text:          #E7ECF4;
+  --text-muted:    #8B99B0;
+  --text-faint:    #5A6883;
+
+  --accent:        #2FD8C9;   /* ciano — interação primária */
+  --accent-dim:    #1B9B90;
+  --accent-soft:   rgba(47,216,201,.12);
+
+  --warn:          #F5A623;   /* âmbar — avisos */
+  --warn-soft:     rgba(245,166,35,.12);
+
+  --danger:        #FF6B6B;   /* excluir / ações destrutivas */
+  --danger-soft:   rgba(255,107,107,.12);
+
+  --info:          #6C8DFF;   /* protegido / metadados */
+
+  --font-display: 'Space Grotesk', 'Segoe UI', sans-serif;
+  --font-body:    'Inter', 'Segoe UI', sans-serif;
+  --font-mono:    'IBM Plex Mono', 'Consolas', monospace;
+
+  --radius: 3px;
+}
+
+/* ==========================================================================
+   BASE
+   ========================================================================== */
+
+html, body{
+  background: var(--bg) !important;
+  color: var(--text);
+  font-family: var(--font-body);
+}
+
+.ui-page{
+  background: var(--bg) !important;
+  color: var(--text);
+}
+
+.ui-content{
+  background: transparent !important;
+  border: none !important;
+}
+
+/* scrollbar discreta, tom da sala de leitura */
+::-webkit-scrollbar{ width: 10px; height: 10px; }
+::-webkit-scrollbar-track{ background: var(--bg); }
+::-webkit-scrollbar-thumb{ background: var(--border-bright); border-radius: 6px; }
+::-webkit-scrollbar-thumb:hover{ background: var(--accent-dim); }
+
+/* ==========================================================================
+   CABEÇALHOS — barra com "scan line" ciano, assinatura do tema
+   ========================================================================== */
+
+.ui-header,
+div[data-role="header"]{
+  background: var(--surface) !important;
+  border-bottom: 1px solid var(--border) !important;
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 1px 0 rgba(0,0,0,.4);
+}
+
+/* linha de varrimento — evoca o sweep de um monitor de diagnóstico */
+.ui-header::after,
+div[data-role="header"]::after{
+  content: "";
+  position: absolute;
+  left: -30%;
+  top: 0;
+  width: 30%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  animation: scan-sweep 5.5s ease-in-out infinite;
+  opacity: .8;
+}
+
+@media (prefers-reduced-motion: reduce){
+  .ui-header::after, div[data-role="header"]::after{ animation: none; display:none; }
+}
+
+@keyframes scan-sweep{
+  0%   { left: -30%; }
+  50%  { left: 100%; }
+  100% { left: 100%; }
+}
+
+.ui-header h1,
+div[data-role="header"] h1{
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: .01em;
+  color: var(--text);
+  text-shadow: none !important;
+  font-size: 1.05rem;
+}
+
+.ui-header h1 a,
+div[data-role="header"] h1 a{
+  color: var(--accent) !important;
+  font-weight: 600;
+}
+
+.ui-header .orthanc-name::after{
+  content: "";
+}
+
+/* breadcrumb separador (»)  */
+.ui-header h1{
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+/* ==========================================================================
+   BOTÕES DE CABEÇALHO / NAVEGAÇÃO
+   ========================================================================== */
+
+.ui-header .ui-btn,
+div[data-role="header"] .ui-btn{
+  background: transparent !important;
+  border: 1px solid var(--border) !important;
+  color: var(--text-muted) !important;
+  font-family: var(--font-mono);
+  font-size: .72rem;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  border-radius: var(--radius) !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+  transition: border-color .15s ease, color .15s ease, background .15s ease;
+}
+
+.ui-header .ui-btn:hover,
+.ui-header .ui-btn:active,
+.ui-header .ui-btn.ui-btn-active{
+  border-color: var(--accent) !important;
+  color: var(--accent) !important;
+  background: var(--accent-soft) !important;
+}
+
+.ui-header .ui-btn .ui-icon{
+  background-color: currentColor !important;
+}
+
+/* ==========================================================================
+   BOTÕES GERAIS (temas a/b/d/e do jQuery Mobile)
+   ========================================================================== */
+
+.ui-btn{
+  font-family: var(--font-body);
+  border-radius: var(--radius) !important;
+  text-shadow: none !important;
+  box-shadow: none !important;
+  border-width: 1px !important;
+}
+
+/* tema padrão / neutro */
+.ui-btn-up-a, .ui-body-a, .ui-bar-a{
+  background: var(--surface-raised) !important;
+  border-color: var(--border) !important;
+  color: var(--text) !important;
+}
+
+/* tema "b" — ação primária (Consultar, Pesquisar) */
+.ui-btn-up-b, .ui-bar-b{
+  background: var(--accent) !important;
+  border-color: var(--accent) !important;
+  color: #06201C !important;
+  font-weight: 600;
+}
+.ui-btn-up-b:hover, .ui-btn-up-b:active{
+  background: var(--accent-dim) !important;
+  border-color: var(--accent-dim) !important;
+}
+
+/* tema "d" — destrutivo (Excluir) */
+.ui-btn-up-d, .ui-bar-d{
+  background: transparent !important;
+  border-color: var(--danger) !important;
+  color: var(--danger) !important;
+}
+.ui-btn-up-d:hover, .ui-btn-up-d:active{
+  background: var(--danger-soft) !important;
+}
+
+/* tema "e" — destaque / aviso / submissão (Enviar, Consultar/Recuperar) */
+.ui-btn-up-e, .ui-bar-e{
+  background: var(--warn-soft) !important;
+  border-color: var(--warn) !important;
+  color: var(--warn) !important;
+}
+.ui-btn-up-e:hover, .ui-btn-up-e:active{
+  background: var(--warn) !important;
+  color: #241705 !important;
+}
+
+.ui-bar-e h3{
+  color: inherit !important;
+  font-family: var(--font-display);
+  font-size: .85rem;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+
+/* ==========================================================================
+   LISTAS (data-role="listview") — cartões de estudo / paciente / instância
+   ========================================================================== */
+
+.ui-listview{
+  background: transparent !important;
+}
+
+.ui-listview .ui-li,
+.ui-listview li,
+li.ui-li-static,
+.ui-li-divider{
+  background: var(--surface-raised) !important;
+  border-color: var(--border) !important;
+  color: var(--text) !important;
+}
+
+.ui-listview li > a.ui-btn,
+.ui-listview li > .ui-btn{
+  background: var(--surface-raised) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: var(--radius) !important;
+  color: var(--text) !important;
+  text-shadow: none !important;
+  box-shadow: none !important;
+  border-left: 2px solid transparent !important;
+  transition: border-left-color .15s ease, background .15s ease;
+}
+
+.ui-listview li > a.ui-btn:hover,
+.ui-listview li > a.ui-btn:active{
+  background: var(--surface-hover) !important;
+  border-left-color: var(--accent) !important;
+  color: var(--accent) !important;
+}
+
+/* divisores de lista — tratados como "eyebrow" técnico, tipo tag DICOM */
+.ui-li-divider,
+li[data-role="list-divider"],
+.ui-listview .ui-li-divider{
+  background: transparent !important;
+  color: var(--text-faint) !important;
+  font-family: var(--font-mono);
+  font-size: .68rem;
+  text-transform: uppercase;
+  letter-spacing: .12em;
+  border: none !important;
+  border-bottom: 1px solid var(--border) !important;
+  padding-top: 14px !important;
+  padding-bottom: 6px !important;
+}
+
+/* ícones de lista */
+.ui-listview .ui-icon{
+  background-color: var(--text-muted) !important;
+}
+
+/* ==========================================================================
+   FORMULÁRIOS
+   ========================================================================== */
+
+label{
+  font-family: var(--font-mono);
+  font-size: .72rem;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: var(--text-muted) !important;
+}
+
+input[type="text"],
+input[type="date"],
+input[type="search"],
+select,
+.ui-input-text,
+.ui-body input{
+  background: var(--surface) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: var(--radius) !important;
+  color: var(--text) !important;
+  font-family: var(--font-mono);
+  font-size: .85rem;
+  box-shadow: none !important;
+}
+
+input[type="text"]:focus,
+input[type="date"]:focus,
+select:focus{
+  border-color: var(--accent) !important;
+  outline: none;
+  box-shadow: 0 0 0 1px var(--accent) !important;
+}
+
+.ui-select .ui-btn,
+select{
+  color: var(--text) !important;
+}
+
+/* checkboxes / radios (modalidades DICOM, protegido/desprotegido) */
+input[type="checkbox"].custom + label,
+input[type="radio"] + label,
+.ui-checkbox label,
+.ui-radio label{
+  background: var(--surface) !important;
+  border: 1px solid var(--border) !important;
+  color: var(--text-muted) !important;
+  border-radius: var(--radius) !important;
+}
+
+.ui-checkbox input:checked + label,
+.ui-radio input:checked + label,
+.ui-checkbox .ui-btn-active,
+.ui-radio .ui-btn-active{
+  border-color: var(--accent) !important;
+  color: var(--accent) !important;
+  background: var(--accent-soft) !important;
+}
+
+/* slider Protegido/Desprotegido */
+.ui-slider-switch,
+.ui-slider-track{
+  background: var(--surface) !important;
+  border-color: var(--border) !important;
+}
+.ui-slider-switch .ui-btn-active{
+  background: var(--info) !important;
+  border-color: var(--info) !important;
+}
+
+fieldset legend{
+  font-family: var(--font-mono);
+  font-size: .68rem;
+  text-transform: uppercase;
+  letter-spacing: .1em;
+  color: var(--text-faint) !important;
+}
+
+/* ==========================================================================
+   HERO — cabeçalho de topo (logo + hologram)
+   ========================================================================== */
+
+.ams-hero{
+  background: radial-gradient(120% 140% at 15% 0%, #101B2E 0%, var(--bg) 60%);
+  border-bottom: 1px solid var(--border);
+  padding: 18px 20px;
+}
+
+.ams-hero-row{
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+
+.ams-hero-logo img{
+  filter: drop-shadow(0 0 18px var(--accent-soft));
+}
+
+/* --- widget holográfico: recolorido para a paleta ciano da sala de leitura --- */
+
+.ams-hero-holo{
+  position: relative;
+}
+
+.holo-stage{
+  position: relative;
+  width: 200px;
+  height: 260px;
+}
+
+.holo-key-light,
+.holo-light{
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(60% 55% at 50% 40%, var(--accent-soft), transparent 70%);
+  pointer-events: none;
+}
+
+.holo-beam{
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  width: 90px;
+  height: 190px;
+  transform: translateX(-50%);
+  background: linear-gradient(to top, var(--accent-soft), transparent 85%);
+  filter: blur(2px);
+  pointer-events: none;
+}
+
+.holo-rim-glow{
+  position: absolute;
+  left: 50%;
+  bottom: 4px;
+  width: 70px;
+  height: 12px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: var(--accent);
+  filter: blur(10px);
+  opacity: .5;
+}
+
+.holo-doctor-wrap{
+  position: relative;
+  width: 200px;
+  height: 260px;
+  animation: holo-spin 9s linear infinite;
+  transform-style: preserve-3d;
+}
+
+@media (prefers-reduced-motion: reduce){
+  .holo-doctor-wrap{ animation: none; }
+}
+
+@keyframes holo-spin{
+  from{ transform: rotateY(0deg); }
+  to{ transform: rotateY(360deg); }
+}
+
+.holo-doctor{ width: 100%; height: 100%; opacity: .92; }
+
+.holo-coat{ fill: url(#holoCoatLight); opacity: .55; }
+.holo-shirt{ fill: #DDEFF0; opacity: .5; }
+.holo-lapel{ fill: url(#holoCoatLight); opacity: .4; }
+.holo-button{ fill: var(--accent); }
+.holo-skin{ fill: url(#holoSkinLight); opacity: .55; }
+.holo-hair{ fill: url(#holoHairLight); opacity: .6; }
+.holo-glasses{ fill: none; stroke: var(--accent); stroke-width: 2; opacity: .8; }
+.holo-glasses-bridge{ stroke: var(--accent); stroke-width: 2; opacity: .8; }
+.holo-steth{ fill: none; stroke: var(--accent); stroke-width: 2; opacity: .7; }
+.holo-steth-dot{ fill: var(--accent); opacity: .7; }
+.holo-shoe{ fill: var(--border-bright); opacity: .5; }
+.holo-rim-stroke, .holo-rim-stroke-thick{
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  opacity: .6;
+}
+.holo-rim-stroke-thick{ stroke-width: 2.5; }
+
+.holo-report{ fill: var(--accent); opacity: .5; }
+
+.holo-shadow{ fill: var(--accent); opacity: .12; }
+
+.holo-scanlines{
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(47,216,201,.05) 0px,
+    rgba(47,216,201,.05) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+
+.holo-projector{
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  width: 64px;
+  height: 10px;
+  transform: translateX(-50%);
+  background: var(--surface-raised);
+  border: 1px solid var(--border-bright);
+  border-radius: 3px;
+}
+
+.holo-projector-lens{
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 8px 2px var(--accent);
+}
+
+.holo-floor{
+  position: absolute;
+  left: 50%;
+  bottom: -2px;
+  width: 110px;
+  height: 4px;
+  transform: translateX(-50%);
+  background: var(--accent);
+  filter: blur(4px);
+  opacity: .35;
+}
+
+/* ==========================================================================
+   CARROSSEL INFORMATIVO — recursos do Orthanc, rotação automática (CSS puro)
+   ========================================================================== */
+
+.ams-hero-carousel{
+  width: 100%;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.carousel-track{
+  position: relative;
+  height: 92px;
+}
+
+.carousel-slide{
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  opacity: 0;
+  transform: translateY(6px);
+  animation: carousel-fade 20s infinite;
+}
+
+.carousel-slide:nth-child(1){ animation-delay: 0s;  }
+.carousel-slide:nth-child(2){ animation-delay: 4s;  }
+.carousel-slide:nth-child(3){ animation-delay: 8s;  }
+.carousel-slide:nth-child(4){ animation-delay: 12s; }
+.carousel-slide:nth-child(5){ animation-delay: 16s; }
+
+@keyframes carousel-fade{
+  0%   { opacity: 0; transform: translateY(6px); }
+  3%   { opacity: 1; transform: translateY(0); }
+  18%  { opacity: 1; transform: translateY(0); }
+  22%  { opacity: 0; transform: translateY(-6px); }
+  100% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce){
+  .carousel-slide{
+    animation: none;
+    position: relative;
+    opacity: 1;
+    transform: none;
+    display: none;
+  }
+  .carousel-slide:first-child{ display: flex; }
+}
+
+.carousel-icon{
+  flex: 0 0 auto;
+  width: 52px;
+  height: 52px;
+  padding: 10px;
+  color: var(--accent);
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 0 0 1px transparent, 0 0 16px var(--accent-soft) inset;
+}
+
+.carousel-caption{
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 420px;
+}
+
+.carousel-eyebrow{
+  font-family: var(--font-mono);
+  font-size: .66rem;
+  text-transform: uppercase;
+  letter-spacing: .12em;
+  color: var(--accent);
+}
+
+.carousel-caption p{
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: .88rem;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+.carousel-dots{
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.carousel-dots span{
+  width: 16px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--border-bright);
+  animation: carousel-dot 20s infinite;
+}
+
+.carousel-dots span:nth-child(1){ animation-delay: 0s;  }
+.carousel-dots span:nth-child(2){ animation-delay: 4s;  }
+.carousel-dots span:nth-child(3){ animation-delay: 8s;  }
+.carousel-dots span:nth-child(4){ animation-delay: 12s; }
+.carousel-dots span:nth-child(5){ animation-delay: 16s; }
+
+@keyframes carousel-dot{
+  0%   { background: var(--border-bright); }
+  3%   { background: var(--accent); }
+  18%  { background: var(--accent); }
+  22%  { background: var(--border-bright); }
+  100% { background: var(--border-bright); }
+}
+
+@media (max-width: 560px){
+  .carousel-track{ height: 130px; }
+  .carousel-slide{ flex-direction: column; align-items: flex-start; gap: 8px; }
+}
+
+/* ==========================================================================
+   PÁGINAS DE ENTIDADE (paciente / estudo / série / instância) —
+   colunas de metadados e ações
+   ========================================================================== */
+
+#patient-info, #study-info, #series-info, #instance-info{
+  font-family: var(--font-mono);
+  font-size: .82rem;
+}
+
+.ui-body-b, .ui-body-c{
+  background: var(--surface) !important;
+  border: 1px solid var(--border) !important;
+  color: var(--text) !important;
+}
+
+#dicom-metaheader, #dicom-tree{
+  font-family: var(--font-mono);
+  font-size: .8rem;
+  color: var(--text-muted);
+}
+
+/* jqTree (árvore de tags DICOM) */
+.jqtree-tree li .jqtree-title{
+  color: var(--text) !important;
+  font-family: var(--font-mono);
+}
+.jqtree-tree li a.jqtree-toggler{
+  color: var(--accent) !important;
+}
+.jqtree-tree .jqtree-selected .jqtree-element{
+  background: var(--accent-soft) !important;
+}
+
+/* ==========================================================================
+   BARRA DE PROGRESSO (upload)
+   ========================================================================== */
+
+#progress{
+  background: var(--surface) !important;
+  border: 1px solid var(--border) !important;
+}
+#progress .bar{
+  background: var(--accent) !important;
+}
+#progress .label{
+  color: var(--text) !important;
+  font-family: var(--font-mono);
+}
+
+/* ==========================================================================
+   DIÁLOGOS / POPUPS
+   ========================================================================== */
+
+.ui-popup, .ui-dialog, .ui-popup-container .ui-content{
+  background: var(--surface) !important;
+  border: 1px solid var(--border-bright) !important;
+  color: var(--text) !important;
+}
+
+/* ==========================================================================
+   RESPONSIVO
+   ========================================================================== */
+
+@media (max-width: 560px){
+  .ams-hero-row{ flex-direction: column; align-items: flex-start; }
+  .holo-stage, .holo-doctor-wrap{ width: 140px; height: 182px; }
+  .ui-header h1{ font-size: .92rem; }
+}

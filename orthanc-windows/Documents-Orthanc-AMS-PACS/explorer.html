@@ -61,11 +61,188 @@
     </div>
     <div data-role="content">
       <div data-role="content" id="content" style="padding:0px">
-        <p class="ams-logo-wrap" align="center">
-          <a href="https://anytechmedicalservice.com/" target="_blank">
-            <img src="orthanc-logo.png?v=3" alt="AMS PACS" class="ams-logo" />
-          </a>
-        </p>
+        <div class="ams-hero">
+          <div class="ams-hero-row">
+            <div class="ams-hero-logo">
+              <a href="https://anytechmedicalservice.com/" target="_blank" alt="Página inicial do Orthanc">
+               <img src="orthanc-logo.png?v=2" alt="AMS PACS" style="max-width:100%; height:auto;">
+              </a>
+            </div>
+
+            <!-- ✦ Hologram widget: floor projector casting the reporting doctor upward, spinning forever ✦ -->
+                <div class="ams-hero-holo">
+              <div class="holo-stage" aria-hidden="true">
+                <div class="holo-key-light"></div>
+                <div class="holo-light"></div>
+                <div class="holo-beam"></div>
+                <div class="holo-rim-glow"></div>
+                <div class="holo-doctor-wrap">
+                  <svg class="holo-doctor" viewBox="0 0 200 260" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                      <!-- 3-point studio lighting: bright specular hit, teal midtone,
+                           navy core shadow, and a faint bounced/reflected rim at the
+                           very edge — the kind of hard, real-world lighting split you'd
+                           get from one strong key light off to the side -->
+                      <linearGradient id="holoCoatLight" x1="0%" y1="0%" x2="100%" y2="8%">
+                        <stop offset="0%"   stop-color="#FFFFFF" />
+                        <stop offset="16%"  stop-color="#BFE0E8" />
+                        <stop offset="38%"  stop-color="#4A8B9E" />
+                        <stop offset="60%"  stop-color="#1B3A6B" />
+                        <stop offset="82%"  stop-color="#0B1830" />
+                        <stop offset="100%" stop-color="#25405E" />
+                      </linearGradient>
+                      <linearGradient id="holoSkinLight" x1="0%" y1="0%" x2="100%" y2="12%">
+                        <stop offset="0%"   stop-color="#FFFFFF" />
+                        <stop offset="22%"  stop-color="#CFE7EC" />
+                        <stop offset="46%"  stop-color="#5D97A8" />
+                        <stop offset="68%"  stop-color="#1F4270" />
+                        <stop offset="100%" stop-color="#0B1830" />
+                      </linearGradient>
+                      <linearGradient id="holoHairLight" x1="0%" y1="0%" x2="100%" y2="0%">
+                        <stop offset="0%"   stop-color="#4A8B9E" />
+                        <stop offset="55%"  stop-color="#14294D" />
+                        <stop offset="100%" stop-color="#070E1C" />
+                      </linearGradient>
+                    </defs>
+
+                    <ellipse cx="100" cy="246" rx="48" ry="8" class="holo-shadow" />
+
+                    <!-- back layer: legs, shoes, far arm — sits deepest in the spin -->
+                    <g class="holo-layer-back">
+                      <rect x="72" y="228" width="22" height="10" rx="4" class="holo-shoe" />
+                      <rect x="106" y="228" width="22" height="10" rx="4" class="holo-shoe" />
+                      <rect x="78" y="168" width="16" height="64" rx="6" class="holo-coat" />
+                      <rect x="106" y="168" width="16" height="64" rx="6" class="holo-coat" />
+                      <path d="M140 100 Q164 126 156 162 L140 160 Q140 130 128 106 Z" class="holo-coat" />
+                    </g>
+
+                    <!-- mid layer: torso, lapels, shirt, buttons -->
+                    <g class="holo-layer-mid">
+                      <path d="M70 96 Q100 84 130 96 L142 176 Q100 194 58 176 Z" class="holo-coat" />
+                      <path d="M92 98 L100 130 L108 98 L100 108 Z" class="holo-shirt" />
+                      <path d="M92 98 L74 116 L84 140 L96 116 Z" class="holo-lapel" />
+                      <path d="M108 98 L126 116 L116 140 L104 116 Z" class="holo-lapel" />
+                      <circle cx="100" cy="140" r="2.6" class="holo-button" />
+                      <circle cx="100" cy="152" r="2.6" class="holo-button" />
+                      <circle cx="100" cy="164" r="2.6" class="holo-button" />
+                      <!-- rim-light edge along the lit (left) side of the coat -->
+                      <path d="M70 96 Q54 108 58 176" class="holo-rim-stroke-thick" />
+                    </g>
+
+                    <!-- front layer: near arm + clipboard, closest to the viewer -->
+                    <g class="holo-layer-front">
+                      <path d="M70 100 Q42 116 40 148 Q40 158 50 160 L64 156 Q56 132 78 108 Z" class="holo-coat" />
+                      <rect x="24" y="132" width="30" height="38" rx="3" class="holo-clip" />
+                      <rect x="29" y="140" width="20" height="3" class="holo-line" />
+                      <rect x="29" y="147" width="20" height="3" class="holo-line" />
+                      <rect x="29" y="154" width="14" height="3" class="holo-line" />
+                    </g>
+
+                    <!-- head layer: floats slightly forward too, like it's turning to camera -->
+                    <g class="holo-layer-head">
+                      <rect x="92" y="82" width="16" height="18" class="holo-skin" />
+                      <circle cx="100" cy="60" r="30" class="holo-skin" />
+                      <path d="M68 54 Q70 22 100 20 Q130 22 132 54 Q132 40 100 38 Q68 40 68 54 Z" class="holo-hair" />
+                      <circle cx="88" cy="60" r="8" class="holo-glasses" />
+                      <circle cx="112" cy="60" r="8" class="holo-glasses" />
+                      <line x1="96" y1="60" x2="104" y2="60" class="holo-glasses-bridge" />
+                      <path d="M84 100 Q100 116 116 100" class="holo-steth" />
+                      <circle cx="84" cy="100" r="4" class="holo-steth-dot" />
+                      <circle cx="116" cy="100" r="4" class="holo-steth-dot" />
+                      <circle cx="100" cy="120" r="6" class="holo-steth-dot" />
+                      <path d="M70 42 A30 30 0 0 0 74 84" class="holo-rim-stroke" />
+                    </g>
+
+                    <!-- speech / report lines, as if dictating the exam findings -->
+                    <rect x="146" y="52" width="36" height="4" rx="2" class="holo-report" />
+                    <rect x="146" y="61" width="26" height="4" rx="2" class="holo-report" />
+                    <rect x="146" y="70" width="32" height="4" rx="2" class="holo-report" />
+                  </svg>
+                  <div class="holo-scanlines"></div>
+                </div>
+                <div class="holo-projector">
+                  <div class="holo-projector-lens"></div>
+                </div>
+                <div class="holo-floor"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ✦ Faixa informativa: recursos do Orthanc, em rotação automática (CSS puro) ✦ -->
+          <div class="ams-hero-carousel" aria-hidden="true">
+            <div class="carousel-track">
+
+              <div class="carousel-slide">
+                <svg class="carousel-icon" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="12" y="9"  width="40" height="12" rx="2"/>
+                  <rect x="12" y="26" width="40" height="12" rx="2"/>
+                  <rect x="12" y="43" width="40" height="12" rx="2"/>
+                  <circle cx="19" cy="15" r="1.4" fill="currentColor" stroke="none"/>
+                  <circle cx="19" cy="32" r="1.4" fill="currentColor" stroke="none"/>
+                  <circle cx="19" cy="49" r="1.4" fill="currentColor" stroke="none"/>
+                </svg>
+                <div class="carousel-caption">
+                  <span class="carousel-eyebrow">Armazenamento</span>
+                  <p>Servidor DICOM leve e open-source, para arquivar estudos radiológicos.</p>
+                </div>
+              </div>
+
+              <div class="carousel-slide">
+                <svg class="carousel-icon" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="22" y="8"  width="24" height="16" rx="2"/>
+                  <rect x="14" y="26" width="24" height="16" rx="2"/>
+                  <rect x="26" y="26" width="24" height="16" rx="2" opacity="0.55"/>
+                  <rect x="18" y="44" width="24" height="16" rx="2" opacity="0.3"/>
+                </svg>
+                <div class="carousel-caption">
+                  <span class="carousel-eyebrow">Hierarquia</span>
+                  <p>Organiza Paciente &raquo; Estudo &raquo; Série &raquo; Instância, como no padrão DICOM.</p>
+                </div>
+              </div>
+
+              <div class="carousel-slide">
+                <svg class="carousel-icon" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="27" cy="27" r="15"/>
+                  <line x1="38" y1="38" x2="52" y2="52"/>
+                  <circle cx="27" cy="27" r="4" fill="currentColor" stroke="none"/>
+                </svg>
+                <div class="carousel-caption">
+                  <span class="carousel-eyebrow">Consulta / Recuperação</span>
+                  <p>Suporta C-FIND e C-MOVE para localizar e trazer estudos de modalidades remotas.</p>
+                </div>
+              </div>
+
+              <div class="carousel-slide">
+                <svg class="carousel-icon" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M24 14 L24 22 M40 14 L40 22"/>
+                  <rect x="18" y="22" width="28" height="20" rx="4"/>
+                  <path d="M24 42 L24 50 M40 42 L40 50"/>
+                  <circle cx="32" cy="32" r="5"/>
+                </svg>
+                <div class="carousel-caption">
+                  <span class="carousel-eyebrow">Extensível</span>
+                  <p>API REST completa e sistema de plugins para integrar com outros sistemas.</p>
+                </div>
+              </div>
+
+              <div class="carousel-slide">
+                <svg class="carousel-icon" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M32 8 L50 15 V30 C50 42 42 50 32 56 C22 50 14 42 14 30 V15 Z"/>
+                  <path d="M24 31 L29 37 L41 24"/>
+                </svg>
+                <div class="carousel-caption">
+                  <span class="carousel-eyebrow">Privacidade</span>
+                  <p>Anonimização de estudos e envio seguro para modalidades e peers DICOM.</p>
+                </div>
+              </div>
+
+            </div>
+            <div class="carousel-dots">
+              <span></span><span></span><span></span><span></span><span></span>
+            </div>
+          </div>
+
+        </div>
       </div>
       
       <form data-ajax="false" id="lookup-form">
