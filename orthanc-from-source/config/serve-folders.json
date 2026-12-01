@@ -1,0 +1,5 @@
+{
+  "ServeFolders": {
+    "/ams": "/agent/ams-orthanc-from-source/ams-viewer"
+  }
+}

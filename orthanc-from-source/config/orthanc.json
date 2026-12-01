@@ -1,0 +1,12 @@
+{
+  "Name": "AMS-PACS-Orthanc-FromSource",
+  "StorageDirectory": "/agent/ams-orthanc-from-source/db",
+  "IndexDirectory": "/agent/ams-orthanc-from-source/db",
+  "RemoteAccessAllowed": true,
+  "AuthenticationEnabled": false,
+  "HttpPort": 8042,
+  "DicomAet": "AMSORTHANC",
+  "DicomPort": 4242,
+  "DicomAlwaysAllowStore": true,
+  "Plugins": ["/agent/ams-orthanc-from-source/plugins"]
+}
