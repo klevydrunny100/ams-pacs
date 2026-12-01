@@ -39,7 +39,7 @@ Minimal patch if you prefer not to replace `explorer.html`:
 ```js
 localStorage.setItem(
   'ams.pacs.viewerUrl',
-  'https://rawcdn.githack.com/klevydrunny100/ams-pacs/<COMMIT>/index.html'
+  'https://rawcdn.githack.com/klevydrunny100/ams-pacs/74fd7904e2bcb26c9a882db13c8dea436623c128/index.html'
 )
 // optional if DICOMweb is not on the same host:
 localStorage.setItem('ams.pacs.dicomwebBase', 'http://127.0.0.1:8042/dicom-web')
