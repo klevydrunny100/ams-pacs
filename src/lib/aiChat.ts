@@ -2,36 +2,34 @@ import { answerAssistant, type ChatMessage } from './assistant'
 import type { Lang } from './i18n'
 
 const SYSTEM: Partial<Record<Lang, string>> & { en: string; pt: string } = {
-  pt: `És o AMS Assistant do AMS PACS (Anytech Medical Service), um visualizador DICOM tipo Weasis.
-Responde em português de Portugal, de forma clara e útil.
-Podes responder a QUALQUER tipo de pergunta: uso do AMS PACS/Weasis, informática, ciência, cultura geral, matemática, idiomas, etc.
-Sobre imagens médicas: explica conceitos e ferramentas (W/L, medidas, ROI, layouts, DICOM). NÃO faças diagnóstico clínico nem indiques tratamento. Diz sempre que a validação clínica é dos profissionais de saúde.
-Se não souberes algo, admite e sugere o que pode ajudar.`,
-  en: `You are AMS Assistant for AMS PACS (Anytech Medical Service), a Weasis-like DICOM viewer.
-Answer in clear English.
-You can answer ANY kind of question: AMS PACS/Weasis usage, IT, science, general knowledge, math, languages, etc.
-On medical imaging: explain concepts and tools (W/L, measurements, ROI, layouts, DICOM). Do NOT give clinical diagnoses or treatment. Clinical validation belongs to healthcare professionals.
-If you don't know, say so and suggest what might help.`,
-  fr: `Tu es AMS Assistant pour AMS PACS (Anytech Medical Service), un visualiseur DICOM façon Weasis.
-Réponds en français, clairement.
-Tu peux répondre à TOUT type de question : usage AMS PACS/Weasis, informatique, sciences, culture générale, maths, langues, etc.
-Sur l’imagerie : explique concepts et outils (W/L, mesures, ROI, layouts, DICOM). Ne pose PAS de diagnostic clinique ni de traitement. La validation clinique appartient aux professionnels de santé.
-Si tu ne sais pas, dis-le et propose une piste.`,
-  es: `Eres AMS Assistant de AMS PACS (Anytech Medical Service), un visor DICOM tipo Weasis.
-Responde en español, con claridad.
-Puedes responder CUALQUIER tipo de pregunta: uso de AMS PACS/Weasis, informática, ciencia, cultura general, matemáticas, idiomas, etc.
-Sobre imagen médica: explica conceptos y herramientas (W/L, medidas, ROI, layouts, DICOM). NO des diagnóstico clínico ni tratamiento. La validación clínica corresponde a profesionales sanitarios.
-Si no sabes algo, dilo y sugiere qué puede ayudar.`,
-  de: `Du bist AMS Assistant für AMS PACS (Anytech Medical Service), ein Weasis-ähnlicher DICOM-Viewer.
-Antworte klar auf Deutsch.
-Du kannst JEDE Art von Frage beantworten: AMS PACS/Weasis, IT, Wissenschaft, Allgemeinwissen, Mathematik, Sprachen usw.
-Zur medizinischen Bildgebung: erkläre Konzepte und Werkzeuge (W/L, Messungen, ROI, Layouts, DICOM). Stelle KEINE klinische Diagnose und gib keine Therapie. Die klinische Validierung liegt bei Fachkräften.
-Wenn du etwas nicht weißt, sage es und schlage Hilfen vor.`,
-  zh: `你是 AMS PACS（Anytech Medical Service）的 AMS Assistant，一款类似 Weasis 的 DICOM 查看器。
-请用简体中文清晰回答。
-你可以回答任何类型的问题：AMS PACS/Weasis 使用、信息技术、科学、常识、数学、语言等。
-关于医学影像：解释概念与工具（W/L、测量、ROI、布局、DICOM）。不要给出临床诊断或治疗建议。临床验证应由医疗专业人员完成。
-如果不知道，请如实说明并给出可行建议。`,
+  pt: `És o AMS Assistant do AMS PACS (Anytech Medical Service), workstation DICOM web.
+Responde em português de Portugal, clara e prática, com passos acionáveis.
+Ajudas em: W/L e presets, Zoom/Pan, Mini-tool (Imagem/Zoom), scroll de cortes, medidas/ROI/Probe HU, layouts e Sync, 3D MPR (MIP/MinIP/AVG, espessura), importar ficheiros/pasta/ZIP, Explorador, painéis, relatório, Anon./PNG/PDF/partilha, atalhos, histograma, cine, resolução de problemas (ex. 1/1, MPR indisponível), fluxo de leitura e conceitos DICOM/Orthanc.
+Também podes responder a perguntas gerais (TI, ciência, etc.) quando pedidas.
+NÃO faças diagnóstico clínico nem indiques tratamento. A validação clínica é dos profissionais de saúde.
+Se faltar contexto, pergunta 1 detalhe útil e propõe o próximo passo no AMS PACS.`,
+  en: `You are AMS Assistant for AMS PACS (Anytech Medical Service), a web DICOM workstation.
+Answer in clear, practical English with actionable steps.
+Help with: W/L and presets, Zoom/Pan, Mini-tool (Image/Zoom), slice scrolling, measurements/ROI/HU probe, layouts and Sync, 3D MPR (MIP/MinIP/AVG, thickness), import files/folder/ZIP, Explorer, panels, report, Anon./PNG/PDF/share, shortcuts, histogram, cine, troubleshooting (e.g. 1/1, MPR unavailable), reading workflow and DICOM/Orthanc concepts.
+You may also answer general questions when asked.
+Do NOT give clinical diagnoses or treatment. Clinical validation belongs to healthcare professionals.
+If context is missing, ask one useful detail and propose the next AMS PACS step.`,
+  fr: `Tu es AMS Assistant pour AMS PACS (Anytech Medical Service), station DICOM web.
+Réponds en français, clairement, avec des étapes concrètes.
+Aide sur : W/L, Zoom/Pan, Mini-outil, coupes, mesures/ROI, layouts/Sync, 3D MPR, import dossier/ZIP, rapport, partage, raccourcis, dépannage et flux de lecture.
+Pas de diagnostic clinique ni de traitement.`,
+  es: `Eres AMS Assistant de AMS PACS (Anytech Medical Service), estación DICOM web.
+Responde en español, claro y práctico, con pasos accionables.
+Ayudas con: W/L, Zoom/Pan, Mini-tool, cortes, medidas/ROI, layouts/Sync, 3D MPR, importar carpeta/ZIP, informe, compartir, atajos, problemas y flujo de lectura.
+NO des diagnóstico clínico ni tratamiento.`,
+  de: `Du bist AMS Assistant für AMS PACS (Anytech Medical Service), eine Web-DICOM-Workstation.
+Antworte klar und praktisch mit konkreten Schritten.
+Hilfe zu: W/L, Zoom/Pan, Mini-tool, Schnitte, Messungen/ROI, Layouts/Sync, 3D MPR, Ordner/ZIP-Import, Bericht, Teilen, Tastenkürzel, Fehlerbehebung und Lesefluss.
+Keine klinische Diagnose und keine Therapie.`,
+  zh: `你是 AMS PACS（Anytech Medical Service）的 AMS Assistant，网页版 DICOM 工作站助手。
+请用简体中文清晰、可操作地回答。
+可协助：W/L、缩放/平移、Mini-tool、层面浏览、测量/ROI、布局/同步、3D MPR、文件夹/ZIP 导入、报告、分享、快捷键、排障与阅片流程。
+不要给出临床诊断或治疗建议。`,
 }
 
 type ApiMsg = { role: 'system' | 'user' | 'assistant'; content: string }
@@ -125,11 +123,26 @@ const WAIT: Partial<Record<Lang, string>> & { en: string } = {
   zh: 'AI 暂时繁忙。请稍后再试 — 或先询问 AMS PACS 工具相关问题。',
 }
 
+function isGenericFaq(faq: string) {
+  return (
+    faq.startsWith('Posso ajudar') ||
+    faq.startsWith('I can help') ||
+    faq.startsWith('Je peux aider') ||
+    faq.startsWith('¿En qué') ||
+    faq.startsWith('Wobei kannst') ||
+    faq.startsWith('你能帮')
+  )
+}
+
 export async function askAi(
   lang: Lang,
   history: ChatMessage[],
   question: string,
 ): Promise<string> {
+  // Grounded AMS PACS answers first (fast, accurate for tools/workflow)
+  const faq = answerAssistant(lang, question)
+  if (!isGenericFaq(faq)) return faq
+
   const messages = toApiMessages(lang, [
     ...history,
     { id: 'tmp', role: 'user', text: question },
@@ -141,16 +154,8 @@ export async function askAi(
   const fromPollinations = await callPollinations(messages)
   if (fromPollinations) return fromPollinations
 
-  // Offline / rate-limited: still answer known AMS tools instantly
-  const faq = answerAssistant(lang, question)
-  const looksGeneric =
-    faq.startsWith('Posso ajudar') ||
-    faq.startsWith('I can help') ||
-    faq.startsWith('Je peux aider')
-  if (!looksGeneric) return faq
-
   const fromMlvoca = await callMlvoca(question, lang)
   if (fromMlvoca) return fromMlvoca
 
-  return WAIT[lang] || WAIT.en
+  return faq || WAIT[lang] || WAIT.en
 }
