@@ -145,6 +145,25 @@ export function findMprCapable(
   return null
 }
 
+/** Estimate Z spacing from Image Position Patient when available. */
+export function estimateSliceSpacingMm(frames: DicomFrame[], fallback = 0): number {
+  const zs = frames
+    .map((f) => f.imagePositionZ)
+    .filter((z): z is number => typeof z === 'number' && Number.isFinite(z))
+  if (zs.length >= 2) {
+    const diffs: number[] = []
+    for (let i = 1; i < zs.length; i++) {
+      const d = Math.abs(zs[i] - zs[i - 1])
+      if (d > 1e-4) diffs.push(d)
+    }
+    if (diffs.length) {
+      diffs.sort((a, b) => a - b)
+      return diffs[Math.floor(diffs.length / 2)]
+    }
+  }
+  return fallback > 0 ? fallback : 0
+}
+
 export function buildVolume(series: Series, sliceSpacingMm = 0): MprVolume {
   const frames = series.frames
   const depth = frames.length
@@ -169,7 +188,13 @@ export function buildVolume(series: Series, sliceSpacingMm = 0): MprVolume {
 
   const rowSp = frames[0].pixelSpacing[0] || 1
   const colSp = frames[0].pixelSpacing[1] || 1
-  const zSp = sliceSpacingMm > 0 ? sliceSpacingMm : Math.max(rowSp, colSp)
+  const fromIpp = estimateSliceSpacingMm(frames, 0)
+  const zSp =
+    sliceSpacingMm > 0
+      ? sliceSpacingMm
+      : fromIpp > 0
+        ? fromIpp
+        : Math.max(rowSp, colSp)
 
   return {
     sourceSeriesId: series.id,

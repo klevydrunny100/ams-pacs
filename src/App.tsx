@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { AssistantPanel } from './components/AssistantPanel'
 import { ReportModal } from './components/ReportModal'
 import { IconBtn } from './components/TbIcon'
@@ -39,6 +39,12 @@ import {
   type ViewportState,
 } from './lib/types'
 import './App.css'
+
+const Professional3DWorkspace = lazy(() =>
+  import('./pro3d/Professional3DWorkspace').then((m) => ({
+    default: m.Professional3DWorkspace,
+  })),
+)
 
 interface Pane {
   seriesId: string
@@ -125,6 +131,7 @@ export default function App() {
   const [mprIndices, setMprIndices] = useState({ axial: 0, sagittal: 0, coronal: 0 })
   const [mprProjection, setMprProjection] = useState<MprProjection>('thin')
   const [mprSlabHalf, setMprSlabHalf] = useState(2)
+  const [pro3dOpen, setPro3dOpen] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
   const folderRef = useRef<HTMLInputElement>(null)
 
@@ -373,7 +380,7 @@ export default function App() {
     volumeSeries: Series,
     existingTabId?: string | null,
   ) => {
-    const volume = buildVolume(volumeSeries, 3)
+    const volume = buildVolume(volumeSeries, 0)
     const indices = defaultMprIndices(volume)
     const labels = {
       axial: tr('planeAxial'),
@@ -554,6 +561,36 @@ export default function App() {
       return
     }
     launchMpr(phantom.study, phantom.hostSeries, phantom.volumeSeries, null)
+  }
+
+  const openPro3d = () => {
+    if (!activeStudy) {
+      setStatus(tr('mprNeedVolume'))
+      return
+    }
+    const host = activeSeries || activeStudy.series[0]
+    if (!host) {
+      setStatus(tr('mprNeedVolume'))
+      return
+    }
+    const source =
+      resolveMprSeries(activeStudy, host) ||
+      resolveMprAcrossStudies(studies, activeStudy, host)
+    if (!source || source.frames.length < 2) {
+      setStatus(tr('mprNeedVolume'))
+      return
+    }
+    if (source.frames.length > host.frames.length) {
+      setStudies((prev) =>
+        prev.map((st) => {
+          if (st.id !== activeStudy.id) return st
+          const others = st.series.filter((s) => s.id !== host.id)
+          return { ...st, series: [{ ...host, frames: source.frames }, ...others] }
+        }),
+      )
+    }
+    setPro3dOpen(true)
+    setStatus('3D Professional — MPR + Volume Rendering (WebGL2)')
   }
 
   const switchMprPlane = (plane: MprPlane) => {
@@ -1359,6 +1396,13 @@ export default function App() {
                 : tr('toolMprNeedStack')
             }
             onClick={openMpr}
+          />
+          <IconBtn
+            icon="mpr"
+            label="3D Pro"
+            active={pro3dOpen}
+            title="3D Professional — MPR + Volume Rendering + segmentação"
+            onClick={openPro3d}
           />
         </div>
 
@@ -2467,6 +2511,26 @@ export default function App() {
             else if (kind === 'saved') setStatus(tr('reportSaved'))
           }}
         />
+      )}
+
+      {pro3dOpen && activeStudy && activeSeries && (
+        <Suspense
+          fallback={
+            <div className="pro3d-root" style={{ placeItems: 'center', display: 'grid' }}>
+              A carregar 3D Professional…
+            </div>
+          }
+        >
+          <Professional3DWorkspace
+            study={activeStudy}
+            series={
+              resolveMprSeries(activeStudy, activeSeries) ||
+              resolveMprAcrossStudies(studies, activeStudy, activeSeries) ||
+              activeSeries
+            }
+            onClose={() => setPro3dOpen(false)}
+          />
+        </Suspense>
       )}
     </div>
   )
