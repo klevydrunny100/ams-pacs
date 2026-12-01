@@ -20,13 +20,24 @@
 
     <main class="layout">
       <section class="panel">
-        <h2>Importar</h2>
+        <h2>Modalidades (DICOM)</h2>
+        <div id="dimseInfo" class="conn">A carregar…</div>
+        <h2>Importar (web)</h2>
         <p class="hint">Arrasta ficheiros .dcm ou um .zip da série.</p>
         <form id="uploadForm">
           <input id="fileInput" type="file" multiple accept=".dcm,.dicom,.zip,application/dicom,application/zip" />
           <button type="submit" class="primary">Carregar</button>
         </form>
         <div id="uploadStatus" class="status"></div>
+        <h2>Peers C-MOVE</h2>
+        <p class="hint">Destinos para C-MOVE (AET / host / porta).</p>
+        <form id="peerForm" class="peer-form">
+          <input id="peerAet" placeholder="AET" required />
+          <input id="peerHost" placeholder="Host" required />
+          <input id="peerPort" placeholder="Porta" type="number" required />
+          <button type="submit">Adicionar</button>
+        </form>
+        <div id="peers" class="list muted">Nenhum peer</div>
       </section>
 
       <section class="panel grow">
@@ -48,7 +59,7 @@
     </main>
 
     <footer>
-      AMS Archive · DICOMweb em <code>/dicom-web</code> · Viewer AMS configurável
+      AMS Archive · DIMSE SCP · DICOMweb <code>/dicom-web</code> · Viewer AMS
     </footer>
     <script src="/app.js"></script>
   </body>

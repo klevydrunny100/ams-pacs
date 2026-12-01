@@ -2,8 +2,11 @@ const studiesEl = document.getElementById('studies')
 const seriesEl = document.getElementById('series')
 const statsEl = document.getElementById('stats')
 const uploadStatus = document.getElementById('uploadStatus')
+const dimseInfo = document.getElementById('dimseInfo')
+const peersEl = document.getElementById('peers')
 
 let selectedStudy = null
+let peers = []
 
 async function j(url, opts) {
   const res = await fetch(url, opts)
@@ -14,6 +17,59 @@ async function j(url, opts) {
 async function refreshStats() {
   const s = await j('/stats')
   statsEl.textContent = `${s.patients} pacientes · ${s.studies} estudos · ${s.series} séries · ${s.instances} imagens`
+}
+
+async function refreshSystem() {
+  const sys = await j('/system')
+  const host = location.hostname || '127.0.0.1'
+  dimseInfo.innerHTML = `
+    <div><span>AET</span><code>${sys.DicomAet}</code></div>
+    <div><span>Host</span><code>${host}</code></div>
+    <div><span>Porta DICOM</span><code>${sys.DicomPort}</code></div>
+    <div><span>Serviços</span><code>C-ECHO · C-STORE · C-FIND · C-GET · C-MOVE</code></div>
+  `
+  peers = sys.Peers || (await j('/peers'))
+  renderPeers()
+}
+
+function renderPeers() {
+  peersEl.innerHTML = ''
+  if (!peers.length) {
+    peersEl.textContent = 'Nenhum peer'
+    peersEl.classList.add('muted')
+    return
+  }
+  peersEl.classList.remove('muted')
+  for (const p of peers) {
+    const row = document.createElement('div')
+    row.className = 'peer-row'
+    row.innerHTML = `<code>${p.AET}</code> · ${p.Host}:${p.Port}
+      <button type="button" data-del>Remover</button>`
+    row.querySelector('[data-del]').onclick = async () => {
+      peers = peers.filter((x) => !(x.AET === p.AET && x.Host === p.Host && x.Port === p.Port))
+      peers = await j('/peers', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(peers),
+      })
+      renderPeers()
+    }
+    peersEl.appendChild(row)
+  }
+}
+
+document.getElementById('peerForm').onsubmit = async (e) => {
+  e.preventDefault()
+  const AET = document.getElementById('peerAet').value.trim()
+  const Host = document.getElementById('peerHost').value.trim()
+  const Port = Number(document.getElementById('peerPort').value)
+  peers = await j('/peers', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify([...peers.filter((p) => p.AET !== AET), { AET, Host, Port }]),
+  })
+  document.getElementById('peerForm').reset()
+  renderPeers()
 }
 
 async function loadStudies() {
@@ -99,6 +155,6 @@ document.getElementById('uploadForm').onsubmit = async (e) => {
   }
 }
 
-refreshStats().then(loadStudies).catch((e) => {
+Promise.all([refreshStats(), refreshSystem(), loadStudies()]).catch((e) => {
   statsEl.textContent = String(e.message || e)
 })

@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url'
 import { unzipSync } from 'fflate'
 import { mountDicomweb } from './dicomweb.js'
 import { storeDicomBuffer } from './store.js'
+import { startDimseServer } from './dimse.js'
+import { listPeers, savePeers, type DicomPeer } from './peers.js'
 import {
   deleteStudy,
   listInstances,
@@ -18,6 +20,8 @@ import {
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const PORT = Number(process.env.PORT || 8050)
+const DICOM_AET = process.env.AMS_DICOM_AET || 'AMSARCHIVE'
+const DICOM_PORT = Number(process.env.AMS_DICOM_PORT || 11112)
 const VIEWER_URL =
   process.env.AMS_VIEWER_URL ||
   '' // empty => same-origin /viewer/
@@ -33,18 +37,39 @@ app.get('/system', (_req, res) => {
   const s = stats()
   res.json({
     Name: 'AMS Archive',
-    Version: '0.1.0',
+    Version: '0.2.0',
     ApiVersion: 1,
     DatabaseVersion: 1,
-    DicomAet: 'AMSARCHIVE',
+    DicomAet: DICOM_AET,
+    DicomPort: DICOM_PORT,
     HttpPort: PORT,
+    Dimse: {
+      CEcho: true,
+      CStore: true,
+      CFind: true,
+      CGet: true,
+      CMove: true,
+      Worklist: 'empty',
+    },
     Patients: s.patients,
     Studies: s.studies,
     Series: s.series,
     Instances: s.instances,
     StorageBytes: s.bytes,
     ViewerUrl: VIEWER_URL,
+    Peers: listPeers(),
   })
+})
+
+app.get('/peers', (_req, res) => res.json(listPeers()))
+
+app.put('/peers', (req, res) => {
+  const body = req.body
+  if (!Array.isArray(body)) {
+    res.status(400).json({ error: 'Esperado array de peers {AET,Host,Port}' })
+    return
+  }
+  res.json(savePeers(body as DicomPeer[]))
 })
 
 app.get('/stats', (_req, res) => res.json(stats()))
@@ -175,8 +200,26 @@ app.get('/{*path}', (_req, res) => {
   res.sendFile(path.join(__dirname, '../public/index.html'))
 })
 
-app.listen(PORT, () => {
-  console.log(`AMS Archive on http://127.0.0.1:${PORT}`)
-  console.log(`DICOMweb     http://127.0.0.1:${PORT}/dicom-web/studies`)
-  console.log(`UI           http://127.0.0.1:${PORT}/`)
+async function main() {
+  try {
+    await startDimseServer({ port: DICOM_PORT, aet: DICOM_AET })
+  } catch (e) {
+    console.error(
+      `[DIMSE] Não foi possível abrir a porta ${DICOM_PORT}. Sem SCP DICOM o arquivo não serve modalidades.`,
+      e,
+    )
+    process.exit(1)
+  }
+
+  app.listen(PORT, () => {
+    console.log(`AMS Archive on http://127.0.0.1:${PORT}`)
+    console.log(`DICOM SCP    ${DICOM_AET} @ 0.0.0.0:${DICOM_PORT}`)
+    console.log(`DICOMweb     http://127.0.0.1:${PORT}/dicom-web/studies`)
+    console.log(`UI           http://127.0.0.1:${PORT}/`)
+  })
+}
+
+main().catch((e) => {
+  console.error(e)
+  process.exit(1)
 })

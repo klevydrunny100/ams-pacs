@@ -11,6 +11,8 @@ node_modules
 dist
 dist-ssr
 *.local
+ams-archive/data/
+ams-archive/node_modules/
 
 # Editor directories and files
 .vscode/*

@@ -167,6 +167,36 @@ export function listInstances(studyUid: string, seriesUid: string) {
     .map((r) => mapRow(r as Record<string, unknown>))
 }
 
+/** Resolve instances for DIMSE C-GET / C-MOVE by QR level. */
+export function queryInstances(q: {
+  studyUid?: string
+  seriesUid?: string
+  sopUid?: string
+}) {
+  const where: string[] = []
+  const params: unknown[] = []
+  if (q.studyUid) {
+    where.push('study_uid = ?')
+    params.push(q.studyUid)
+  }
+  if (q.seriesUid) {
+    where.push('series_uid = ?')
+    params.push(q.seriesUid)
+  }
+  if (q.sopUid) {
+    where.push('sop_uid = ?')
+    params.push(q.sopUid)
+  }
+  if (!where.length) return [] as InstanceRow[]
+  return db
+    .prepare(
+      `SELECT * FROM instances WHERE ${where.join(' AND ')}
+       ORDER BY study_uid, series_uid, instance_number, sop_uid`,
+    )
+    .all(...params)
+    .map((r) => mapRow(r as Record<string, unknown>))
+}
+
 export function deleteStudy(studyUid: string) {
   const rows = db
     .prepare('SELECT id, file_path FROM instances WHERE study_uid = ?')
