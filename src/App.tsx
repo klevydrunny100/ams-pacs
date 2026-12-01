@@ -453,13 +453,27 @@ export default function App() {
     )
   }
 
+  const persistVolumeOnStudy = (study: Study, host: Series, volume: Series) => {
+    if (volume.frames.length <= (host.frames.length || 0)) return
+    setStudies((prev) =>
+      prev.map((st) => {
+        if (st.id !== study.id) return st
+        const others = st.series.filter((s) => s.id !== host.id)
+        return {
+          ...st,
+          series: [{ ...host, id: host.id, frames: volume.frames }, ...others],
+        }
+      }),
+    )
+  }
+
   const openMpr = () => {
     if (mprVolume) {
       exitMpr()
       return
     }
 
-    // Always prefer the study currently on screen (imported or demo)
+    // Prefer the study currently on screen (imported or demo) — never auto-open Demo here.
     if (activeStudy) {
       const host = activeSeries || activeStudy.series[0]
       if (host) {
@@ -467,23 +481,7 @@ export default function App() {
           resolveMprSeries(activeStudy, host) ||
           resolveMprAcrossStudies(studies, activeStudy, host)
         if (source && source.frames.length >= 2) {
-          // Persist a usable multi-frame series on the open study so the UI
-          // shows "N cortes" instead of staying stuck on 1/1 after anonymized imports
-          if (source.frames.length > (host.frames.length || 0)) {
-            setStudies((prev) =>
-              prev.map((st) => {
-                if (st.id !== activeStudy.id) return st
-                const others = st.series.filter((s) => s.id !== host.id)
-                return {
-                  ...st,
-                  series: [
-                    { ...host, id: host.id, frames: source.frames },
-                    ...others,
-                  ],
-                }
-              }),
-            )
-          }
+          persistVolumeOnStudy(activeStudy, host, source)
           launchMpr(
             activeStudy,
             { ...host, frames: source.frames },
@@ -493,14 +491,21 @@ export default function App() {
           return
         }
       }
+      // Another series in the same open study may already be a stack
       const inStudy = findMprCapable([activeStudy])
       if (inStudy) {
+        persistVolumeOnStudy(inStudy.study, inStudy.hostSeries, inStudy.volumeSeries)
         launchMpr(inStudy.study, inStudy.hostSeries, inStudy.volumeSeries, activeTabId)
         return
       }
-      // Last try: any local import stack with same geometry as what's on screen
+      // Fragmented local imports (1 file = 1 study) — merge across locals only
       const localCapable = findMprCapable(studies.filter((s) => s.source === 'local'))
       if (localCapable) {
+        persistVolumeOnStudy(
+          localCapable.study,
+          localCapable.hostSeries,
+          localCapable.volumeSeries,
+        )
         launchMpr(
           localCapable.study,
           localCapable.hostSeries,
@@ -514,6 +519,30 @@ export default function App() {
     }
 
     setStatus(tr('mprNeedVolume'))
+  }
+
+  /** Mini-tool / Imagem: advance the active MPR plane across all panes of that plane. */
+  const setActiveImageIndex = (next: number) => {
+    if (!activeTab || !activePane) return
+    if (activePane.mprPlane && mprVolume) {
+      const plane = activePane.mprPlane
+      const maxIdx = Math.max(0, planeCount(mprVolume, plane) - 1)
+      const clamped = Math.min(maxIdx, Math.max(0, next))
+      setMprIndices((prev) => ({ ...prev, [plane]: clamped }))
+      setTabs((prev) =>
+        prev.map((t) => {
+          if (t.id !== activeTab.id) return t
+          return {
+            ...t,
+            panes: t.panes.map((p) =>
+              p.mprPlane === plane ? { ...p, frameIndex: clamped } : p,
+            ),
+          }
+        }),
+      )
+      return
+    }
+    updatePane(activeTab.activePane, { frameIndex: next })
   }
 
   const openDemo3d = () => {
@@ -667,9 +696,12 @@ export default function App() {
       openSeries(first, firstSeries.id, 'new')
     }
     const warn = errors.length ? ` (${errors.length} falha${errors.length > 1 ? 's' : ''})` : ''
-    const mprReady = canOpenMpr(first, firstSeries)
+    const mprReady = canOpenMpr(first, firstSeries, loaded)
     const sliceCount =
-      resolveMprSeries(first, firstSeries)?.frames.length || firstSeries?.frames.length || 0
+      resolveMprAcrossStudies(loaded, first, firstSeries)?.frames.length ||
+      resolveMprSeries(first, firstSeries)?.frames.length ||
+      firstSeries?.frames.length ||
+      0
     const singleSliceHint =
       sliceCount <= 1 ? ` · ${tr('statusImportFolderHint')}` : ''
     setStatus(
@@ -1322,9 +1354,9 @@ export default function App() {
             label={tr('toolMpr')}
             active={Boolean(mprVolume)}
             title={
-              activeStudy && canOpenMpr(activeStudy, activeSeries)
+              activeStudy && canOpenMpr(activeStudy, activeSeries, studies)
                 ? tr('toolMpr')
-                : tr('toolMprDemoHint')
+                : tr('toolMprNeedStack')
             }
             onClick={openMpr}
           />
@@ -2118,17 +2150,7 @@ export default function App() {
                       className="mini-step"
                       title={tr('imagePrev')}
                       disabled={!activeTab || !activePane || (activePane.frameIndex || 0) <= 0}
-                      onClick={() => {
-                        if (!activeTab || !activePane) return
-                        const next = Math.max(0, (activePane.frameIndex || 0) - 1)
-                        if (activePane.mprPlane) {
-                          setMprIndices((prev) => ({
-                            ...prev,
-                            [activePane.mprPlane!]: next,
-                          }))
-                        }
-                        updatePane(activeTab.activePane, { frameIndex: next })
-                      }}
+                      onClick={() => setActiveImageIndex((activePane?.frameIndex || 0) - 1)}
                     >
                       ‹
                     </button>
@@ -2142,17 +2164,7 @@ export default function App() {
                           : activeSeries?.frames.length || 1) - 1,
                       )}
                       value={activePane?.frameIndex || 0}
-                      onChange={(e) => {
-                        if (!activeTab) return
-                        const next = Number(e.target.value)
-                        if (activePane?.mprPlane) {
-                          setMprIndices((prev) => ({
-                            ...prev,
-                            [activePane.mprPlane!]: next,
-                          }))
-                        }
-                        updatePane(activeTab.activePane, { frameIndex: next })
-                      }}
+                      onChange={(e) => setActiveImageIndex(Number(e.target.value))}
                     />
                     <button
                       type="button"
@@ -2169,23 +2181,7 @@ export default function App() {
                               : activeSeries?.frames.length || 1) - 1,
                           )
                       }
-                      onClick={() => {
-                        if (!activeTab || !activePane) return
-                        const maxIdx = Math.max(
-                          0,
-                          (activePane.mprPlane && mprVolume
-                            ? planeCount(mprVolume, activePane.mprPlane)
-                            : activeSeries?.frames.length || 1) - 1,
-                        )
-                        const next = Math.min(maxIdx, (activePane.frameIndex || 0) + 1)
-                        if (activePane.mprPlane) {
-                          setMprIndices((prev) => ({
-                            ...prev,
-                            [activePane.mprPlane!]: next,
-                          }))
-                        }
-                        updatePane(activeTab.activePane, { frameIndex: next })
-                      }}
+                      onClick={() => setActiveImageIndex((activePane?.frameIndex || 0) + 1)}
                     >
                       ›
                     </button>

@@ -135,7 +135,8 @@ export function findMprCapable(
 ): { study: Study; hostSeries: Series; volumeSeries: Series } | null {
   for (const study of studies) {
     for (const host of study.series) {
-      const volumeSeries = resolveMprSeries(study, host)
+      const volumeSeries =
+        resolveMprSeries(study, host) || resolveMprAcrossStudies(studies, study, host)
       if (volumeSeries && volumeSeries.frames.length >= 2) {
         return { study, hostSeries: host, volumeSeries }
       }
