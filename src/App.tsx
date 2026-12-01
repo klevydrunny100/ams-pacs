@@ -1332,7 +1332,7 @@ export default function App() {
             }}
           />
 
-          <div className="tb-flyout end">
+          <div className="tb-flyout end" data-tb="transform">
             <IconBtn
               icon="transform"
               label={tr('tbTransform')}

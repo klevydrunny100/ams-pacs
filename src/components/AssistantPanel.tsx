@@ -34,6 +34,7 @@ export function AssistantPanel({ lang, open, onClose, labels }: Props) {
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
+  const [panelLeft, setPanelLeft] = useState<number | null>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const seeded = useRef<Lang | null>(null)
   const abortRef = useRef(0)
@@ -54,6 +55,27 @@ export function AssistantPanel({ lang, open, onClose, labels }: Props) {
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' })
   }, [messages, open, busy])
+
+  // Stretch left until the panel covers the toolbar "Imagem" control (before Presets).
+  useEffect(() => {
+    if (!open) {
+      setPanelLeft(null)
+      return
+    }
+    const place = () => {
+      const target = document.querySelector('[data-tb="transform"]') as HTMLElement | null
+      if (!target) {
+        setPanelLeft(null)
+        return
+      }
+      const rect = target.getBoundingClientRect()
+      const left = Math.max(8, Math.floor(rect.left - 4))
+      setPanelLeft(left)
+    }
+    place()
+    window.addEventListener('resize', place)
+    return () => window.removeEventListener('resize', place)
+  }, [open])
 
   if (!open) return null
 
@@ -100,7 +122,15 @@ export function AssistantPanel({ lang, open, onClose, labels }: Props) {
   }
 
   return (
-    <aside className="ai-panel" onClick={(e) => e.stopPropagation()}>
+    <aside
+      className="ai-panel"
+      style={
+        panelLeft != null
+          ? { left: panelLeft, right: 10, width: 'auto' }
+          : undefined
+      }
+      onClick={(e) => e.stopPropagation()}
+    >
       <div className="ai-head">
         <div>
           <strong>{labels.title}</strong>

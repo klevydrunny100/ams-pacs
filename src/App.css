@@ -480,8 +480,9 @@ input {
   position: fixed;
   top: 84px;
   right: 10px;
-  left: 10px;
-  width: auto;
+  /* Fallback width; JS stretches left to cover the Imagem button */
+  left: auto;
+  width: min(720px, calc(100vw - 48px));
   height: min(780px, calc(100vh - 96px));
   z-index: 80;
   display: flex;
@@ -2014,9 +2015,7 @@ button.primary {
   .ai-panel {
     top: calc(env(safe-area-inset-top, 0px) + 8px);
     right: 8px;
-    left: 8px;
     bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
-    width: auto;
     height: auto;
     max-height: none;
     border-radius: 16px;
