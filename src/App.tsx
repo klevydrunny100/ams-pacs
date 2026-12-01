@@ -883,6 +883,7 @@ export default function App() {
       if (e.key === 'Escape') {
         setTbMenu(null)
         setMenuOpen(null)
+        setAiOpen(false)
         // MedDream-like: Escape cancels the active tool draft / returns to W/L,
         // without wiping finished measurements.
         if (tool !== 'wl') {
@@ -918,6 +919,7 @@ export default function App() {
         setMenuOpen(null)
         setTbMenu(null)
         setMobileNav(false)
+        setAiOpen(false)
       }}
     >
       <header className="menu-bar">
