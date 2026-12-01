@@ -7,32 +7,19 @@ Drop-in files for your Orthanc Explorer folder (the same folder as `explorer.htm
 - **Abrir no AMS PACS** on the study Access menu and on the series Access menu
 - Opens the AMS web viewer with Study/Series Instance UIDs + your DICOMweb base
 
-## Install
+## Install (só 2 passos)
 
-1. Copy into Orthanc’s Explorer UI folder (replace / merge):
-   - `explorer.html` (or only add the two list items + script tag — see below)
-   - `ams-viewer-bridge.js` (required)
-2. Keep your existing `explorer.js`, `dashboard.js`, etc.
-3. Restart Orthanc (or hard-refresh the Explorer page).
-
-Minimal patch if you prefer not to replace `explorer.html`:
+1. Copia `ams-viewer-bridge.js` para a **mesma pasta** do `explorer.html` do Orthanc.
+2. No `explorer.html`, dentro de `<head>` (depois de `explorer.js`), acrescenta **uma linha**:
 
 ```html
-<!-- in <head>, after explorer.js -->
 <script src="ams-viewer-bridge.js"></script>
 ```
 
-```html
-<!-- inside #study-access -->
-<li data-icon="arrow-r" data-theme="b">
-  <a href="#" id="study-ams-viewer">Abrir no AMS PACS</a>
-</li>
+3. No browser do Orthanc: **Ctrl+F5**.
 
-<!-- inside #series-access -->
-<li data-icon="arrow-r" data-theme="b">
-  <a href="#" id="series-ams-viewer">Abrir no AMS PACS</a>
-</li>
-```
+O script **cria sozinho** o botão «Abrir no AMS PACS» nos menus Acesso (estudo e série).
+Não é obrigatório editar as linhas do menu no HTML.
 
 ## Configure viewer URL (once, in Orthanc browser console)
 
