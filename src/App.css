@@ -223,8 +223,22 @@ input {
 .tb-ui-zoom {
   align-self: center;
   min-height: 58px;
-  padding: 0.35rem 0.4rem;
+  padding: 0.35rem 0.45rem;
   margin-right: 0.15rem;
+  gap: 4px;
+}
+
+.tb-ui-zoom button {
+  min-width: 44px;
+  min-height: 48px;
+  padding: 0.35rem 0.55rem;
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.tb-ui-zoom .ui-zoom-value {
+  min-width: 48px;
+  font-size: 13px;
 }
 
 .ui-zoom button {
