@@ -220,8 +220,11 @@ input {
   flex-shrink: 0;
 }
 
-.header-ui-zoom {
-  flex-shrink: 0;
+.tb-ui-zoom {
+  align-self: center;
+  min-height: 58px;
+  padding: 0.35rem 0.4rem;
+  margin-right: 0.15rem;
 }
 
 .ui-zoom button {
@@ -1772,8 +1775,16 @@ button.primary {
     inset: -5px;
   }
 
-  .header-ui-zoom {
-    display: none;
+  .tb-ui-zoom {
+    min-height: 56px;
+    width: 100%;
+    justify-content: space-between;
+    grid-column: 1 / -1;
+  }
+
+  .tb-ui-zoom button {
+    flex: 1;
+    min-height: 44px;
   }
 
   .menus.open .mobile-nav-extras {
