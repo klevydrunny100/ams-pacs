@@ -1,0 +1,21 @@
+Criar Orthanc AMS no teu PC (Docker)
+====================================
+
+Isto sobe um Orthanc NOVO já ligado ao AMS.
+
+1) Instala Docker Desktop (Windows) e deixa-o a correr.
+
+2) Descarrega docker-ams-orthanc.zip e extrai.
+
+3) PowerShell dentro da pasta docker:
+
+     docker compose up -d
+
+4) Abre:
+
+     http://127.0.0.1:8042/app/explorer.html
+     http://127.0.0.1:8042/ams/
+
+5) No AMS → Abrir do Orthanc… → /dicom-web → Testar → abrir série.
+
+Parar:  docker compose down

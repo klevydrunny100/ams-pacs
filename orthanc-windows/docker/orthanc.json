@@ -1,0 +1,13 @@
+{
+  "Name": "AMS-PACS-Orthanc",
+  "RemoteAccessAllowed": true,
+  "AuthenticationEnabled": false,
+  "HttpPort": 8042,
+  "DicomAet": "ORTHANC",
+  "DicomPort": 4242,
+  "DicomAlwaysAllowStore": true,
+  "DicomWeb": {
+    "Enable": true,
+    "Root": "/dicom-web/"
+  }
+}
