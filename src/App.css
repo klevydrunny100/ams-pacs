@@ -1632,19 +1632,26 @@ button.primary {
 
 .mini-control-row {
   display: grid;
-  grid-template-columns: 32px 1fr 32px;
+  grid-template-columns: 32px minmax(0, 1fr) 32px;
   gap: 0.35rem;
   align-items: center;
 }
 
 .mini-control-row input[type='range'] {
   width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
   accent-color: var(--teal);
+  height: 32px;
 }
 
 .mini-step {
   width: 32px;
   height: 32px;
+  flex-shrink: 0;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--btn);
@@ -1652,6 +1659,7 @@ button.primary {
   font-size: 18px;
   line-height: 1;
   cursor: pointer;
+  padding: 0;
 }
 
 .mini-step:hover:not(:disabled) {

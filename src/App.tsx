@@ -702,6 +702,41 @@ export default function App() {
   const activePane = activeTab?.panes[activeTab.activePane]
   const activeSeries = activeStudy?.series.find((s) => s.id === activePane?.seriesId)
 
+  const activeFrameTotal =
+    activePane?.mprPlane && mprVolume
+      ? planeCount(mprVolume, activePane.mprPlane)
+      : activeSeries?.frames.length || 0
+  const activeMaxFrame = Math.max(0, activeFrameTotal - 1)
+
+  /** Navigate the active pane to a DICOM / MPR slice index (clamped). */
+  const goToFrame = (next: number) => {
+    if (!activeTab || !activePane) return
+    const clamped = Math.min(activeMaxFrame, Math.max(0, next))
+    if (activePane.mprPlane && mprVolume) {
+      const plane = activePane.mprPlane
+      setMprIndices((prev) => ({ ...prev, [plane]: clamped }))
+      setMprPlane(plane)
+      setTabs((prev) =>
+        prev.map((t) => {
+          if (t.id !== activeTab.id) return t
+          return {
+            ...t,
+            panes: t.panes.map((p) =>
+              p.mprPlane === plane ? { ...p, frameIndex: clamped } : p,
+            ),
+          }
+        }),
+      )
+      return
+    }
+    updatePane(activeTab.activePane, { frameIndex: clamped })
+  }
+
+  const stepFrame = (delta: number) => {
+    if (!activePane) return
+    goToFrame((activePane.frameIndex || 0) + delta)
+  }
+
   const undoLastMeasure = () => {
     if (!activeTab || !activePane?.measurements.length) return
     updatePane(activeTab.activePane, {
@@ -893,15 +928,9 @@ export default function App() {
           setCine(false)
         }
       }
-      if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && activeTab) {
+      if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && activeTab && activePane) {
         e.preventDefault()
-        const delta = e.key === 'ArrowDown' ? 1 : -1
-        const pane = activeTab.panes[activeTab.activePane]
-        const series = activeStudy?.series.find((s) => s.id === pane.seriesId)
-        if (!series) return
-        updatePane(activeTab.activePane, {
-          frameIndex: Math.min(series.frames.length - 1, Math.max(0, pane.frameIndex + delta)),
-        })
+        stepFrame(e.key === 'ArrowDown' ? 1 : -1)
       }
     }
     window.addEventListener('keydown', onKey)
@@ -2067,84 +2096,32 @@ export default function App() {
                       type="button"
                       className="mini-step"
                       title={tr('imagePrev')}
-                      disabled={!activeTab || !activePane || (activePane.frameIndex || 0) <= 0}
-                      onClick={() => {
-                        if (!activeTab || !activePane) return
-                        const next = Math.max(0, (activePane.frameIndex || 0) - 1)
-                        if (activePane.mprPlane) {
-                          setMprIndices((prev) => ({
-                            ...prev,
-                            [activePane.mprPlane!]: next,
-                          }))
-                        }
-                        updatePane(activeTab.activePane, { frameIndex: next })
-                      }}
+                      disabled={!activePane || (activePane.frameIndex || 0) <= 0}
+                      onClick={() => stepFrame(-1)}
                     >
                       ‹
                     </button>
                     <input
                       type="range"
                       min={0}
-                      max={Math.max(
-                        0,
-                        (activePane?.mprPlane && mprVolume
-                          ? planeCount(mprVolume, activePane.mprPlane)
-                          : activeSeries?.frames.length || 1) - 1,
-                      )}
+                      max={activeMaxFrame}
                       value={activePane?.frameIndex || 0}
-                      onChange={(e) => {
-                        if (!activeTab) return
-                        const next = Number(e.target.value)
-                        if (activePane?.mprPlane) {
-                          setMprIndices((prev) => ({
-                            ...prev,
-                            [activePane.mprPlane!]: next,
-                          }))
-                        }
-                        updatePane(activeTab.activePane, { frameIndex: next })
-                      }}
+                      onChange={(e) => goToFrame(Number(e.target.value))}
                     />
                     <button
                       type="button"
                       className="mini-step"
                       title={tr('imageNext')}
                       disabled={
-                        !activeTab ||
-                        !activePane ||
-                        (activePane.frameIndex || 0) >=
-                          Math.max(
-                            0,
-                            (activePane.mprPlane && mprVolume
-                              ? planeCount(mprVolume, activePane.mprPlane)
-                              : activeSeries?.frames.length || 1) - 1,
-                          )
+                        !activePane || (activePane.frameIndex || 0) >= activeMaxFrame
                       }
-                      onClick={() => {
-                        if (!activeTab || !activePane) return
-                        const maxIdx = Math.max(
-                          0,
-                          (activePane.mprPlane && mprVolume
-                            ? planeCount(mprVolume, activePane.mprPlane)
-                            : activeSeries?.frames.length || 1) - 1,
-                        )
-                        const next = Math.min(maxIdx, (activePane.frameIndex || 0) + 1)
-                        if (activePane.mprPlane) {
-                          setMprIndices((prev) => ({
-                            ...prev,
-                            [activePane.mprPlane!]: next,
-                          }))
-                        }
-                        updatePane(activeTab.activePane, { frameIndex: next })
-                      }}
+                      onClick={() => stepFrame(1)}
                     >
                       ›
                     </button>
                   </div>
                   <span className="mini-control-value">
-                    {(activePane?.frameIndex || 0) + 1}/
-                    {activePane?.mprPlane && mprVolume
-                      ? planeCount(mprVolume, activePane.mprPlane)
-                      : activeSeries?.frames.length || 0}
+                    {(activePane?.frameIndex || 0) + 1}/{activeFrameTotal}
                   </span>
                   <em className="mini-control-hint">{tr('imageHint')}</em>
                 </div>
