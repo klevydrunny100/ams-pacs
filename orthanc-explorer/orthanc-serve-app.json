@@ -1,0 +1,6 @@
+{
+  "_comment": "Junta isto ao teu orthanc.json (ou inclui o bloco ServeFolders). Ajusta o caminho da pasta.",
+  "ServeFolders": {
+    "/app": "C:/Orthanc/ams-explorer"
+  }
+}

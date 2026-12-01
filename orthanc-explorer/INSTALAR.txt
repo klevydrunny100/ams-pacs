@@ -1,0 +1,38 @@
+AMS PACS no Orthanc — instalação que funciona
+==============================================
+
+O Orthanc NÃO lê o explorer.js que editaste na pasta “à toa”.
+Ele usa o Explorer interno em /app/. Tens de o SUBSTITUIR com ServeFolders.
+
+Passos:
+--------
+1) Copia ESTA pasta inteira (orthanc-explorer) para o PC, por exemplo:
+     C:\Orthanc\ams-explorer
+
+   Tem de ter dentro:
+     explorer.html
+     explorer.js
+     ams-viewer-bridge.js
+     (e os outros ficheiros do Explorer que já usas: jquery, css, etc.
+      Se só copiares 2 ficheiros, falta o resto — copia a pasta
+      completa do teu Explorer actual + estes ficheiros AMS.)
+
+2) No orthanc.json do Orthanc, acrescenta (ajusta o caminho):
+
+   "ServeFolders" : {
+     "/app" : "C:/Orthanc/ams-explorer"
+   }
+
+   Precisas do plugin ServeFolders instalado na pasta Plugins.
+
+3) Reinicia o serviço Orthanc.
+
+4) Abre http://127.0.0.1:8042/app/explorer.js
+   e procura: AMS PACS
+   Agora TEM de aparecer.
+
+5) Ctrl+F5 no Explorer → aviso "AMS PACS bridge OK"
+   → em Acesso aparece "Abrir no AMS PACS".
+
+Sem o passo ServeFolders + reiniciar Orthanc, o botão NUNCA aparece.
+EOF
