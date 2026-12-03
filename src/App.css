@@ -44,9 +44,9 @@ input {
   display: flex;
   align-items: center;
   gap: 0.55rem;
-  padding: 0.25rem 0.75rem;
-  min-height: 56px;
-  height: 56px;
+  padding: 0.4rem 0.85rem;
+  min-height: 68px;
+  height: 68px;
   background: rgba(8, 14, 22, 0.92);
   border-bottom: 1px solid var(--line);
   backdrop-filter: blur(12px);
@@ -58,16 +58,16 @@ input {
   display: flex;
   align-items: center;
   gap: 0;
-  padding: 0.1rem 0.85rem 0.1rem 0.1rem;
+  padding: 0.15rem 1rem 0.15rem 0.15rem;
   border-right: 1px solid var(--line);
   min-width: max-content;
   flex-shrink: 0;
 }
 
 .brand-logo {
-  height: clamp(40px, 5.5vh, 52px);
+  height: clamp(50px, 6.8vh, 64px);
   width: auto;
-  max-width: min(680px, 55vw);
+  max-width: min(760px, 58vw);
   display: block;
   border-radius: 0;
   background: transparent;
@@ -1900,9 +1900,9 @@ button.primary {
     flex-wrap: nowrap;
     align-items: center;
     gap: 0.45rem;
-    min-height: 52px;
+    min-height: 60px;
     height: auto;
-    padding: 0.45rem 0.65rem;
+    padding: 0.55rem 0.7rem;
     overflow: visible;
   }
 
@@ -1914,8 +1914,8 @@ button.primary {
   }
 
   .brand-logo {
-    height: 36px;
-    max-width: min(180px, 48vw);
+    height: 44px;
+    max-width: min(220px, 56vw);
   }
 
   .nav-burger {
@@ -2326,13 +2326,13 @@ html.is-standalone .weasis-app {
 
 html.is-ios .menu-bar,
 html.is-standalone .menu-bar {
-  min-height: 56px;
+  min-height: 64px;
 }
 
 html.is-ios .brand-logo,
 html.is-standalone .brand-logo {
-  height: 34px;
-  max-width: min(168px, 46vw);
+  height: 42px;
+  max-width: min(200px, 52vw);
 }
 
 /* UI zoom uses CSS zoom — hide on iPhone to avoid broken layout */
