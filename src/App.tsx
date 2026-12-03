@@ -2613,6 +2613,7 @@ export default function App() {
       <OrthancBrowser
         open={orthancOpen}
         onClose={() => setOrthancOpen(false)}
+        lang={lang}
         onLoadSeries={async ({ files, label }) => {
           await ingestFiles(files, 'orthanc', label)
         }}
@@ -2631,6 +2632,8 @@ export default function App() {
           hint: tr('orthancHint'),
           upload: tr('orthancUpload'),
           uploading: tr('orthancUploading'),
+          connect: tr('orthancConnect'),
+          presets: tr('orthancPresets'),
         }}
       />
 

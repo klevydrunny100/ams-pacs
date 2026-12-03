@@ -24,11 +24,26 @@ docker compose up -d
 
 4. Abre os mesmos URLs acima.
 
-## Ligação AMS ↔ Orthanc
+## Ligação AMS ↔ Orthanc (passo a passo)
 
-- AMS usa DICOMweb em `/dicom-web` (mesmo host → sem CORS).
-- Em `npm run dev`, o AMS usa o proxy Vite `/orthanc/dicom-web` → `http://127.0.0.1:8042`.
-- No viewer: **Abrir do Orthanc…** → Testar → Pesquisar → abrir série (WADO-RS multipart).
+### Forma recomendada (sem CORS)
+
+1. Orthanc a correr em http://127.0.0.1:8042  
+2. Abra o viewer servido pelo Orthanc: **http://127.0.0.1:8042/ams/index.html**  
+3. Clique **Abrir do Orthanc…** → **Ligar e listar** (URL `/dicom-web`)  
+4. Expanda o estudo → **Abrir no viewer**
+
+### Com `npm run dev`
+
+1. `npm run dev` (proxy `/orthanc` → `:8042`)  
+2. No viewer: **Abrir do Orthanc…** → preset **Proxy Vite** → **Ligar e listar**
+
+### GitHub Pages + Orthanc no mesmo PC
+
+1. Orthanc em `:8042`  
+2. Preferir abrir http://127.0.0.1:8042/ams/index.html (mesmo servidor)  
+3. Ou no Pages: preset **Orthanc local (:8042)** — pode falhar por CORS do browser; use a forma recomendada acima.
+
 - Upload de testes: **Enviar DICOM (STOW)** (sem dados reais de pacientes).
 - No Explorer: estudo/série → **Abrir no AMS PACS**.
 

@@ -37,6 +37,28 @@ type QidoValue = string | number | { Alphabetic?: string }
 type QidoTag = { Value?: QidoValue[]; vr?: string }
 type QidoRow = Record<string, QidoTag>
 
+/** Sensible DICOMweb roots for AMS ↔ Orthanc. */
+export const DICOMWEB_PRESETS = [
+  {
+    id: 'local',
+    url: 'http://127.0.0.1:8042/dicom-web',
+    labelPt: 'Orthanc local (:8042)',
+    labelEn: 'Local Orthanc (:8042)',
+  },
+  {
+    id: 'proxy',
+    url: '/orthanc/dicom-web',
+    labelPt: 'Proxy Vite (dev)',
+    labelEn: 'Vite proxy (dev)',
+  },
+  {
+    id: 'same',
+    url: '/dicom-web',
+    labelPt: 'Mesmo servidor (/ams)',
+    labelEn: 'Same host (/ams)',
+  },
+] as const
+
 export function getDicomwebBase(): string {
   try {
     const saved = localStorage.getItem(STORAGE_KEY)?.trim()
@@ -47,11 +69,30 @@ export function getDicomwebBase(): string {
   const env = (import.meta as ImportMeta & { env?: Record<string, string> }).env
     ?.VITE_DICOMWEB_BASE
   if (env?.trim()) return env.trim().replace(/\/$/, '')
-  // Dev (Vite proxy) vs production served under Orthanc (/ams → /dicom-web)
+
   const isDev = Boolean(
     (import.meta as ImportMeta & { env?: { DEV?: boolean } }).env?.DEV,
   )
-  return (isDev ? '/orthanc/dicom-web' : '/dicom-web').replace(/\/$/, '')
+  if (isDev) return '/orthanc/dicom-web'
+
+  try {
+    const { hostname, port, protocol } = window.location
+    // Viewer served by Orthanc ServeFolders (/ams) → same-origin DICOMweb
+    if ((hostname === '127.0.0.1' || hostname === 'localhost') && port === '8042') {
+      return '/dicom-web'
+    }
+    // Local static preview / other local ports → talk to Orthanc directly
+    if (hostname === '127.0.0.1' || hostname === 'localhost') {
+      return `${protocol}//127.0.0.1:8042/dicom-web`
+    }
+    // GitHub Pages / remote host: prefer local Orthanc on the same PC
+    if (hostname.includes('github.io')) {
+      return 'http://127.0.0.1:8042/dicom-web'
+    }
+  } catch {
+    /* ignore */
+  }
+  return '/dicom-web'
 }
 
 export function setDicomwebBase(url: string) {

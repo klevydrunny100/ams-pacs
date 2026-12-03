@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import {
+  DICOMWEB_PRESETS,
   fetchSeriesDicoms,
   getDicomwebBase,
   listSeries,
@@ -35,12 +36,16 @@ interface Props {
     hint: string
     upload?: string
     uploading?: string
+    connect?: string
+    presets?: string
   }
+  lang?: string
 }
 
-export function OrthancBrowser({ open, onClose, onLoadSeries, labels }: Props) {
+export function OrthancBrowser({ open, onClose, onLoadSeries, labels, lang = 'pt' }: Props) {
   const [base, setBase] = useState(getDicomwebBase)
   const [probe, setProbe] = useState('')
+  const [probeOk, setProbeOk] = useState<boolean | null>(null)
   const [name, setName] = useState('')
   const [pid, setPid] = useState('')
   const [busy, setBusy] = useState(false)
@@ -50,21 +55,72 @@ export function OrthancBrowser({ open, onClose, onLoadSeries, labels }: Props) {
   const [seriesMap, setSeriesMap] = useState<Record<string, OrthancSeriesHit[]>>({})
   const [progress, setProgress] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
-  const autoSearched = useRef(false)
+  const autoConnected = useRef(false)
+
+  const connect = async (url: string, autoSearch = true) => {
+    const clean = setDicomwebBase(url)
+    setBase(clean)
+    setBusy(true)
+    setError('')
+    setProgress('')
+    try {
+      const r = await probeOrthanc(clean)
+      setProbe(r.detail)
+      setProbeOk(r.ok)
+      if (!r.ok) {
+        setStudies([])
+        setError(
+          lang.startsWith('en')
+            ? 'Orthanc not reachable. Start Orthanc on :8042 with DicomWeb, or open http://127.0.0.1:8042/ams/index.html'
+            : 'Orthanc inacessível. Arranque o Orthanc em :8042 com DicomWeb, ou abra http://127.0.0.1:8042/ams/index.html',
+        )
+        return false
+      }
+      if (autoSearch) {
+        const hits = await searchStudies({
+          patientName: name || undefined,
+          patientId: pid || undefined,
+        })
+        setStudies(hits)
+        setExpanded(null)
+        if (!hits.length) setError(labels.empty)
+      }
+      return true
+    } catch (e) {
+      setProbeOk(false)
+      setError(e instanceof Error ? e.message : 'Falha na ligação')
+      setStudies([])
+      return false
+    } finally {
+      setBusy(false)
+    }
+  }
 
   useEffect(() => {
     if (!open) {
-      autoSearched.current = false
+      autoConnected.current = false
       return
     }
-    setBase(getDicomwebBase())
-    void probeOrthanc().then((r) => {
-      setProbe(r.detail)
-      if (r.ok && !autoSearched.current) {
-        autoSearched.current = true
-        void runSearch(true)
-      }
-    })
+    const initial = getDicomwebBase()
+    setBase(initial)
+    if (!autoConnected.current) {
+      autoConnected.current = true
+      void (async () => {
+        // Try smart defaults in order until one works
+        const candidates = Array.from(
+          new Set([
+            initial,
+            'http://127.0.0.1:8042/dicom-web',
+            '/orthanc/dicom-web',
+            '/dicom-web',
+          ]),
+        )
+        for (const url of candidates) {
+          const ok = await connect(url, true)
+          if (ok) return
+        }
+      })()
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
 
@@ -158,6 +214,7 @@ export function OrthancBrowser({ open, onClose, onLoadSeries, labels }: Props) {
       )
       if (!result.ok) throw new Error(result.detail)
       setProbe(result.detail)
+      setProbeOk(true)
       await runSearch(true)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Falha no STOW-RS')
@@ -168,7 +225,6 @@ export function OrthancBrowser({ open, onClose, onLoadSeries, labels }: Props) {
     }
   }
 
-  // Group studies by patient for a clearer patient → study list
   const patients = studies.reduce<
     Record<string, { key: string; name: string; id: string; studies: OrthancStudyHit[] }>
   >((acc, st) => {
@@ -185,6 +241,8 @@ export function OrthancBrowser({ open, onClose, onLoadSeries, labels }: Props) {
     return acc
   }, {})
 
+  const isEn = lang.startsWith('en')
+
   return (
     <div className="orthanc-overlay" role="dialog" aria-label={labels.title}>
       <div className="orthanc-panel">
@@ -195,35 +253,55 @@ export function OrthancBrowser({ open, onClose, onLoadSeries, labels }: Props) {
           </button>
         </div>
         <p className="orthanc-hint">{labels.hint}</p>
+
+        <div className="orthanc-presets" aria-label={labels.presets || 'Presets'}>
+          {DICOMWEB_PRESETS.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              className={base.replace(/\/$/, '') === p.url.replace(/\/$/, '') ? 'on' : ''}
+              disabled={busy}
+              onClick={() => void connect(p.url, true)}
+            >
+              {isEn ? p.labelEn : p.labelPt}
+            </button>
+          ))}
+        </div>
+
         <label className="orthanc-field">
           <span>{labels.baseUrl}</span>
           <input
             value={base}
             onChange={(e) => setBase(e.target.value)}
-            placeholder="/orthanc/dicom-web"
+            placeholder="http://127.0.0.1:8042/dicom-web"
           />
         </label>
         <div className="orthanc-actions">
           <button
             type="button"
-            onClick={() => {
-              const saved = setDicomwebBase(base)
-              void probeOrthanc(saved).then((r) => setProbe(r.detail))
-            }}
+            className="primary"
+            disabled={busy}
+            onClick={() => void connect(base, true)}
           >
-            {labels.save}
+            {labels.connect || labels.test}
           </button>
           <button
             type="button"
-            onClick={() => void probeOrthanc(base).then((r) => setProbe(r.detail))}
+            onClick={() => {
+              const saved = setDicomwebBase(base)
+              void probeOrthanc(saved).then((r) => {
+                setProbe(r.detail)
+                setProbeOk(r.ok)
+              })
+            }}
           >
-            {labels.test}
+            {labels.save}
           </button>
           {labels.upload ? (
             <>
               <button
                 type="button"
-                disabled={busy}
+                disabled={busy || probeOk === false}
                 onClick={() => fileRef.current?.click()}
               >
                 {labels.upload}
@@ -239,7 +317,9 @@ export function OrthancBrowser({ open, onClose, onLoadSeries, labels }: Props) {
             </>
           ) : null}
         </div>
-        <div className="orthanc-probe">{probe}</div>
+        <div className={`orthanc-probe ${probeOk === true ? 'ok' : probeOk === false ? 'bad' : ''}`}>
+          {probe}
+        </div>
         <div className="orthanc-search">
           <label>
             <span>{labels.patientName}</span>

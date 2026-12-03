@@ -24,4 +24,18 @@ export default defineConfig({
       },
     },
   },
+  preview: {
+    host: true,
+    proxy: {
+      '/orthanc': {
+        target: process.env.ORTHANC_URL || 'http://127.0.0.1:8042',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/orthanc/, ''),
+      },
+      '/dicom-web': {
+        target: process.env.ORTHANC_URL || 'http://127.0.0.1:8042',
+        changeOrigin: true,
+      },
+    },
+  },
 })

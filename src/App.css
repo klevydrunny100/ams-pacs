@@ -2679,6 +2679,37 @@ html.is-standalone .mobile-nav-extras .ui-zoom {
   padding: 0.4rem 0.55rem;
   font: inherit;
 }
+.orthanc-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.35rem 0 0.55rem;
+}
+.orthanc-presets button {
+  border: 1px solid rgba(0, 196, 187, 0.35);
+  background: rgba(0, 165, 158, 0.1);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 0.4rem 0.65rem;
+  cursor: pointer;
+  font-size: 0.78rem;
+}
+.orthanc-presets button.on,
+.orthanc-presets button:hover {
+  background: rgba(0, 165, 158, 0.28);
+  border-color: rgba(0, 196, 187, 0.7);
+}
+.orthanc-actions button.primary,
+.orthanc-search button.primary {
+  background: rgba(0, 165, 158, 0.35);
+  border-color: rgba(0, 196, 187, 0.7);
+}
+.orthanc-probe.ok {
+  color: #9ff7ef;
+}
+.orthanc-probe.bad {
+  color: #ffb4b4;
+}
 .orthanc-actions,
 .orthanc-search {
   display: flex;
