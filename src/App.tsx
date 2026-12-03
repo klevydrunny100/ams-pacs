@@ -1949,53 +1949,15 @@ export default function App() {
               <p className="tagline">{tr('emptyTagline')}</p>
               <p>{tr('emptyBody')}</p>
               <div className="empty-actions">
-                <button className="primary" onClick={openDemo3d}>
-                  {tr('openDemo3d')}
-                </button>
                 <button
+                  type="button"
+                  className="primary"
                   onClick={() => {
                     const s = currentStudies[0] || studies[0]
                     if (s) openSeries(s, s.series[0].id, 'new')
                   }}
                 >
                   {tr('openDemo')}
-                </button>
-                <div className="empty-flyout">
-                  <button
-                    type="button"
-                    className={tbMenu === 'empty-import' ? 'on' : ''}
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      toggleTb('empty-import')
-                    }}
-                  >
-                    {tr('import')} ▾
-                  </button>
-                  {tbMenu === 'empty-import' && (
-                    <div className="empty-dropdown" onClick={(e) => e.stopPropagation()}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setTbMenu(null)
-                          fileRef.current?.click()
-                        }}
-                      >
-                        {tr('importDicomBtn')}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setTbMenu(null)
-                          folderRef.current?.click()
-                        }}
-                      >
-                        {tr('importFolderBtn')}
-                      </button>
-                    </div>
-                  )}
-                </div>
-                <button type="button" onClick={() => setOrthancOpen(true)}>
-                  {tr('orthancOpen')}
                 </button>
               </div>
               <ul className="hints">
