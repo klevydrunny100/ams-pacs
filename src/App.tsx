@@ -1807,6 +1807,27 @@ export default function App() {
             )}
           </div>
         </div>
+
+        <div
+          className="ui-zoom tb-ui-zoom"
+          onClick={(e) => e.stopPropagation()}
+          title={tr('uiZoom')}
+        >
+          <button type="button" onClick={() => bumpUiZoom(-1)} title={`${tr('uiZoomOut')} (Ctrl+-)`}>
+            A−
+          </button>
+          <button
+            type="button"
+            className="ui-zoom-value"
+            onClick={() => applyUiZoom(DEFAULT_UI_ZOOM)}
+            title={tr('uiZoomReset')}
+          >
+            {Math.round(uiZoom * 100)}%
+          </button>
+          <button type="button" onClick={() => bumpUiZoom(1)} title={`${tr('uiZoomIn')} (Ctrl+=)`}>
+            A+
+          </button>
+        </div>
       </div>
 
       <div
@@ -2612,25 +2633,6 @@ export default function App() {
           uploading: tr('orthancUploading'),
         }}
       />
-
-      <div className="ui-zoom-bar" onClick={(e) => e.stopPropagation()}>
-        <div className="ui-zoom tb-ui-zoom" title={tr('uiZoom')}>
-          <button type="button" onClick={() => bumpUiZoom(-1)} title={`${tr('uiZoomOut')} (Ctrl+-)`}>
-            A−
-          </button>
-          <button
-            type="button"
-            className="ui-zoom-value"
-            onClick={() => applyUiZoom(DEFAULT_UI_ZOOM)}
-            title={tr('uiZoomReset')}
-          >
-            {Math.round(uiZoom * 100)}%
-          </button>
-          <button type="button" onClick={() => bumpUiZoom(1)} title={`${tr('uiZoomIn')} (Ctrl+=)`}>
-            A+
-          </button>
-        </div>
-      </div>
 
     </div>
   )
