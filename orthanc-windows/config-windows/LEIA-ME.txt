@@ -1,7 +1,12 @@
-Copia estes ficheiros para a pasta Configuration do teu Orthanc
-(a mesma pasta onde está o orthanc.json).
+Para o PC LENOVO (C:\Users\LENOVO\orthanc):
 
-1) dicomweb.json
-2) serve-folders.json  ← altera o caminho se a pasta AMS-VIEWER não for C:/Orthanc/AMS-VIEWER
+1) Extrai AMS-VIEWER para:
+   C:\Users\LENOVO\orthanc\AMS-VIEWER
 
-Reinicia o Orthanc depois de copiar.
+2) Copia dicomweb.json e serve-folders.json para a pasta
+   de configuração do Orthanc (junto ao orthanc.json).
+
+3) Reinicia o Orthanc.
+
+4) Abre:
+   http://127.0.0.1:8042/ams/index.html

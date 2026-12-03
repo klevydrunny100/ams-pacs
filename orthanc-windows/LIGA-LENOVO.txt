@@ -1,0 +1,35 @@
+TEU PC: C:\Users\LENOVO\orthanc
+================================
+
+1) Arranca o Orthanc dessa pasta (Orthanc.exe / serviço).
+
+2) Descarrega:
+   https://github.com/klevydrunny100/ams-pacs/raw/cursor/orthanc-viewer-f812/orthanc-windows/AMS-VIEWER.zip
+
+3) Extrai a pasta AMS-VIEWER para:
+   C:\Users\LENOVO\orthanc\AMS-VIEWER
+
+   Resultado esperado:
+   C:\Users\LENOVO\orthanc\AMS-VIEWER\index.html
+
+4) Na pasta de configuração do Orthanc (junto ao orthanc.json),
+   mete estes dois ficheiros (estão no ZIP em config-windows\):
+
+   - dicomweb.json
+   - serve-folders.json
+
+   O serve-folders.json já aponta para:
+   C:/Users/LENOVO/orthanc/AMS-VIEWER
+
+5) Confirma que na pasta Plugins tens DicomWeb e ServeFolders
+   (ex.: OrthancDicomWeb.dll, ServeFolders.dll).
+
+6) Reinicia o Orthanc.
+
+7) Abre no browser, por esta ordem:
+   http://127.0.0.1:8042
+   http://127.0.0.1:8042/dicom-web/studies
+   http://127.0.0.1:8042/ams/index.html
+
+8) No AMS:
+   Abrir do Orthanc… → Ligar e listar → abrir série.
