@@ -1,0 +1,100 @@
+LIGAR O TEU ORTHANC (MODIFICADO / CÓDIGO-FONTE) AO AMS PACS
+==========================================================
+
+Não precisas de Docker.
+Precisas só: Orthanc a correr + pasta do viewer + DicomWeb.
+
+----------------------------------------------------------
+PASSO A — Arranca o TEU Orthanc
+----------------------------------------------------------
+1) No Windows, inicia o Orthanc que compilaste
+   (Orthanc.exe OU Serviços → Orthanc → Iniciar).
+
+2) Abre o browser e cola:
+   http://127.0.0.1:8042
+
+   OK = aparece a página do Orthanc / AMS.
+   ERRO = Orthanc ainda não está a correr. Volta ao ponto 1.
+
+
+----------------------------------------------------------
+PASSO B — Mete o visualizador AMS dentro do Orthanc
+----------------------------------------------------------
+1) Descarrega e extrai:
+   https://github.com/klevydrunny100/ams-pacs/raw/cursor/orthanc-viewer-f812/orthanc-windows/AMS-VIEWER.zip
+
+2) Coloca a pasta extraída aqui (podes mudar o nome do utilizador):
+
+   C:\Orthanc\AMS-VIEWER
+
+   Dentro desta pasta TEM de existir o ficheiro: index.html
+
+
+----------------------------------------------------------
+PASSO C — Diz ao Orthanc onde está o viewer
+----------------------------------------------------------
+Na pasta de CONFIGURAÇÃO do teu Orthanc (junto ao orthanc.json),
+cria ou edita o ficheiro serve-folders.json com:
+
+{
+  "ServeFolders": {
+    "/ams": "C:/Orthanc/AMS-VIEWER"
+  }
+}
+
+(Usa barras / como está em cima.)
+
+No orthanc.json confirma que o plugin ServeFolders está na lista Plugins.
+Reinicia o Orthanc (parar e voltar a iniciar).
+
+
+----------------------------------------------------------
+PASSO D — Liga o DicomWeb (obrigatório)
+----------------------------------------------------------
+Na mesma pasta de configuração, cria/edita dicomweb.json:
+
+{
+  "DicomWeb": {
+    "Enable": true,
+    "Root": "/dicom-web/",
+    "EnableWado": true,
+    "WadoRoot": "/wado",
+    "Ssl": false
+  }
+}
+
+Confirma que tens o plugin DicomWeb na pasta Plugins
+(ex.: OrthancDicomWeb.dll no Windows).
+
+Reinicia o Orthanc outra vez.
+
+
+----------------------------------------------------------
+PASSO E — Testa
+----------------------------------------------------------
+1) http://127.0.0.1:8042/dicom-web/studies
+   → deve mostrar JSON / lista (mesmo que vazia []).
+
+2) http://127.0.0.1:8042/ams/index.html
+   → deve abrir o visualizador AMS.
+
+3) No AMS: botão "Abrir do Orthanc…"
+   → "Ligar e listar"
+   → escolhe estudo → "Abrir no viewer"
+
+
+----------------------------------------------------------
+SE NÃO TIVERES EXAMES AINDA
+----------------------------------------------------------
+No Orthanc Explorer (http://127.0.0.1:8042) faz Upload de ficheiros .dcm
+de teste (sem dados reais de pacientes), depois volta ao passo E.
+
+
+----------------------------------------------------------
+ATALHO SE JÁ TIVERES O ORTHANC A CORRER
+----------------------------------------------------------
+Podes também abrir só o AMS online:
+  https://klevydrunny100.github.io/ams-pacs/
+
+Depois: Abrir do Orthanc… → "Orthanc local (:8042)" → Ligar e listar.
+Se o browser bloquear, usa SEMPRE http://127.0.0.1:8042/ams/index.html

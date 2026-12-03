@@ -1,0 +1,7 @@
+Copia estes ficheiros para a pasta Configuration do teu Orthanc
+(a mesma pasta onde está o orthanc.json).
+
+1) dicomweb.json
+2) serve-folders.json  ← altera o caminho se a pasta AMS-VIEWER não for C:/Orthanc/AMS-VIEWER
+
+Reinicia o Orthanc depois de copiar.
