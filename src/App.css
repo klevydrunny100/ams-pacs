@@ -220,16 +220,18 @@ input {
   flex-shrink: 0;
 }
 
-.tb-ui-zoom {
-  align-self: center;
-  min-height: 58px;
-  padding: 0.4rem 0.5rem;
-  margin-left: auto;
-  margin-right: 0.25rem;
+.header-ui-zoom {
+  margin-right: 0.35rem;
+  min-height: 40px;
+  padding: 0.2rem 0.35rem;
+  border-color: rgba(0, 196, 187, 0.55);
+  background: rgba(0, 165, 158, 0.16);
 }
 
-.toolbar-row > .tb-ui-zoom {
-  margin-left: auto;
+.header-ui-zoom .ui-zoom-value {
+  min-width: 52px;
+  font-size: 13px;
+  font-weight: 700;
 }
 
 .ui-zoom button {
@@ -2075,24 +2077,23 @@ button.primary {
     inset: -4px;
   }
 
-  .tb-ui-zoom {
+  .header-ui-zoom {
     display: flex !important;
-    grid-column: 1 / -1;
-    min-height: 48px;
-    width: 100%;
-    margin-left: 0;
-    margin-right: 0;
-    justify-content: space-between;
-    order: 20;
+    flex-shrink: 0;
+    margin-right: 0.2rem;
+    min-height: 36px;
+    padding: 0.12rem 0.2rem;
   }
 
-  .toolbar-row > .tb-ui-zoom {
-    margin-left: 0;
+  .header-ui-zoom button {
+    min-width: 30px;
+    min-height: 34px;
+    padding: 0.2rem 0.35rem;
   }
 
-  .tb-ui-zoom button {
-    flex: 1;
-    min-height: 44px;
+  .header-ui-zoom .ui-zoom-value {
+    min-width: 44px;
+    font-size: 12px;
   }
 
   .menus.open .mobile-nav-extras {
