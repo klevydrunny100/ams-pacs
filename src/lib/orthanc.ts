@@ -1,5 +1,7 @@
 /**
  * Orthanc DICOMweb client for AMS PACS viewer.
+ *
+ * Pipeline: Orthanc → QIDO-RS / WADO-RS / STOW-RS → dicom-parser → canvas Viewport.
  * Browser calls go through a gateway/proxy when possible so Orthanc admin
  * credentials are never shipped to the client.
  */
@@ -22,7 +24,18 @@ export interface OrthancSeriesHit {
   instances: number
 }
 
+export interface StowResult {
+  ok: boolean
+  status: number
+  detail: string
+}
+
 const STORAGE_KEY = 'ams.orthanc.dicomwebBase'
+const FETCH_CONCURRENCY = 4
+
+type QidoValue = string | number | { Alphabetic?: string }
+type QidoTag = { Value?: QidoValue[]; vr?: string }
+type QidoRow = Record<string, QidoTag>
 
 export function getDicomwebBase(): string {
   try {
@@ -77,15 +90,65 @@ async function qido(path: string, params?: Record<string, string>) {
   if (!res.ok) {
     throw new Error(`DICOMweb ${res.status}: ${res.statusText}`)
   }
-  return (await res.json()) as Array<Record<string, { Value?: string[] | number[] }>>
+  return (await res.json()) as QidoRow[]
 }
 
-function tag(
-  obj: Record<string, { Value?: string[] | number[] }>,
-  tagId: string,
-): string {
-  const v = obj[tagId]?.Value?.[0]
-  return v == null ? '' : String(v)
+function coerceQidoValue(v: QidoValue | undefined): string {
+  if (v == null) return ''
+  if (typeof v === 'string' || typeof v === 'number') return String(v)
+  if (typeof v === 'object' && 'Alphabetic' in v) {
+    return String(v.Alphabetic ?? '')
+  }
+  return String(v)
+}
+
+function tag(obj: QidoRow, tagId: string): string {
+  return coerceQidoValue(obj[tagId]?.Value?.[0])
+}
+
+function indexOfBytes(haystack: Uint8Array, needle: number[], from = 0) {
+  outer: for (let i = from; i <= haystack.length - needle.length; i++) {
+    for (let j = 0; j < needle.length; j++) {
+      if (haystack[i + j] !== needle[j]) continue outer
+    }
+    return i
+  }
+  return -1
+}
+
+function isRawDicom(bytes: Uint8Array) {
+  return (
+    bytes.length >= 132 &&
+    bytes[128] === 0x44 &&
+    bytes[129] === 0x49 &&
+    bytes[130] === 0x43 &&
+    bytes[131] === 0x4d
+  )
+}
+
+/**
+ * Orthanc WADO-RS returns multipart/related; type=application/dicom.
+ * A bare Accept: application/dicom yields HTTP 400 on this plugin.
+ */
+export function unwrapWadoRsInstance(buffer: ArrayBuffer): ArrayBuffer {
+  const bytes = new Uint8Array(buffer)
+  if (isRawDicom(bytes)) return buffer
+  if (bytes.length < 4) throw new Error('WADO-RS resposta vazia')
+
+  // Multipart starts with "--"
+  if (bytes[0] !== 0x2d || bytes[1] !== 0x2d) {
+    // Some gateways may already unwrap; accept unknown binary if large enough.
+    if (bytes.length > 256) return buffer
+    throw new Error('WADO-RS: formato de instância não reconhecido')
+  }
+
+  const headerEnd = indexOfBytes(bytes, [0x0d, 0x0a, 0x0d, 0x0a], 0)
+  if (headerEnd < 0) throw new Error('WADO-RS multipart sem cabeçalho')
+  const start = headerEnd + 4
+  const endMarker = indexOfBytes(bytes, [0x0d, 0x0a, 0x2d, 0x2d], start)
+  const end = endMarker >= 0 ? endMarker : bytes.length
+  if (end <= start) throw new Error('WADO-RS multipart sem corpo DICOM')
+  return buffer.slice(start, end)
 }
 
 export async function probeOrthanc(base?: string): Promise<{ ok: boolean; detail: string }> {
@@ -94,8 +157,8 @@ export async function probeOrthanc(base?: string): Promise<{ ok: boolean; detail
     const res = await fetch(url, {
       headers: { Accept: 'application/dicom+json', ...authHeaders() },
     })
-    if (res.ok) return { ok: true, detail: 'Orthanc DICOMweb acessível' }
-    return { ok: false, detail: `HTTP ${res.status} — verifique URL/proxy/CORS` }
+    if (res.ok) return { ok: true, detail: 'Orthanc DICOMweb acessível (QIDO-RS OK)' }
+    return { ok: false, detail: `HTTP ${res.status} — verifique URL/proxy/CORS e o plugin DicomWeb` }
   } catch (e) {
     return {
       ok: false,
@@ -160,7 +223,7 @@ export async function listInstanceUrls(
     headers: { Accept: 'application/dicom+json', ...authHeaders() },
   })
   if (!res.ok) throw new Error(`WADO-RS metadata ${res.status}`)
-  const meta = (await res.json()) as Array<Record<string, { Value?: string[] | number[] }>>
+  const meta = (await res.json()) as QidoRow[]
   return meta.map((m) => {
     const sop = tag(m, '00080018')
     return resolveUrl(
@@ -171,11 +234,41 @@ export async function listInstanceUrls(
 }
 
 export async function fetchInstanceArrayBuffer(wadoUrl: string): Promise<ArrayBuffer> {
+  // Orthanc DicomWeb requires multipart/related for instance retrieval.
   const res = await fetch(wadoUrl, {
-    headers: { Accept: 'application/dicom', ...authHeaders() },
+    headers: {
+      Accept: 'multipart/related; type="application/dicom"',
+      ...authHeaders(),
+    },
   })
-  if (!res.ok) throw new Error(`WADO-RS instance ${res.status}`)
-  return res.arrayBuffer()
+  if (!res.ok) {
+    let extra = ''
+    try {
+      extra = (await res.text()).slice(0, 180)
+    } catch {
+      /* ignore */
+    }
+    throw new Error(`WADO-RS instance ${res.status}${extra ? `: ${extra}` : ''}`)
+  }
+  const buf = await res.arrayBuffer()
+  return unwrapWadoRsInstance(buf)
+}
+
+async function mapPool<T, R>(
+  items: T[],
+  concurrency: number,
+  worker: (item: T, index: number) => Promise<R>,
+): Promise<R[]> {
+  const out = new Array<R>(items.length)
+  let next = 0
+  const runners = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
+    while (next < items.length) {
+      const i = next++
+      out[i] = await worker(items[i], i)
+    }
+  })
+  await Promise.all(runners)
+  return out
 }
 
 /** Download all instances of a series as named DICOM buffers. */
@@ -186,11 +279,67 @@ export async function fetchSeriesDicoms(
 ): Promise<{ name: string; data: ArrayBuffer }[]> {
   const urls = await listInstanceUrls(studyUid, seriesUid)
   if (!urls.length) throw new Error('Série sem instâncias')
-  const out: { name: string; data: ArrayBuffer }[] = []
-  for (let i = 0; i < urls.length; i++) {
-    const data = await fetchInstanceArrayBuffer(urls[i])
-    out.push({ name: `orthanc-${seriesUid}-${i + 1}.dcm`, data })
-    onProgress?.(i + 1, urls.length)
-  }
+  let done = 0
+  const out = await mapPool(urls, FETCH_CONCURRENCY, async (url, i) => {
+    const data = await fetchInstanceArrayBuffer(url)
+    done += 1
+    onProgress?.(done, urls.length)
+    return { name: `orthanc-${seriesUid}-${i + 1}.dcm`, data }
+  })
   return out
+}
+
+/**
+ * STOW-RS: upload DICOM instances to Orthanc via DICOMweb.
+ * Prefer this over posting Orthanc admin credentials from the browser.
+ */
+export async function stowInstances(
+  files: ArrayBuffer[] | Blob[] | File[],
+  onProgress?: (done: number, total: number) => void,
+): Promise<StowResult> {
+  if (!files.length) return { ok: false, status: 0, detail: 'Nenhum ficheiro DICOM' }
+
+  const boundary = `ams-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
+  const chunks: BlobPart[] = []
+  for (let i = 0; i < files.length; i++) {
+    const file = files[i]
+    const buf =
+      file instanceof ArrayBuffer
+        ? file
+        : await (file as Blob).arrayBuffer()
+    chunks.push(
+      `--${boundary}\r\nContent-Type: application/dicom\r\nContent-Location: orthanc-upload-${i + 1}.dcm\r\n\r\n`,
+    )
+    chunks.push(buf)
+    chunks.push('\r\n')
+    onProgress?.(i + 1, files.length)
+  }
+  chunks.push(`--${boundary}--\r\n`)
+
+  const res = await fetch(resolveUrl('/studies'), {
+    method: 'POST',
+    headers: {
+      'Content-Type': `multipart/related; type="application/dicom"; boundary="${boundary}"`,
+      Accept: 'application/dicom+json',
+      ...authHeaders(),
+    },
+    body: new Blob(chunks),
+  })
+
+  if (res.ok || res.status === 409) {
+    return {
+      ok: true,
+      status: res.status,
+      detail: res.status === 409 ? 'STOW-RS: instâncias já existiam' : 'STOW-RS: upload concluído',
+    }
+  }
+
+  let detail = `STOW-RS HTTP ${res.status}`
+  try {
+    const text = (await res.text()).slice(0, 240)
+    if (text) detail += ` — ${text}`
+  } catch {
+    /* ignore */
+  }
+  return { ok: false, status: res.status, detail }
 }

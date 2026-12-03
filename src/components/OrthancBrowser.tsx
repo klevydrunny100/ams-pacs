@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   fetchSeriesDicoms,
   getDicomwebBase,
@@ -6,6 +6,7 @@ import {
   probeOrthanc,
   searchStudies,
   setDicomwebBase,
+  stowInstances,
   type OrthancSeriesHit,
   type OrthancStudyHit,
 } from '../lib/orthanc'
@@ -32,6 +33,8 @@ interface Props {
     loading: string
     openSeries: string
     hint: string
+    upload?: string
+    uploading?: string
   }
 }
 
@@ -46,16 +49,28 @@ export function OrthancBrowser({ open, onClose, onLoadSeries, labels }: Props) {
   const [expanded, setExpanded] = useState<string | null>(null)
   const [seriesMap, setSeriesMap] = useState<Record<string, OrthancSeriesHit[]>>({})
   const [progress, setProgress] = useState('')
+  const fileRef = useRef<HTMLInputElement>(null)
+  const autoSearched = useRef(false)
 
   useEffect(() => {
-    if (!open) return
+    if (!open) {
+      autoSearched.current = false
+      return
+    }
     setBase(getDicomwebBase())
-    void probeOrthanc().then((r) => setProbe(r.detail))
+    void probeOrthanc().then((r) => {
+      setProbe(r.detail)
+      if (r.ok && !autoSearched.current) {
+        autoSearched.current = true
+        void runSearch(true)
+      }
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
 
   if (!open) return null
 
-  const runSearch = async () => {
+  const runSearch = async (silentEmpty = false) => {
     setBusy(true)
     setError('')
     setProgress('')
@@ -67,7 +82,7 @@ export function OrthancBrowser({ open, onClose, onLoadSeries, labels }: Props) {
       })
       setStudies(hits)
       setExpanded(null)
-      if (!hits.length) setError(labels.empty)
+      if (!hits.length && !silentEmpty) setError(labels.empty)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Falha na pesquisa')
       setStudies([])
@@ -112,7 +127,7 @@ export function OrthancBrowser({ open, onClose, onLoadSeries, labels }: Props) {
         studyUid: study.studyInstanceUid,
         seriesUid: series.seriesInstanceUid,
         files,
-        label: `${study.patientName} · ${series.modality} · ${series.seriesDescription || series.seriesNumber}`,
+        label: `${study.patientName || study.patientId || 'Paciente'} · ${series.modality} · ${series.seriesDescription || series.seriesNumber}`,
       })
       onClose()
     } catch (e) {
@@ -122,6 +137,53 @@ export function OrthancBrowser({ open, onClose, onLoadSeries, labels }: Props) {
       setProgress('')
     }
   }
+
+  const uploadStow = async (list: FileList | null) => {
+    if (!list?.length) return
+    setBusy(true)
+    setError('')
+    setProgress(labels.uploading || 'STOW-RS…')
+    try {
+      setDicomwebBase(base)
+      const files = Array.from(list).filter(
+        (f) =>
+          f.name.toLowerCase().endsWith('.dcm') ||
+          f.type === 'application/dicom' ||
+          f.type === 'application/octet-stream' ||
+          !f.type,
+      )
+      if (!files.length) throw new Error('Seleccione ficheiros .dcm de teste')
+      const result = await stowInstances(files, (done, total) =>
+        setProgress(`${labels.uploading || 'STOW'} ${done}/${total}`),
+      )
+      if (!result.ok) throw new Error(result.detail)
+      setProbe(result.detail)
+      await runSearch(true)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Falha no STOW-RS')
+    } finally {
+      setBusy(false)
+      setProgress('')
+      if (fileRef.current) fileRef.current.value = ''
+    }
+  }
+
+  // Group studies by patient for a clearer patient → study list
+  const patients = studies.reduce<
+    Record<string, { key: string; name: string; id: string; studies: OrthancStudyHit[] }>
+  >((acc, st) => {
+    const key = `${st.patientId || 'unknown'}|${st.patientName || 'Paciente'}`
+    if (!acc[key]) {
+      acc[key] = {
+        key,
+        name: st.patientName || 'Paciente',
+        id: st.patientId || '—',
+        studies: [],
+      }
+    }
+    acc[key].studies.push(st)
+    return acc
+  }, {})
 
   return (
     <div className="orthanc-overlay" role="dialog" aria-label={labels.title}>
@@ -157,6 +219,25 @@ export function OrthancBrowser({ open, onClose, onLoadSeries, labels }: Props) {
           >
             {labels.test}
           </button>
+          {labels.upload ? (
+            <>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => fileRef.current?.click()}
+              >
+                {labels.upload}
+              </button>
+              <input
+                ref={fileRef}
+                type="file"
+                accept=".dcm,application/dicom"
+                multiple
+                hidden
+                onChange={(e) => void uploadStow(e.target.files)}
+              />
+            </>
+          ) : null}
         </div>
         <div className="orthanc-probe">{probe}</div>
         <div className="orthanc-search">
@@ -175,35 +256,48 @@ export function OrthancBrowser({ open, onClose, onLoadSeries, labels }: Props) {
         {error ? <div className="orthanc-error">{error}</div> : null}
         {progress ? <div className="orthanc-progress">{progress}</div> : null}
         <div className="orthanc-list">
-          {studies.map((st) => (
-            <div key={st.studyInstanceUid} className="orthanc-study">
-              <button type="button" className="orthanc-study-head" onClick={() => void expandStudy(st.studyInstanceUid)}>
-                <strong>
-                  {st.modality || '—'} · {st.studyDescription || 'Estudo'}
-                </strong>
-                <span>
-                  {st.patientName} ({st.patientId}) · {st.studyDate}
-                </span>
-              </button>
-              {expanded === st.studyInstanceUid && (
-                <div className="orthanc-series">
-                  {(seriesMap[st.studyInstanceUid] || []).map((se) => (
-                    <div key={se.seriesInstanceUid} className="orthanc-series-row">
-                      <span>
-                        {se.modality} · {se.seriesDescription || `Série ${se.seriesNumber}`}
-                        {se.instances ? ` · ${se.instances} img` : ''}
-                      </span>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => void openSeries(st, se)}
-                      >
-                        {labels.openSeries}
-                      </button>
+          {Object.values(patients).map((patient) => (
+            <div key={patient.key} className="orthanc-patient">
+              <div className="orthanc-patient-head">
+                <strong>{patient.name}</strong>
+                <span>ID {patient.id}</span>
+              </div>
+              {patient.studies.map((st) => (
+                <div key={st.studyInstanceUid} className="orthanc-study">
+                  <button
+                    type="button"
+                    className="orthanc-study-head"
+                    onClick={() => void expandStudy(st.studyInstanceUid)}
+                  >
+                    <strong>
+                      {st.modality || '—'} · {st.studyDescription || 'Estudo'}
+                    </strong>
+                    <span>
+                      {st.studyDate || 'sem data'}
+                      {st.accessionNumber ? ` · Acc ${st.accessionNumber}` : ''}
+                    </span>
+                  </button>
+                  {expanded === st.studyInstanceUid && (
+                    <div className="orthanc-series">
+                      {(seriesMap[st.studyInstanceUid] || []).map((se) => (
+                        <div key={se.seriesInstanceUid} className="orthanc-series-row">
+                          <span>
+                            {se.modality} · {se.seriesDescription || `Série ${se.seriesNumber}`}
+                            {se.instances ? ` · ${se.instances} img` : ''}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => void openSeries(st, se)}
+                          >
+                            {labels.openSeries}
+                          </button>
+                        </div>
+                      ))}
                     </div>
-                  ))}
+                  )}
                 </div>
-              )}
+              ))}
             </div>
           ))}
         </div>

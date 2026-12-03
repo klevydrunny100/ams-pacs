@@ -2608,6 +2608,8 @@ export default function App() {
           loading: tr('orthancLoading'),
           openSeries: tr('orthancOpenSeries'),
           hint: tr('orthancHint'),
+          upload: tr('orthancUpload'),
+          uploading: tr('orthancUploading'),
         }}
       />
 

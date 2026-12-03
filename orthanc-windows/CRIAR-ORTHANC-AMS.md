@@ -27,5 +27,31 @@ docker compose up -d
 ## Ligação AMS ↔ Orthanc
 
 - AMS usa DICOMweb em `/dicom-web` (mesmo host → sem CORS).
-- No viewer: **Abrir do Orthanc…** → URL `/dicom-web` → Testar → abrir série.
+- Em `npm run dev`, o AMS usa o proxy Vite `/orthanc/dicom-web` → `http://127.0.0.1:8042`.
+- No viewer: **Abrir do Orthanc…** → Testar → Pesquisar → abrir série (WADO-RS multipart).
+- Upload de testes: **Enviar DICOM (STOW)** (sem dados reais de pacientes).
 - No Explorer: estudo/série → **Abrir no AMS PACS**.
+
+## Plugin DICOMweb (obrigatório)
+
+Sem o plugin, `/dicom-web/studies` falha e o AMS não lista exames.
+
+1. Confirme em http://127.0.0.1:8042/plugins que existe `"dicom-web"`.
+2. Se faltar, instale o pacote **Orthanc DICOMweb** (Windows installer / `libOrthancDicomWeb.dll`) e coloque-o na pasta `Plugins` do Orthanc.
+3. Em `dicomweb.json` (ou bloco no `orthanc.json`):
+
+```json
+{
+  "DicomWeb": {
+    "Enable": true,
+    "Root": "/dicom-web/",
+    "EnableWado": true,
+    "WadoRoot": "/wado",
+    "Ssl": false
+  }
+}
+```
+
+4. Reinicie o Orthanc e teste: `curl http://127.0.0.1:8042/dicom-web/studies`.
+
+Nota: o WADO-RS do Orthanc devolve `multipart/related; type=application/dicom` — o AMS já trata este formato. `Accept: application/dicom` sozinho devolve HTTP 400 neste plugin.

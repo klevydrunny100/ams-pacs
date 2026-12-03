@@ -34,6 +34,24 @@ Visualizador DICOM no browser inspirado no **Weasis** (Explorer + 2D Viewer).
 - Exportar vista PNG
 - Arrastar série do Explorer para o viewport
 
+## Orthanc (DICOMweb)
+
+Fluxo: **Orthanc → QIDO/WADO/STOW-RS → AMS PACS (dicom-parser + Viewport canvas)**.
+
+O visualizador **não usa Cornerstone3D**; a renderização 2D/MPR é nativa (canvas). A integração Orthanc já existe em `src/lib/orthanc.ts` + `OrthancBrowser`.
+
+1. Orthanc com plugin **DicomWeb** activo (`/dicom-web/`).
+2. Em desenvolvimento, o Vite faz proxy de `/orthanc` → `http://127.0.0.1:8042`.
+3. No AMS: **Abrir do Orthanc…** → Testar ligação → Pesquisar → Abrir série.
+4. STOW-RS: botão **Enviar DICOM (STOW)** no mesmo diálogo (ficheiros de teste, sem PHI real).
+
+```bash
+# Verificar Orthanc + DICOMweb + WADO multipart + STOW
+node scripts/orthanc-smoke.mjs http://127.0.0.1:8042/dicom-web
+```
+
+No Windows, ver `orthanc-windows/CRIAR-ORTHANC-AMS.md`.
+
 ## Desenvolvimento
 
 ```bash

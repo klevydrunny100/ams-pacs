@@ -2715,7 +2715,23 @@ html.is-standalone .mobile-nav-extras .ui-zoom {
 }
 .orthanc-list {
   display: grid;
-  gap: 0.45rem;
+  gap: 0.65rem;
+}
+.orthanc-patient {
+  display: grid;
+  gap: 0.35rem;
+}
+.orthanc-patient-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.15rem 0.2rem;
+  font-size: 0.84rem;
+}
+.orthanc-patient-head span {
+  color: var(--muted, #8fa3a1);
+  font-size: 0.75rem;
 }
 .orthanc-study {
   border: 1px solid rgba(255, 255, 255, 0.06);
