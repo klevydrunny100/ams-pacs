@@ -1303,6 +1303,37 @@ input {
   max-width: 40rem;
 }
 
+.empty-flyout {
+  position: relative;
+  display: inline-flex;
+}
+
+.empty-dropdown {
+  position: absolute;
+  top: calc(100% + 0.3rem);
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 11rem;
+  z-index: 30;
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.35rem;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 180, 210, 0.28);
+  background: var(--panel, #0f1a28);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+}
+
+.empty-dropdown button {
+  width: 100%;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.empty-actions .empty-flyout > button.on {
+  border-color: rgba(0, 165, 158, 0.55);
+}
+
 .empty-actions button,
 .primary {
   padding: 0.55rem 0.95rem;

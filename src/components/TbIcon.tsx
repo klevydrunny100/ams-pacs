@@ -23,6 +23,19 @@ export function TbIcon({ name }: { name: string }) {
           <path d="M4 19h16" />
         </svg>
       )
+    case 'folder':
+      return (
+        <svg {...common}>
+          <path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5v-10z" />
+        </svg>
+      )
+    case 'orthanc':
+      return (
+        <svg {...common}>
+          <rect x="4" y="4" width="16" height="16" rx="2" />
+          <path d="M8 8h8M8 12h8M8 16h5" />
+        </svg>
+      )
     case 'export':
       return (
         <svg {...common}>

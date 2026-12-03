@@ -1084,7 +1084,7 @@ export default function App() {
               items: [
                 { label: tr('importDicom'), action: () => fileRef.current?.click() },
                 { label: tr('importFolder'), action: () => folderRef.current?.click() },
-                { label: tr('orthancOpen'), action: () => setOrthancOpen(true) },
+                { label: tr('openStudies'), action: () => setOrthancOpen(true) },
                 { label: tr('exportPng'), action: exportView },
                 { label: tr('copyViewport'), action: () => void copyViewport() },
                 { label: tr('reportCreate'), action: openReport },
@@ -1251,21 +1251,44 @@ export default function App() {
 
       <div className="toolbar-row meddream-tb">
         <div className="tb-group">
+          <div className="tb-flyout">
+            <IconBtn
+              icon="import"
+              label={tr('import')}
+              title={tr('import')}
+              caret
+              active={tbMenu === 'import'}
+              onClick={(e) => {
+                e.stopPropagation()
+                toggleTb('import')
+              }}
+            />
+            {tbMenu === 'import' && (
+              <div className="tb-dropdown" onClick={(e) => e.stopPropagation()}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTbMenu(null)
+                    fileRef.current?.click()
+                  }}
+                >
+                  {tr('importDicom')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTbMenu(null)
+                    folderRef.current?.click()
+                  }}
+                >
+                  {tr('importFolder')}
+                </button>
+              </div>
+            )}
+          </div>
           <IconBtn
-            icon="import"
-            label={tr('import')}
-            title={tr('importDicom')}
-            onClick={() => fileRef.current?.click()}
-          />
-          <IconBtn
-            icon="import"
-            label={tr('importFolderShort')}
-            title={tr('importFolder')}
-            onClick={() => folderRef.current?.click()}
-          />
-          <IconBtn
-            icon="import"
-            label="Orthanc"
+            icon="orthanc"
+            label={tr('openStudies')}
             title={tr('orthancOpen')}
             onClick={() => setOrthancOpen(true)}
           />
@@ -1937,9 +1960,43 @@ export default function App() {
                 >
                   {tr('openDemo')}
                 </button>
-                <button onClick={() => fileRef.current?.click()}>{tr('importDicomBtn')}</button>
-                <button onClick={() => folderRef.current?.click()}>{tr('importFolderBtn')}</button>
-                <button onClick={() => setOrthancOpen(true)}>{tr('orthancOpen')}</button>
+                <div className="empty-flyout">
+                  <button
+                    type="button"
+                    className={tbMenu === 'empty-import' ? 'on' : ''}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      toggleTb('empty-import')
+                    }}
+                  >
+                    {tr('import')} ▾
+                  </button>
+                  {tbMenu === 'empty-import' && (
+                    <div className="empty-dropdown" onClick={(e) => e.stopPropagation()}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setTbMenu(null)
+                          fileRef.current?.click()
+                        }}
+                      >
+                        {tr('importDicomBtn')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setTbMenu(null)
+                          folderRef.current?.click()
+                        }}
+                      >
+                        {tr('importFolderBtn')}
+                      </button>
+                    </div>
+                  )}
+                </div>
+                <button type="button" onClick={() => setOrthancOpen(true)}>
+                  {tr('orthancOpen')}
+                </button>
               </div>
               <ul className="hints">
                 <li>{tr('hintLeft')}</li>
