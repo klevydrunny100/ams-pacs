@@ -220,16 +220,23 @@ input {
   flex-shrink: 0;
 }
 
-.tb-ui-zoom {
-  align-self: center;
-  min-height: 58px;
-  padding: 0.4rem 0.5rem;
-  margin-left: auto;
-  margin-right: 0.25rem;
+.ui-zoom-bar {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.75rem calc(0.35rem + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--line);
+  background: rgba(8, 14, 22, 0.94);
+  flex-shrink: 0;
+  z-index: 35;
 }
 
-.toolbar-row > .tb-ui-zoom {
-  margin-left: auto;
+.tb-ui-zoom {
+  align-self: center;
+  min-height: 44px;
+  padding: 0.3rem 0.45rem;
+  margin: 0;
 }
 
 .ui-zoom button {
@@ -2075,11 +2082,15 @@ button.primary {
     inset: -4px;
   }
 
+  .ui-zoom-bar {
+    justify-content: center;
+    padding: 0.4rem 0.65rem calc(0.45rem + env(safe-area-inset-bottom, 0px));
+  }
+
   .tb-ui-zoom {
-    min-height: 56px;
-    width: 100%;
+    min-height: 48px;
+    width: min(100%, 280px);
     justify-content: space-between;
-    grid-column: 1 / -1;
   }
 
   .tb-ui-zoom button {
