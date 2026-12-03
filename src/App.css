@@ -67,7 +67,7 @@ input {
 .brand-logo {
   height: clamp(50px, 6.8vh, 64px);
   width: auto;
-  max-width: min(760px, 58vw);
+  max-width: min(980px, 72vw);
   display: block;
   border-radius: 0;
   background: transparent;
@@ -1915,7 +1915,7 @@ button.primary {
 
   .brand-logo {
     height: 44px;
-    max-width: min(220px, 56vw);
+    max-width: min(280px, 68vw);
   }
 
   .nav-burger {
