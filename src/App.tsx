@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import {
+  startTransition,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react'
 import { AssistantPanel } from './components/AssistantPanel'
 import { OrthancBrowser } from './components/OrthancBrowser'
 import { ReportModal } from './components/ReportModal'
@@ -942,10 +949,34 @@ export default function App() {
   const moreTools = mouseTools.filter((t) =>
     ['rotate', 'magnifier', 'crosshair', 'cine'].includes(t.id),
   )
-  const mprExtractOpts = {
-    projection: mprProjection,
-    slabHalf: mprProjection === 'thin' ? 0 : mprSlabHalf,
-  }
+  const mprExtractOpts = useMemo(
+    () => ({
+      projection: mprProjection,
+      slabHalf: mprProjection === 'thin' ? 0 : mprSlabHalf,
+    }),
+    [mprProjection, mprSlabHalf],
+  )
+
+  /** Avoid recomputing MIP/MinIP/AVG slabs on every unrelated React render. */
+  const mprPaneKey = useMemo(() => {
+    if (!activeTab || !mprVolume) return ''
+    return activeTab.panes
+      .map((p) => `${p.mprPlane || ''}:${p.frameIndex}:${p.seriesId}`)
+      .join('|')
+  }, [activeTab, mprVolume])
+
+  const mprFramesByPane = useMemo(() => {
+    if (!activeTab || !mprVolume || !mprPaneKey) return null as (ReturnType<typeof extractPlane> | null)[] | null
+    return activeTab.panes.map((pane) => {
+      if (!pane.mprPlane) return null
+      const series = activeStudy?.series.find((s) => s.id === pane.seriesId)
+      if (!series || mprVolume.sourceSeriesId !== series.id) return null
+      return extractPlane(mprVolume, pane.mprPlane, pane.frameIndex, mprExtractOpts)
+    })
+    // Only recompute when plane indices / projection / volume change — not on W/L pan/zoom.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mprVolume, mprPaneKey, mprExtractOpts, activeStudy?.id])
+
   const primaryLayouts = LAYOUTS.filter((l) => ['1x1', '1x2', '2x2'].includes(l.id))
   const extraLayouts = LAYOUTS.filter((l) => ['1x3', '2x3'].includes(l.id))
 
@@ -957,19 +988,14 @@ export default function App() {
     setTbMenu(null)
   }
 
-  const hist =
-    activeSeries && activePane
-      ? buildHistogram(
-          activePane.mprPlane && mprVolume
-            ? extractPlane(
-                mprVolume,
-                activePane.mprPlane,
-                activePane.frameIndex,
-                mprExtractOpts,
-              )
-            : activeSeries.frames[activePane.frameIndex] || activeSeries.frames[0],
-        )
-      : null
+  const hist = useMemo(() => {
+    if (!activeSeries || !activePane) return null
+    const frame =
+      activePane.mprPlane && mprFramesByPane
+        ? mprFramesByPane[activeTab?.activePane ?? 0]
+        : activeSeries.frames[activePane.frameIndex] || activeSeries.frames[0]
+    return frame ? buildHistogram(frame) : null
+  }, [activeSeries, activePane, activeTab?.activePane, mprFramesByPane])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -1985,7 +2011,7 @@ export default function App() {
                       key={id}
                       type="button"
                       className={mprProjection === id ? 'on' : ''}
-                      onClick={() => setMprProjection(id)}
+                      onClick={() => startTransition(() => setMprProjection(id))}
                     >
                       {label}
                     </button>
@@ -1998,7 +2024,10 @@ export default function App() {
                         min={1}
                         max={12}
                         value={mprSlabHalf}
-                        onChange={(e) => setMprSlabHalf(Number(e.target.value))}
+                        onChange={(e) => {
+                          const v = Number(e.target.value)
+                          startTransition(() => setMprSlabHalf(v))
+                        }}
                       />
                       <span>{mprSlabHalf * 2 + 1}</span>
                     </label>
@@ -2046,7 +2075,8 @@ export default function App() {
                     mprVolume &&
                     mprVolume.sourceSeriesId === series.id
                   const rawFrame = mprReady
-                    ? extractPlane(mprVolume, pane.mprPlane!, pane.frameIndex, mprExtractOpts)
+                    ? mprFramesByPane?.[index] ||
+                      extractPlane(mprVolume, pane.mprPlane!, pane.frameIndex, mprExtractOpts)
                     : series.frames[pane.frameIndex]
                   if (!rawFrame) return <div key={index} className="viewport empty" />
                   const frame = pane.spacingOverride

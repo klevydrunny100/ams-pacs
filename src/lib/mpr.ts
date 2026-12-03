@@ -232,16 +232,56 @@ function sample(vol: MprVolume, x: number, y: number, z: number) {
   return a * (1 - t) + b * t
 }
 
-function projectSamples(values: number[], mode: MprProjection) {
-  if (!values.length) return 0
-  if (mode === 'mip') return Math.max(...values)
-  if (mode === 'minip') return Math.min(...values)
-  if (mode === 'avg') {
-    let s = 0
-    for (const v of values) s += v
-    return s / values.length
+/** Slab step: thicker slabs skip slices so MIP/MinIP/AVG stay interactive. */
+function slabStep(half: number) {
+  if (half >= 12) return 3
+  if (half >= 6) return 2
+  return 1
+}
+
+function projectAxis(
+  mode: MprProjection,
+  read: (i: number) => number,
+  i0: number,
+  i1: number,
+  step: number,
+) {
+  if (i1 < i0) return 0
+  if (mode === 'mip') {
+    let out = -Infinity
+    for (let i = i0; i <= i1; i += step) {
+      const v = read(i)
+      if (v > out) out = v
+    }
+    if (step > 1 && (i1 - i0) % step !== 0) {
+      const v = read(i1)
+      if (v > out) out = v
+    }
+    return Number.isFinite(out) ? out : 0
   }
-  return values[Math.floor(values.length / 2)]
+  if (mode === 'minip') {
+    let out = Infinity
+    for (let i = i0; i <= i1; i += step) {
+      const v = read(i)
+      if (v < out) out = v
+    }
+    if (step > 1 && (i1 - i0) % step !== 0) {
+      const v = read(i1)
+      if (v < out) out = v
+    }
+    return Number.isFinite(out) ? out : 0
+  }
+  let sum = 0
+  let n = 0
+  for (let i = i0; i <= i1; i += step) {
+    sum += read(i)
+    n += 1
+  }
+  if (step > 1 && (i1 - i0) % step !== 0) {
+    sum += read(i1)
+    n += 1
+  }
+  return n ? sum / n : 0
 }
 
 export interface ExtractPlaneOpts {
@@ -261,6 +301,8 @@ export function extractPlane(
   const projection = opts.projection || 'thin'
   const slabHalf = Math.max(0, Math.floor(opts.slabHalf ?? 0))
   const useSlab = projection !== 'thin' && slabHalf > 0
+  const step = useSlab ? slabStep(slabHalf) : 1
+  const planeSize = vol.rows * vol.cols
 
   let outRows: number
   let outCols: number
@@ -274,18 +316,21 @@ export function extractPlane(
     spacing = [vol.spacing[0], vol.spacing[1]]
     pixels = new Float32Array(outRows * outCols)
     if (!useSlab) {
-      const base = zCenter * vol.rows * vol.cols
+      const base = zCenter * planeSize
       pixels.set(vol.data.subarray(base, base + outRows * outCols))
     } else {
       const z0 = Math.max(0, zCenter - slabHalf)
       const z1 = Math.min(vol.depth - 1, zCenter + slabHalf)
       for (let y = 0; y < outRows; y++) {
+        const rowOff = y * outCols
         for (let x = 0; x < outCols; x++) {
-          const samples: number[] = []
-          for (let z = z0; z <= z1; z++) {
-            samples.push(vol.data[z * vol.rows * vol.cols + y * vol.cols + x])
-          }
-          pixels[y * outCols + x] = projectSamples(samples, projection)
+          pixels[rowOff + x] = projectAxis(
+            projection,
+            (z) => vol.data[z * planeSize + rowOff + x],
+            z0,
+            z1,
+            step,
+          )
         }
       }
     }
@@ -300,14 +345,21 @@ export function extractPlane(
     const x0 = useSlab ? Math.max(0, xCenter - slabHalf) : xCenter
     const x1 = useSlab ? Math.min(vol.cols - 1, xCenter + slabHalf) : xCenter
     for (let y = 0; y < outRows; y++) {
+      const rowOff = y * outCols
       for (let c = 0; c < outCols; c++) {
         const z = outCols <= 1 ? 0 : (c / (outCols - 1)) * (vol.depth - 1)
         if (!useSlab) {
-          pixels[y * outCols + c] = sample(vol, xCenter, y, z)
+          pixels[rowOff + c] = sample(vol, xCenter, y, z)
         } else {
-          const samples: number[] = []
-          for (let x = x0; x <= x1; x++) samples.push(sample(vol, x, y, z))
-          pixels[y * outCols + c] = projectSamples(samples, projection)
+          // NN along slab keeps MIP/MinIP/AVG responsive while scrolling
+          const zi = Math.max(0, Math.min(vol.depth - 1, Math.round(z)))
+          pixels[rowOff + c] = projectAxis(
+            projection,
+            (x) => vol.data[zi * planeSize + y * vol.cols + x],
+            x0,
+            x1,
+            step,
+          )
         }
       }
     }
@@ -323,13 +375,19 @@ export function extractPlane(
     const y1 = useSlab ? Math.min(vol.rows - 1, yCenter + slabHalf) : yCenter
     for (let r = 0; r < outRows; r++) {
       const z = outRows <= 1 ? 0 : (1 - r / (outRows - 1)) * (vol.depth - 1)
+      const zi = Math.max(0, Math.min(vol.depth - 1, Math.round(z)))
+      const rowOff = r * outCols
       for (let x = 0; x < outCols; x++) {
         if (!useSlab) {
-          pixels[r * outCols + x] = sample(vol, x, yCenter, z)
+          pixels[rowOff + x] = sample(vol, x, yCenter, z)
         } else {
-          const samples: number[] = []
-          for (let y = y0; y <= y1; y++) samples.push(sample(vol, x, y, z))
-          pixels[r * outCols + x] = projectSamples(samples, projection)
+          pixels[rowOff + x] = projectAxis(
+            projection,
+            (y) => vol.data[zi * planeSize + y * vol.cols + x],
+            y0,
+            y1,
+            step,
+          )
         }
       }
     }
