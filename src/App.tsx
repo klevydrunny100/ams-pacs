@@ -2075,8 +2075,7 @@ export default function App() {
                     mprVolume &&
                     mprVolume.sourceSeriesId === series.id
                   const rawFrame = mprReady
-                    ? mprFramesByPane?.[index] ||
-                      extractPlane(mprVolume, pane.mprPlane!, pane.frameIndex, mprExtractOpts)
+                    ? mprFramesByPane?.[index] ?? null
                     : series.frames[pane.frameIndex]
                   if (!rawFrame) return <div key={index} className="viewport empty" />
                   const frame = pane.spacingOverride

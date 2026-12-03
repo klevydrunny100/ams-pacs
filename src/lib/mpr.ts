@@ -239,49 +239,70 @@ function slabStep(half: number) {
   return 1
 }
 
-function projectAxis(
-  mode: MprProjection,
-  read: (i: number) => number,
-  i0: number,
-  i1: number,
+/** Axial slab: slice-major accumulation (cache-friendly, no per-pixel closures). */
+function projectAxialSlab(
+  vol: MprVolume,
+  projection: MprProjection,
+  z0: number,
+  z1: number,
   step: number,
+  out: Float32Array,
 ) {
-  if (i1 < i0) return 0
-  if (mode === 'mip') {
-    let out = -Infinity
-    for (let i = i0; i <= i1; i += step) {
-      const v = read(i)
-      if (v > out) out = v
+  const planeSize = out.length
+  const data = vol.data
+  if (projection === 'mip') {
+    out.fill(-Infinity)
+    for (let z = z0; z <= z1; z += step) {
+      const base = z * planeSize
+      for (let i = 0; i < planeSize; i++) {
+        const v = data[base + i]
+        if (v > out[i]) out[i] = v
+      }
     }
-    if (step > 1 && (i1 - i0) % step !== 0) {
-      const v = read(i1)
-      if (v > out) out = v
+    if (step > 1 && (z1 - z0) % step !== 0) {
+      const base = z1 * planeSize
+      for (let i = 0; i < planeSize; i++) {
+        const v = data[base + i]
+        if (v > out[i]) out[i] = v
+      }
     }
-    return Number.isFinite(out) ? out : 0
+    return
   }
-  if (mode === 'minip') {
-    let out = Infinity
-    for (let i = i0; i <= i1; i += step) {
-      const v = read(i)
-      if (v < out) out = v
+  if (projection === 'minip') {
+    out.fill(Infinity)
+    for (let z = z0; z <= z1; z += step) {
+      const base = z * planeSize
+      for (let i = 0; i < planeSize; i++) {
+        const v = data[base + i]
+        if (v < out[i]) out[i] = v
+      }
     }
-    if (step > 1 && (i1 - i0) % step !== 0) {
-      const v = read(i1)
-      if (v < out) out = v
+    if (step > 1 && (z1 - z0) % step !== 0) {
+      const base = z1 * planeSize
+      for (let i = 0; i < planeSize; i++) {
+        const v = data[base + i]
+        if (v < out[i]) out[i] = v
+      }
     }
-    return Number.isFinite(out) ? out : 0
+    return
   }
-  let sum = 0
+  // AVG
+  out.fill(0)
   let n = 0
-  for (let i = i0; i <= i1; i += step) {
-    sum += read(i)
+  for (let z = z0; z <= z1; z += step) {
+    const base = z * planeSize
+    for (let i = 0; i < planeSize; i++) out[i] += data[base + i]
     n += 1
   }
-  if (step > 1 && (i1 - i0) % step !== 0) {
-    sum += read(i1)
+  if (step > 1 && (z1 - z0) % step !== 0) {
+    const base = z1 * planeSize
+    for (let i = 0; i < planeSize; i++) out[i] += data[base + i]
     n += 1
   }
-  return n ? sum / n : 0
+  if (n > 1) {
+    const inv = 1 / n
+    for (let i = 0; i < planeSize; i++) out[i] *= inv
+  }
 }
 
 export interface ExtractPlaneOpts {
@@ -303,6 +324,9 @@ export function extractPlane(
   const useSlab = projection !== 'thin' && slabHalf > 0
   const step = useSlab ? slabStep(slabHalf) : 1
   const planeSize = vol.rows * vol.cols
+  const data = vol.data
+  const cols = vol.cols
+  const depth = vol.depth
 
   let outRows: number
   let outCols: number
@@ -310,56 +334,76 @@ export function extractPlane(
   let pixels: Float32Array
 
   if (plane === 'axial') {
-    const zCenter = Math.max(0, Math.min(vol.depth - 1, index))
+    const zCenter = Math.max(0, Math.min(depth - 1, index))
     outRows = vol.rows
-    outCols = vol.cols
+    outCols = cols
     spacing = [vol.spacing[0], vol.spacing[1]]
     pixels = new Float32Array(outRows * outCols)
     if (!useSlab) {
       const base = zCenter * planeSize
-      pixels.set(vol.data.subarray(base, base + outRows * outCols))
+      pixels.set(data.subarray(base, base + planeSize))
     } else {
       const z0 = Math.max(0, zCenter - slabHalf)
-      const z1 = Math.min(vol.depth - 1, zCenter + slabHalf)
-      for (let y = 0; y < outRows; y++) {
-        const rowOff = y * outCols
-        for (let x = 0; x < outCols; x++) {
-          pixels[rowOff + x] = projectAxis(
-            projection,
-            (z) => vol.data[z * planeSize + rowOff + x],
-            z0,
-            z1,
-            step,
-          )
-        }
-      }
+      const z1 = Math.min(depth - 1, zCenter + slabHalf)
+      projectAxialSlab(vol, projection, z0, z1, step, pixels)
     }
   } else if (plane === 'sagittal') {
     // X fixed; Y vertical; Z along columns — resample to square pixels
-    const xCenter = Math.max(0, Math.min(vol.cols - 1, index))
+    const xCenter = Math.max(0, Math.min(cols - 1, index))
     const pix = vol.spacing[0] || 1
     outRows = vol.rows
-    outCols = Math.max(1, Math.round((vol.depth * vol.spacing[2]) / pix))
+    outCols = Math.max(1, Math.round((depth * vol.spacing[2]) / pix))
     spacing = [pix, pix]
     pixels = new Float32Array(outRows * outCols)
     const x0 = useSlab ? Math.max(0, xCenter - slabHalf) : xCenter
-    const x1 = useSlab ? Math.min(vol.cols - 1, xCenter + slabHalf) : xCenter
+    const x1 = useSlab ? Math.min(cols - 1, xCenter + slabHalf) : xCenter
+    const isMip = projection === 'mip'
+    const isMinip = projection === 'minip'
     for (let y = 0; y < outRows; y++) {
       const rowOff = y * outCols
+      const yCols = y * cols
       for (let c = 0; c < outCols; c++) {
-        const z = outCols <= 1 ? 0 : (c / (outCols - 1)) * (vol.depth - 1)
+        const z = outCols <= 1 ? 0 : (c / (outCols - 1)) * (depth - 1)
         if (!useSlab) {
           pixels[rowOff + c] = sample(vol, xCenter, y, z)
+          continue
+        }
+        const zi = Math.max(0, Math.min(depth - 1, Math.round(z)))
+        const sliceBase = zi * planeSize + yCols
+        if (isMip) {
+          let out = -Infinity
+          for (let x = x0; x <= x1; x += step) {
+            const v = data[sliceBase + x]
+            if (v > out) out = v
+          }
+          if (step > 1 && (x1 - x0) % step !== 0) {
+            const v = data[sliceBase + x1]
+            if (v > out) out = v
+          }
+          pixels[rowOff + c] = Number.isFinite(out) ? out : 0
+        } else if (isMinip) {
+          let out = Infinity
+          for (let x = x0; x <= x1; x += step) {
+            const v = data[sliceBase + x]
+            if (v < out) out = v
+          }
+          if (step > 1 && (x1 - x0) % step !== 0) {
+            const v = data[sliceBase + x1]
+            if (v < out) out = v
+          }
+          pixels[rowOff + c] = Number.isFinite(out) ? out : 0
         } else {
-          // NN along slab keeps MIP/MinIP/AVG responsive while scrolling
-          const zi = Math.max(0, Math.min(vol.depth - 1, Math.round(z)))
-          pixels[rowOff + c] = projectAxis(
-            projection,
-            (x) => vol.data[zi * planeSize + y * vol.cols + x],
-            x0,
-            x1,
-            step,
-          )
+          let sum = 0
+          let n = 0
+          for (let x = x0; x <= x1; x += step) {
+            sum += data[sliceBase + x]
+            n += 1
+          }
+          if (step > 1 && (x1 - x0) % step !== 0) {
+            sum += data[sliceBase + x1]
+            n += 1
+          }
+          pixels[rowOff + c] = n ? sum / n : 0
         }
       }
     }
@@ -367,27 +411,58 @@ export function extractPlane(
     // Coronal: Y fixed; X horizontal; Z vertical (superior up)
     const yCenter = Math.max(0, Math.min(vol.rows - 1, index))
     const pix = vol.spacing[1] || 1
-    outRows = Math.max(1, Math.round((vol.depth * vol.spacing[2]) / pix))
-    outCols = vol.cols
+    outRows = Math.max(1, Math.round((depth * vol.spacing[2]) / pix))
+    outCols = cols
     spacing = [pix, pix]
     pixels = new Float32Array(outRows * outCols)
     const y0 = useSlab ? Math.max(0, yCenter - slabHalf) : yCenter
     const y1 = useSlab ? Math.min(vol.rows - 1, yCenter + slabHalf) : yCenter
+    const isMip = projection === 'mip'
+    const isMinip = projection === 'minip'
     for (let r = 0; r < outRows; r++) {
-      const z = outRows <= 1 ? 0 : (1 - r / (outRows - 1)) * (vol.depth - 1)
-      const zi = Math.max(0, Math.min(vol.depth - 1, Math.round(z)))
+      const z = outRows <= 1 ? 0 : (1 - r / (outRows - 1)) * (depth - 1)
+      const zi = Math.max(0, Math.min(depth - 1, Math.round(z)))
+      const sliceBase = zi * planeSize
       const rowOff = r * outCols
       for (let x = 0; x < outCols; x++) {
         if (!useSlab) {
           pixels[rowOff + x] = sample(vol, x, yCenter, z)
+          continue
+        }
+        if (isMip) {
+          let out = -Infinity
+          for (let y = y0; y <= y1; y += step) {
+            const v = data[sliceBase + y * cols + x]
+            if (v > out) out = v
+          }
+          if (step > 1 && (y1 - y0) % step !== 0) {
+            const v = data[sliceBase + y1 * cols + x]
+            if (v > out) out = v
+          }
+          pixels[rowOff + x] = Number.isFinite(out) ? out : 0
+        } else if (isMinip) {
+          let out = Infinity
+          for (let y = y0; y <= y1; y += step) {
+            const v = data[sliceBase + y * cols + x]
+            if (v < out) out = v
+          }
+          if (step > 1 && (y1 - y0) % step !== 0) {
+            const v = data[sliceBase + y1 * cols + x]
+            if (v < out) out = v
+          }
+          pixels[rowOff + x] = Number.isFinite(out) ? out : 0
         } else {
-          pixels[rowOff + x] = projectAxis(
-            projection,
-            (y) => vol.data[zi * planeSize + y * vol.cols + x],
-            y0,
-            y1,
-            step,
-          )
+          let sum = 0
+          let n = 0
+          for (let y = y0; y <= y1; y += step) {
+            sum += data[sliceBase + y * cols + x]
+            n += 1
+          }
+          if (step > 1 && (y1 - y0) % step !== 0) {
+            sum += data[sliceBase + y1 * cols + x]
+            n += 1
+          }
+          pixels[rowOff + x] = n ? sum / n : 0
         }
       }
     }
