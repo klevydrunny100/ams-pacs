@@ -1,0 +1,39 @@
+A app AMS diz "Orthanc inacessivel" — NORMAL
+============================================
+A app instalada/GitHub NAO consegue falar com o Orthanc no PC
+(o browser bloqueia). Por isso pedimos /ams/ no mesmo servidor.
+
+
+FORMA MAIS FACIL (3 passos)
+===========================
+
+A) Garante o viewer no disco
+   Extrai AMS-VIEWER.zip para:
+   C:\Users\LENOVO\orthanc\AMS-VIEWER\index.html
+   (tem de existir este ficheiro)
+
+B) Acha a pasta do Orthanc.exe SEM .bat
+   1. Orthanc tem de estar A CORRER
+   2. Ctrl+Shift+Esc  (Gestor de tarefas)
+   3. Separador "Detalhes" ou "Processos"
+   4. Procura Orthanc.exe
+   5. Botao direito -> "Abrir localizacao do ficheiro"
+   6. Ficas na pasta do Orthanc.exe
+
+C) Copia para ESSA pasta o ficheiro:
+   serve-folders.json
+   (esta dentro de ams-config no ZIP LIGA-AMS-AGORA)
+
+D) Fecha o Orthanc e abre outra vez.
+
+E) No Edge testa:
+   http://127.0.0.1:8042/ams/index.html
+   -> tem de abrir o AMS
+
+
+TESTE RAPIDO (diz-me o resultado)
+---------------------------------
+1) http://127.0.0.1:8042/app/explorer.html
+2) http://127.0.0.1:8042/dicom-web/studies
+3) http://127.0.0.1:8042/plugins
+4) http://127.0.0.1:8042/ams/index.html

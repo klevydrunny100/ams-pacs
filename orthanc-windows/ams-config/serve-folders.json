@@ -1,4 +1,11 @@
 {
+  "RemoteAccessAllowed": true,
+  "AuthenticationEnabled": false,
+  "HttpHeaders": {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Headers": "Accept, Content-Type, Authorization, Prefer",
+    "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS"
+  },
   "ServeFolders": {
     "/ams": "C:/Users/LENOVO/orthanc/AMS-VIEWER"
   }
