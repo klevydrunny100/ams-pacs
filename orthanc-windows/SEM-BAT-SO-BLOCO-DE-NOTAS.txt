@@ -1,0 +1,60 @@
+ESQUECE OS .BAT — SO BLOCO DE NOTAS
+====================================
+
+PASSO 1 — Criar a pasta do viewer
+---------------------------------
+1) Abre o Explorador de Ficheiros
+2) Vai a:  C:\Users\LENOVO\orthanc\
+3) Se nao existir pasta AMS-VIEWER, cria-a
+4) Abre o ZIP LIGA-AMS-AGORA.zip
+5) Copia TUDO o que esta dentro de AMS-VIEWER
+   para: C:\Users\LENOVO\orthanc\AMS-VIEWER\
+6) Confirma que existe este ficheiro:
+   C:\Users\LENOVO\orthanc\AMS-VIEWER\index.html
+
+
+PASSO 2 — Criar o ficheiro de config
+------------------------------------
+1) Abre o Bloco de Notas (Notepad)
+2) Copia e cola EXACTAMENTE isto:
+
+{
+  "ServeFolders": {
+    "/ams": "C:/Users/LENOVO/orthanc/AMS-VIEWER"
+  }
+}
+
+3) Ficheiro -> Guardar como...
+4) Em "Tipo": escolhe "Todos os ficheiros (*.*)"
+5) Nome do ficheiro:  serve-folders.json
+6) Guarda em:
+   C:\Users\LENOVO\orthanc\
+
+   (se souberes a pasta real da config do Orthanc, guarda LA;
+    se nao souberes, guarda em C:\Users\LENOVO\orthanc\ )
+
+
+PASSO 3 — Achar onde o Orthanc arranca
+--------------------------------------
+1) No Ambiente de Trabalho / menu Iniciar,
+   encontra o atalho do Orthanc
+2) Botao direito no atalho -> Propriedades
+3) Olha para a caixa "Destino" / "Target"
+4) Copia TODO o texto dessa caixa e manda-me
+
+
+PASSO 4 — Reiniciar
+-------------------
+Fecha o Orthanc completamente e abre outra vez.
+
+
+PASSO 5 — Testar
+----------------
+No Edge cola:
+
+http://127.0.0.1:8042/ams/index.html
+
+
+Se der 404, manda-me:
+- o texto do Destino do atalho (passo 3)
+- e se o ficheiro index.html existe em AMS-VIEWER
