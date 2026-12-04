@@ -1,0 +1,43 @@
+ERRO /ams/ 404 — COMO CORRIGIR (LENOVO)
+=====================================
+
+O Explorer funciona em /app/
+O Viewer AMS precisa de /ams/
+
+1) Confirma que existe:
+   C:\Users\LENOVO\orthanc\AMS-VIEWER\index.html
+
+2) Na pasta de CONFIG do Orthanc (onde o Orthanc lê a configuração
+   quando ARRANCA — NÃO a pasta OrthancServer do código-fonte),
+   cria ou edita o ficheiro:
+
+   serve-folders.json
+
+   Com este conteúdo exactamente:
+
+{
+  "ServeFolders": {
+    "/ams": "C:/Users/LENOVO/orthanc/AMS-VIEWER"
+  }
+}
+
+   Se JÁ existir ServeFolders com "/app", fica assim (exemplo):
+
+{
+  "ServeFolders": {
+    "/app": "C:/Users/LENOVO/orthanc/CAMINHO-DO-TEU-EXPLORER",
+    "/ams": "C:/Users/LENOVO/orthanc/AMS-VIEWER"
+  }
+}
+
+3) Confirma que o plugin ServeFolders está activo
+   (ServeFolders.dll / libServeFolders na pasta Plugins).
+
+4) Reinicia o Orthanc.
+
+5) Testa no browser:
+   http://127.0.0.1:8042/ams/index.html
+
+   Tem de abrir o AMS (não JSON 404).
+
+6) Depois: Explorer → Abrir no AMS PACS
