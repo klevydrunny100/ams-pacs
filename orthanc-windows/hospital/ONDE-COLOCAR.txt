@@ -1,59 +1,25 @@
-ONDE COLOCAR CADA FICHEIRO
-==========================
+PASTA DO TEU ORTHANC
+====================
 
-Se o duplo-clique nao fizer nada, cria as pastas a mao.
-Nao precisas do .bat.
+Tudo fica dentro de:
 
-1) Abre o Explorador de ficheiros.
-2) Este PC, Disco Local (C:).
-3) Botao direito na area vazia, Novo, Pasta.
-4) O nome e AMS-PACS.
-   Se o Windows pedir administrador, clica em Continuar.
-5) Abre AMS-PACS e cria mais tres pastas, com estes nomes:
-   db
-   Plugins
-   AMS-VIEWER
+C:\Users\LENOVO\orthanc
 
-Ficas com:
-   C:\AMS-PACS\db
-   C:\AMS-PACS\Plugins
-   C:\AMS-PACS\AMS-VIEWER
+Depois de extrair o ZIP nessa pasta, ficas com:
 
-6) Instala o Orthanc para Windows, se ainda nao estiver.
-7) Copia estes tres ficheiros para
-   C:\Program Files\Orthanc Server\Configuration\
-   e substitui os que tiverem o mesmo nome:
+C:\Users\LENOVO\orthanc\db
+C:\Users\LENOVO\orthanc\Plugins
+C:\Users\LENOVO\orthanc\AMS-VIEWER
+C:\Users\LENOVO\orthanc\Configuration\orthanc.json
+C:\Users\LENOVO\orthanc\Configuration\dicomweb.json
+C:\Users\LENOVO\orthanc\Configuration\serve-folders.json
 
-   orthanc.json
-   dicomweb.json
-   serve-folders.json
+Arranca o Orthanc com essa Configuration.
+No browser: http://127.0.0.1:8042/ams/index.html
 
-8) Extrai o visualizador para que exista:
-   C:\AMS-PACS\AMS-VIEWER\index.html
+Nas maquinas de exame o destino e:
+AE Title AMSORTHANC
+Porta 4242
+IP deste PC na rede
 
-   https://github.com/klevydrunny100/ams-pacs/raw/cursor/orthanc-viewer-f812/orthanc-windows/AMS-VIEWER.zip
-
-9) Tecla Windows, escreve services.msc, Enter.
-   Orthanc, botao direito, Reiniciar.
-
-10) Abre no browser:
-    http://127.0.0.1:8042/ams/index.html
-
-ATALHO
-------
-Duplo-clique em CRIAR-PASTAS.vbs.
-Quando o Windows perguntar se pode fazer alteracoes, clica em Sim.
-No fim aparece uma caixa a dizer que as pastas foram criadas.
-
-Se aparecer "Open File - Security Warning", clica em Executar.
-Se o Windows bloquear, botao direito no ficheiro, Propriedades,
-marca Desbloquear, OK, e volta a abrir.
-
-IPS
----
-No orthanc.json que ficou em Configuration, troca so o "Host"
-de cada maquina pelo IP real.
-O destino nas maquinas de exame e:
-  AE Title AMSORTHANC
-  Porta 4242
-  IP deste PC na rede do hospital
+No orthanc.json, troca so o Host de cada maquina pelo IP real.

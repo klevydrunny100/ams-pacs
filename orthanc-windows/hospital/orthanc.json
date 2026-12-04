@@ -1,7 +1,7 @@
 {
   "Name": "AMS-PACS-Hospital",
-  "StorageDirectory": "C:/AMS-PACS/db",
-  "IndexDirectory": "C:/AMS-PACS/db",
+  "StorageDirectory": "C:/Users/LENOVO/orthanc/db",
+  "IndexDirectory": "C:/Users/LENOVO/orthanc/db",
   "RemoteAccessAllowed": true,
   "AuthenticationEnabled": false,
   "HttpPort": 8042,
@@ -16,7 +16,6 @@
   "DicomScpTimeout": 180,
 
   // Ligações das máquinas. Em cada uma, troca só o "Host" pelo IP real.
-  // AET = nome DICOM da máquina. Port = porta DICOM da máquina.
   "DicomModalities": {
     "Tomografo": {
       "AET": "CT01",
@@ -46,8 +45,7 @@
   },
 
   "Plugins": [
-    "C:/Program Files/Orthanc Server/Plugins",
-    "C:/AMS-PACS/Plugins"
+    "C:/Users/LENOVO/orthanc/Plugins"
   ],
   "HttpHeaders": {
     "Access-Control-Allow-Origin": "*",
