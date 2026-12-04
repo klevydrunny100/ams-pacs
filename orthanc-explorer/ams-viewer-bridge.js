@@ -1,8 +1,5 @@
 /**
  * AMS PACS — Orthanc Explorer → visualizador AMS
- *
- * Orthanc compilado: UI em /app está no .exe.
- * O viewer fica em /ams/ via ServeFolders → AMS-VIEWER no disco.
  */
 (function () {
   'use strict';
@@ -49,38 +46,12 @@
     return url.toString();
   }
 
-  function buildProtocolUrl(studyUid, seriesUid) {
-    var q = new URLSearchParams();
-    q.set('orthancStudy', studyUid);
-    if (seriesUid) q.set('orthancSeries', seriesUid);
-    q.set('dicomweb', getDicomwebBase());
-    return 'web+amspac://open/?' + q.toString();
-  }
-
   function openInAms(studyUid, seriesUid) {
     var httpUrl = buildViewerUrl(studyUid, seriesUid);
-    var protoUrl = buildProtocolUrl(studyUid, seriesUid);
-    try {
-      var iframe = document.createElement('iframe');
-      iframe.style.display = 'none';
-      iframe.src = protoUrl;
-      document.body.appendChild(iframe);
-      setTimeout(function () {
-        try { iframe.remove(); } catch (e) {}
-      }, 1500);
-    } catch (e) {}
-    setTimeout(function () {
-      var w = window.open(httpUrl, 'ams-pacs-app');
-      if (!w) {
-        var a = document.createElement('a');
-        a.href = httpUrl;
-        a.target = 'ams-pacs-app';
-        a.rel = 'noopener';
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-      }
-    }, 250);
+    var w = window.open(httpUrl, 'ams-pacs-app');
+    if (!w) {
+      window.location.href = httpUrl;
+    }
   }
 
   function ensureButton(listId, buttonId, beforeSelector) {
@@ -139,5 +110,5 @@
     });
   });
 
-  console.log('[AMS PACS] Bridge: /ams/index.html (ServeFolders)');
+  console.log('[AMS PACS] Bridge: /ams/index.html');
 })();
