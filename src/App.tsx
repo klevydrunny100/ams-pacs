@@ -697,12 +697,21 @@ export default function App() {
     )
   }
 
-  /** Deep-link from Orthanc Explorer: ?orthancStudy=&orthancSeries=&dicomweb= */
+  /** Deep-link from Orthanc Explorer: ?orthancStudy=&orthancSeries=&dicomweb= (or web+amspac) */
   useEffect(() => {
     if (orthancDeepLinkDone.current) return
     let params: URLSearchParams
     try {
       params = new URLSearchParams(window.location.search)
+      // Protocol handler: ./index.html?ams=web+amspac://open/?orthancStudy=...
+      const amsRaw = params.get('ams')
+      if (amsRaw) {
+        const q = amsRaw.includes('?') ? amsRaw.slice(amsRaw.indexOf('?') + 1) : amsRaw
+        const fromProto = new URLSearchParams(q)
+        fromProto.forEach((v, k) => {
+          if (!params.has(k)) params.set(k, v)
+        })
+      }
     } catch {
       return
     }
@@ -744,6 +753,8 @@ export default function App() {
           url.searchParams.delete('orthancStudy')
           url.searchParams.delete('orthancSeries')
           url.searchParams.delete('dicomweb')
+          url.searchParams.delete('ams')
+          url.searchParams.delete('amsApp')
           window.history.replaceState({}, '', url.toString())
         } catch {
           /* ignore */

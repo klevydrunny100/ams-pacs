@@ -1,11 +1,11 @@
 /**
- * AMS PACS — ligação Orthanc Explorer → visualizador AMS
+ * AMS PACS — Orthanc Explorer → visualizador AMS (preferir app instalada)
  */
 (function () {
   'use strict';
 
-  var DEFAULT_VIEWER =
-    'http://127.0.0.1:8042/ams/';
+  // Mesma origem do Orthanc = a app instalada a partir de /ams/ captura o link
+  var DEFAULT_VIEWER = '/ams/index.html';
 
   function getViewerBase() {
     try {
@@ -43,19 +43,52 @@
     url.searchParams.set('orthancStudy', studyUid);
     if (seriesUid) url.searchParams.set('orthancSeries', seriesUid);
     url.searchParams.set('dicomweb', getDicomwebBase());
+    // hint for installed PWA / Edge link capturing
+    url.searchParams.set('amsApp', '1');
     return url.toString();
   }
 
-  function openBlankTab() {
-    var w = window.open('about:blank', '_blank');
-    if (!w) {
-      alert('Permite pop-ups para o Orthanc e tenta outra vez.');
-      return null;
-    }
+  function buildProtocolUrl(studyUid, seriesUid) {
+    var q = new URLSearchParams();
+    q.set('orthancStudy', studyUid);
+    if (seriesUid) q.set('orthancSeries', seriesUid);
+    q.set('dicomweb', getDicomwebBase());
+    return 'web+amspac://open/?' + q.toString();
+  }
+
+  /** Abre a app instalada (protocolo) e, se falhar, o /ams/ no mesmo perfil Edge. */
+  function openInAms(studyUid, seriesUid) {
+    var httpUrl = buildViewerUrl(studyUid, seriesUid);
+    var protoUrl = buildProtocolUrl(studyUid, seriesUid);
+
+    // 1) Protocolo custom → Edge/Chrome devem lançar a PWA AMS se estiver instalada
     try {
-      w.document.write('<p style="font-family:sans-serif;padding:1rem">A abrir AMS PACS…</p>');
+      var iframe = document.createElement('iframe');
+      iframe.style.display = 'none';
+      iframe.src = protoUrl;
+      document.body.appendChild(iframe);
+      setTimeout(function () {
+        try {
+          iframe.remove();
+        } catch (e) {}
+      }, 1500);
     } catch (e) {}
-    return w;
+
+    // 2) Fallback HTTP directo (sem about:blank) — permite "abrir na app"
+    setTimeout(function () {
+      // janela com nome fixo: reutiliza a app/janela AMS se o browser permitir
+      var w = window.open(httpUrl, 'ams-pacs-app');
+      if (!w) {
+        // último recurso: navegação via <a>
+        var a = document.createElement('a');
+        a.href = httpUrl;
+        a.target = 'ams-pacs-app';
+        a.rel = 'noopener';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      }
+    }, 250);
   }
 
   function ensureButton(listId, buttonId, beforeSelector) {
@@ -65,12 +98,14 @@
     var $li = $(
       '<li data-icon="arrow-r" data-theme="b">' +
         '<a href="#" id="' + buttonId + '">Abrir no AMS PACS</a>' +
-      '</li>'
+      '</li>',
     );
     var $before = beforeSelector ? $list.find(beforeSelector).closest('li') : $();
     if ($before.length) $li.insertBefore($before);
     else $list.append($li);
-    try { $list.listview('refresh'); } catch (e) {}
+    try {
+      $list.listview('refresh');
+    } catch (e) {}
   }
 
   function injectButtons() {
@@ -90,8 +125,6 @@
       alert('Abre um estudo e tenta outra vez.');
       return;
     }
-    var tab = openBlankTab();
-    if (!tab) return;
     GetResource('/studies/' + studyId + '?full', function (study) {
       var studyUid = tagValue(study.MainDicomTags, STUDY_INSTANCE_UID);
       GetResource('/studies/' + studyId + '/series?full', function (seriesList) {
@@ -100,11 +133,10 @@
           seriesUid = tagValue(seriesList[0].MainDicomTags, SERIES_INSTANCE_UID);
         }
         if (!studyUid) {
-          tab.close();
           alert('Study UID em falta.');
           return;
         }
-        tab.location = buildViewerUrl(studyUid, seriesUid);
+        openInAms(studyUid, seriesUid);
       });
     });
   });
@@ -116,21 +148,18 @@
       alert('Abre uma série e tenta outra vez.');
       return;
     }
-    var tab = openBlankTab();
-    if (!tab) return;
     GetResource('/series/' + seriesId + '?full', function (series) {
       GetResource('/studies/' + series.ParentStudy + '?full', function (study) {
         var studyUid = tagValue(study.MainDicomTags, STUDY_INSTANCE_UID);
         var seriesUid = tagValue(series.MainDicomTags, SERIES_INSTANCE_UID);
         if (!studyUid) {
-          tab.close();
           alert('Study UID em falta.');
           return;
         }
-        tab.location = buildViewerUrl(studyUid, seriesUid);
+        openInAms(studyUid, seriesUid);
       });
     });
   });
 
-  console.log('[AMS PACS] Orthanc bridge pronto');
+  console.log('[AMS PACS] Orthanc bridge pronto (abre app se instalada a partir de /ams/)');
 })();

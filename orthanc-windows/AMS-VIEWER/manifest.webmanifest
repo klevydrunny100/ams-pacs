@@ -11,6 +11,17 @@
   "theme_color": "#0b1f30",
   "lang": "pt",
   "categories": ["medical", "productivity"],
+  "launch_handler": {
+    "client_mode": "navigate-existing"
+  },
+  "handle_links": "preferred",
+  "protocol_handlers": [
+    {
+      "protocol": "web+amspac",
+      "url": "./index.html?ams=%s"
+    }
+  ],
+
   "icons": [
     {
       "src": "icon-192.png",
