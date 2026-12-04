@@ -300,10 +300,14 @@ export async function resolveOrthancLink(opts: {
     }
   }
   const study = await get(`/studies/${opts.orthancId}`)
-  const list = (await (await fetch(`${origin}/studies/${opts.orthancId}/series`)).json()) as string[]
+  const list = (await (await fetch(`${origin}/studies/${opts.orthancId}/series`)).json()) as Array<
+    string | { ID?: string }
+  >
+  const first = list?.[0]
+  const seriesId = typeof first === 'string' ? first : first?.ID
   let seriesUid = ''
-  if (list?.[0]) {
-    const series = await get(`/series/${list[0]}`)
+  if (seriesId) {
+    const series = await get(`/series/${seriesId}`)
     seriesUid = series.MainDicomTags?.SeriesInstanceUID || ''
   }
   return {
