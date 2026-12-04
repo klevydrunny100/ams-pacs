@@ -14,7 +14,41 @@
   "DicomAlwaysAllowStore": true,
   "DicomAlwaysAllowGet": true,
   "DicomScpTimeout": 180,
-  "Plugins": [ "C:/AMS-PACS/Plugins" ],
+
+  // Ligações das máquinas. Em cada uma, troca só o "Host" pelo IP real.
+  // AET = nome DICOM da máquina. Port = porta DICOM da máquina.
+  "DicomModalities": {
+    "Tomografo": {
+      "AET": "CT01",
+      "Host": "192.168.1.50",
+      "Port": 4242
+    },
+    "Ressonancia": {
+      "AET": "MR01",
+      "Host": "192.168.1.51",
+      "Port": 4242
+    },
+    "Ecografo": {
+      "AET": "US01",
+      "Host": "192.168.1.52",
+      "Port": 4242
+    },
+    "RaioX": {
+      "AET": "DX01",
+      "Host": "192.168.1.53",
+      "Port": 104
+    },
+    "Radiografia": {
+      "AET": "CR01",
+      "Host": "192.168.1.54",
+      "Port": 104
+    }
+  },
+
+  "Plugins": [
+    "C:/Program Files/Orthanc Server/Plugins",
+    "C:/AMS-PACS/Plugins"
+  ],
   "HttpHeaders": {
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
