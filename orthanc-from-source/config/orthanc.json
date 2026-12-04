@@ -7,6 +7,11 @@
   "HttpPort": 8042,
   "DicomAet": "AMSORTHANC",
   "DicomPort": 4242,
+  "DicomCheckCalledAet": true,
+  "DicomCheckModalityHost": false,
+  "DicomAlwaysAllowEcho": true,
+  "DicomAlwaysAllowFind": true,
   "DicomAlwaysAllowStore": true,
+  "DicomAlwaysAllowGet": true,
   "Plugins": ["/agent/ams-orthanc-from-source/plugins"]
 }

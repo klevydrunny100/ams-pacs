@@ -1,0 +1,37 @@
+AMS PACS NO HOSPITAL
+====================
+
+O Orthanc fica num PC servidor, na mesma rede que o tomógrafo,
+a ressonância, o ecógrafo e o raio-X.
+
+1) Instalar o Orthanc nesse servidor (Windows), com os plugins
+   DicomWeb e ServeFolders na pasta C:\AMS-PACS\Plugins
+
+2) Copiar estes JSON para a pasta de configuração do Orthanc:
+   orthanc.json
+   dicomweb.json
+   serve-folders.json
+
+3) Copiar o visualizador para:
+   C:\AMS-PACS\AMS-VIEWER\index.html
+
+4) Abrir a porta 4242 (DICOM) e 8042 (web) na firewall do Windows,
+   só para a rede do hospital.
+
+5) Reiniciar o Orthanc.
+
+6) No browser do hospital abrir:
+   http://IP-DO-SERVIDOR:8042/ams/index.html
+   Depois: Abrir do Orthanc…
+
+7) Em cada máquina de exame, criar um destino DICOM com os 3 dados
+   que o ecrã "Abrir do Orthanc" mostra:
+   - AE Title: AMSORTHANC
+   - Porta: 4242
+   - IP: o IP do servidor (não 127.0.0.1)
+
+8) No fim do exame, Enviar para AMSORTHANC.
+   O estudo aparece em Abrir do Orthanc. Abrir a série no viewer.
+
+Nota: 127.0.0.1 só funciona no próprio servidor.
+As máquinas usam o IP da rede, por exemplo 192.168.1.20.

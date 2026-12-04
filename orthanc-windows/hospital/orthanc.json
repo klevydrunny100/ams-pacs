@@ -1,0 +1,23 @@
+{
+  "Name": "AMS-PACS-Hospital",
+  "StorageDirectory": "C:/AMS-PACS/db",
+  "IndexDirectory": "C:/AMS-PACS/db",
+  "RemoteAccessAllowed": true,
+  "AuthenticationEnabled": false,
+  "HttpPort": 8042,
+  "DicomAet": "AMSORTHANC",
+  "DicomPort": 4242,
+  "DicomCheckCalledAet": true,
+  "DicomCheckModalityHost": false,
+  "DicomAlwaysAllowEcho": true,
+  "DicomAlwaysAllowFind": true,
+  "DicomAlwaysAllowStore": true,
+  "DicomAlwaysAllowGet": true,
+  "DicomScpTimeout": 180,
+  "Plugins": [ "C:/AMS-PACS/Plugins" ],
+  "HttpHeaders": {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
+    "Access-Control-Allow-Headers": "Accept, Content-Type, Authorization, Prefer"
+  }
+}

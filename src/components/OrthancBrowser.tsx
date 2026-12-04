@@ -3,11 +3,13 @@ import {
   DICOMWEB_PRESETS,
   fetchSeriesDicoms,
   getDicomwebBase,
+  getOrthancNodeInfo,
   listSeries,
   probeOrthanc,
   searchStudies,
   setDicomwebBase,
   stowInstances,
+  type OrthancNodeInfo,
   type OrthancSeriesHit,
   type OrthancStudyHit,
 } from '../lib/orthanc'
@@ -38,6 +40,15 @@ interface Props {
     uploading?: string
     connect?: string
     presets?: string
+    machines?: string
+    ae?: string
+    dicomPort?: string
+    serverIp?: string
+    localWarn?: string
+    studyDate?: string
+    modality?: string
+    accession?: string
+    anyModality?: string
   }
   lang?: string
 }
@@ -48,6 +59,10 @@ export function OrthancBrowser({ open, onClose, onLoadSeries, labels, lang = 'pt
   const [probeOk, setProbeOk] = useState<boolean | null>(null)
   const [name, setName] = useState('')
   const [pid, setPid] = useState('')
+  const [studyDate, setStudyDate] = useState('')
+  const [modality, setModality] = useState('')
+  const [accession, setAccession] = useState('')
+  const [node, setNode] = useState<OrthancNodeInfo | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [studies, setStudies] = useState<OrthancStudyHit[]>([])
@@ -77,10 +92,8 @@ export function OrthancBrowser({ open, onClose, onLoadSeries, labels, lang = 'pt
         return false
       }
       if (autoSearch) {
-        const hits = await searchStudies({
-          patientName: name || undefined,
-          patientId: pid || undefined,
-        })
+        void getOrthancNodeInfo(clean).then(setNode)
+        const hits = await searchStudies(queryFromFields())
         setStudies(hits)
         setExpanded(null)
         if (!hits.length) setError(labels.empty)
@@ -126,16 +139,22 @@ export function OrthancBrowser({ open, onClose, onLoadSeries, labels, lang = 'pt
 
   if (!open) return null
 
+  const queryFromFields = () => ({
+    patientName: name || undefined,
+    patientId: pid || undefined,
+    studyDate: studyDate ? studyDate.replaceAll('-', '') : undefined,
+    modality: modality || undefined,
+    accessionNumber: accession || undefined,
+  })
+
   const runSearch = async (silentEmpty = false) => {
     setBusy(true)
     setError('')
     setProgress('')
     try {
       setDicomwebBase(base)
-      const hits = await searchStudies({
-        patientName: name || undefined,
-        patientId: pid || undefined,
-      })
+      void getOrthancNodeInfo(base).then(setNode)
+      const hits = await searchStudies(queryFromFields())
       setStudies(hits)
       setExpanded(null)
       if (!hits.length && !silentEmpty) setError(labels.empty)
@@ -254,6 +273,25 @@ export function OrthancBrowser({ open, onClose, onLoadSeries, labels, lang = 'pt
         </div>
         <p className="orthanc-hint">{labels.hint}</p>
 
+        <section className="orthanc-node" aria-label={labels.machines || 'DICOM'}>
+          <strong>{labels.machines}</strong>
+          <div className="orthanc-node-grid">
+            <div>
+              <span>{labels.ae || 'AE Title'}</span>
+              <b>{node?.aet || 'AMSORTHANC'}</b>
+            </div>
+            <div>
+              <span>{labels.dicomPort || 'DICOM'}</span>
+              <b>{node?.dicomPort || 4242}</b>
+            </div>
+            <div>
+              <span>{labels.serverIp || 'IP'}</span>
+              <b>{node?.hostForMachines || '—'}</b>
+            </div>
+          </div>
+          {node?.localhostOnly ? <p className="orthanc-hint">{labels.localWarn}</p> : null}
+        </section>
+
         <div className="orthanc-presets" aria-label={labels.presets || 'Presets'}>
           {DICOMWEB_PRESETS.map((p) => (
             <button
@@ -328,6 +366,25 @@ export function OrthancBrowser({ open, onClose, onLoadSeries, labels, lang = 'pt
           <label>
             <span>{labels.patientId}</span>
             <input value={pid} onChange={(e) => setPid(e.target.value)} />
+          </label>
+          <label>
+            <span>{labels.studyDate || 'Data'}</span>
+            <input type="date" value={studyDate} onChange={(e) => setStudyDate(e.target.value)} />
+          </label>
+          <label>
+            <span>{labels.modality || 'Modalidade'}</span>
+            <select value={modality} onChange={(e) => setModality(e.target.value)}>
+              <option value="">{labels.anyModality || 'Todas'}</option>
+              {['CT', 'MR', 'CR', 'DX', 'US', 'XA', 'MG', 'PT', 'NM', 'RF', 'OT'].map((m) => (
+                <option key={m} value={m}>
+                  {m}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <span>{labels.accession || 'Accession'}</span>
+            <input value={accession} onChange={(e) => setAccession(e.target.value)} />
           </label>
           <button type="button" className="primary" disabled={busy} onClick={() => void runSearch()}>
             {labels.search}

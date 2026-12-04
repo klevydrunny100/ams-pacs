@@ -2656,6 +2656,42 @@ html.is-standalone .mobile-nav-extras .ui-zoom {
 .orthanc-search button.primary {
   background: rgba(0, 196, 187, 0.22);
 }
+.orthanc-node {
+  display: grid;
+  gap: 0.45rem;
+  padding: 0.65rem 0.75rem;
+  border-radius: 10px;
+  border: 1px solid rgba(0, 196, 187, 0.35);
+  background: rgba(0, 165, 158, 0.08);
+}
+.orthanc-node strong {
+  font-size: 0.84rem;
+}
+.orthanc-node-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+.orthanc-node-grid div {
+  display: grid;
+  gap: 0.15rem;
+}
+.orthanc-node-grid span {
+  font-size: 0.72rem;
+  color: var(--muted, #8fa3a1);
+}
+.orthanc-node-grid b {
+  font-size: 0.95rem;
+  letter-spacing: 0.02em;
+}
+.orthanc-search select {
+  border: 1px solid rgba(0, 196, 187, 0.22);
+  background: #071018;
+  color: inherit;
+  border-radius: 8px;
+  padding: 0.4rem 0.55rem;
+  font: inherit;
+}
 .orthanc-hint,
 .orthanc-probe {
   font-size: 0.78rem;

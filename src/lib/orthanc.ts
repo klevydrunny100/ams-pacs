@@ -211,21 +211,60 @@ export async function probeOrthanc(base?: string): Promise<{ ok: boolean; detail
   }
 }
 
+export interface OrthancNodeInfo {
+  name: string
+  aet: string
+  dicomPort: number
+  /** IP ou nome que a máquina de exame deve usar. Vazio se o viewer foi aberto em 127.0.0.1. */
+  hostForMachines: string
+  localhostOnly: boolean
+}
+
+function originFromDicomweb(base: string): string {
+  if (base.startsWith('http://') || base.startsWith('https://')) {
+    return new URL(base).origin
+  }
+  return window.location.origin
+}
+
+/** Orthanc /system — AE Title e porta DICOM para configurar nas máquinas. */
+export async function getOrthancNodeInfo(dicomwebBase?: string): Promise<OrthancNodeInfo | null> {
+  try {
+    const origin = originFromDicomweb(dicomwebBase || getDicomwebBase())
+    const res = await fetch(`${origin}/system`, { headers: { Accept: 'application/json' } })
+    if (!res.ok) return null
+    const data = (await res.json()) as { Name?: string; DicomAet?: string; DicomPort?: number }
+    const host = window.location.hostname
+    const localhostOnly = host === '127.0.0.1' || host === 'localhost' || host === '::1'
+    return {
+      name: data.Name || 'Orthanc',
+      aet: data.DicomAet || 'AMSORTHANC',
+      dicomPort: Number(data.DicomPort || 4242),
+      hostForMachines: localhostOnly ? '' : host,
+      localhostOnly,
+    }
+  } catch {
+    return null
+  }
+}
+
 export async function searchStudies(query: {
   patientName?: string
   patientId?: string
   studyDate?: string
   modality?: string
+  accessionNumber?: string
   limit?: number
 } = {}): Promise<OrthancStudyHit[]> {
   const params: Record<string, string> = {
     includefield: 'all',
-    limit: String(query.limit ?? 40),
+    limit: String(query.limit ?? 80),
   }
-  if (query.patientName) params.PatientName = query.patientName
-  if (query.patientId) params.PatientID = query.patientId
+  if (query.patientName) params.PatientName = `*${query.patientName}*`
+  if (query.patientId) params.PatientID = `*${query.patientId}*`
   if (query.studyDate) params.StudyDate = query.studyDate
   if (query.modality) params.ModalitiesInStudy = query.modality
+  if (query.accessionNumber) params.AccessionNumber = query.accessionNumber
   const rows = await qido('/studies', params)
   return rows.map((r) => ({
     studyInstanceUid: tag(r, '0020000D'),

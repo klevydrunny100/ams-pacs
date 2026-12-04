@@ -2645,6 +2645,15 @@ export default function App() {
           uploading: tr('orthancUploading'),
           connect: tr('orthancConnect'),
           presets: tr('orthancPresets'),
+          machines: tr('orthancMachines'),
+          ae: tr('orthancAe'),
+          dicomPort: tr('orthancDicomPort'),
+          serverIp: tr('orthancServerIp'),
+          localWarn: tr('orthancLocalWarn'),
+          studyDate: tr('orthancStudyDate'),
+          modality: tr('orthancModality'),
+          accession: tr('orthancAccession'),
+          anyModality: tr('orthancAnyModality'),
         }}
       />
 
