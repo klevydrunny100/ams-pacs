@@ -1,14 +1,11 @@
 /**
  * AMS PACS — Orthanc Explorer → visualizador AMS
- *
- * Usa /app/ams-pacs/ (dentro do Explorer que já funciona) em vez de /ams/
- * para não depender de um segundo ServeFolders.
+ * Viewer em /app/libs/ams-pacs/ (pasta libs já é servida pelo Orthanc)
  */
 (function () {
   'use strict';
 
-  // Pasta do viewer DENTRO do Explorer (/app/...), que já está servida
-  var DEFAULT_VIEWER = '/app/ams-pacs/index.html';
+  var DEFAULT_VIEWER = '/app/libs/ams-pacs/index.html';
 
   function getViewerBase() {
     try {
@@ -61,19 +58,15 @@
   function openInAms(studyUid, seriesUid) {
     var httpUrl = buildViewerUrl(studyUid, seriesUid);
     var protoUrl = buildProtocolUrl(studyUid, seriesUid);
-
     try {
       var iframe = document.createElement('iframe');
       iframe.style.display = 'none';
       iframe.src = protoUrl;
       document.body.appendChild(iframe);
       setTimeout(function () {
-        try {
-          iframe.remove();
-        } catch (e) {}
+        try { iframe.remove(); } catch (e) {}
       }, 1500);
     } catch (e) {}
-
     setTimeout(function () {
       var w = window.open(httpUrl, 'ams-pacs-app');
       if (!w) {
@@ -95,14 +88,12 @@
     var $li = $(
       '<li data-icon="arrow-r" data-theme="b">' +
         '<a href="#" id="' + buttonId + '">Abrir no AMS PACS</a>' +
-      '</li>',
+      '</li>'
     );
     var $before = beforeSelector ? $list.find(beforeSelector).closest('li') : $();
     if ($before.length) $li.insertBefore($before);
     else $list.append($li);
-    try {
-      $list.listview('refresh');
-    } catch (e) {}
+    try { $list.listview('refresh'); } catch (e) {}
   }
 
   function injectButtons() {
@@ -118,10 +109,7 @@
   $(document).on('click', '#study-ams-viewer', function (e) {
     e.preventDefault();
     var studyId = pageUuid();
-    if (!studyId) {
-      alert('Abre um estudo e tenta outra vez.');
-      return;
-    }
+    if (!studyId) { alert('Abre um estudo e tenta outra vez.'); return; }
     GetResource('/studies/' + studyId + '?full', function (study) {
       var studyUid = tagValue(study.MainDicomTags, STUDY_INSTANCE_UID);
       GetResource('/studies/' + studyId + '/series?full', function (seriesList) {
@@ -129,10 +117,7 @@
         if (seriesList && seriesList.length) {
           seriesUid = tagValue(seriesList[0].MainDicomTags, SERIES_INSTANCE_UID);
         }
-        if (!studyUid) {
-          alert('Study UID em falta.');
-          return;
-        }
+        if (!studyUid) { alert('Study UID em falta.'); return; }
         openInAms(studyUid, seriesUid);
       });
     });
@@ -141,22 +126,16 @@
   $(document).on('click', '#series-ams-viewer', function (e) {
     e.preventDefault();
     var seriesId = pageUuid();
-    if (!seriesId) {
-      alert('Abre uma série e tenta outra vez.');
-      return;
-    }
+    if (!seriesId) { alert('Abre uma série e tenta outra vez.'); return; }
     GetResource('/series/' + seriesId + '?full', function (series) {
       GetResource('/studies/' + series.ParentStudy + '?full', function (study) {
         var studyUid = tagValue(study.MainDicomTags, STUDY_INSTANCE_UID);
         var seriesUid = tagValue(series.MainDicomTags, SERIES_INSTANCE_UID);
-        if (!studyUid) {
-          alert('Study UID em falta.');
-          return;
-        }
+        if (!studyUid) { alert('Study UID em falta.'); return; }
         openInAms(studyUid, seriesUid);
       });
     });
   });
 
-  console.log('[AMS PACS] Bridge: viewer em /app/ams-pacs/index.html');
+  console.log('[AMS PACS] Bridge: /app/libs/ams-pacs/index.html');
 })();
