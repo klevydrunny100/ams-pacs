@@ -9,8 +9,6 @@
    comportamento, ID ou estrutura usada pelo explorer.js / query-retrieve.js.
    ========================================================================== */
 
-@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
-
 :root{
   /* --- paleta ------------------------------------------------------- */
   --bg:            #0A0F1A;   /* fundo geral, quase-preto azulado */
