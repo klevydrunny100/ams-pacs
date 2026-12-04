@@ -1,11 +1,14 @@
 /**
- * AMS PACS — Orthanc Explorer → visualizador AMS (preferir app instalada)
+ * AMS PACS — Orthanc Explorer → visualizador AMS
+ *
+ * Usa /app/ams-pacs/ (dentro do Explorer que já funciona) em vez de /ams/
+ * para não depender de um segundo ServeFolders.
  */
 (function () {
   'use strict';
 
-  // Mesma origem do Orthanc = a app instalada a partir de /ams/ captura o link
-  var DEFAULT_VIEWER = '/ams/index.html';
+  // Pasta do viewer DENTRO do Explorer (/app/...), que já está servida
+  var DEFAULT_VIEWER = '/app/ams-pacs/index.html';
 
   function getViewerBase() {
     try {
@@ -43,7 +46,6 @@
     url.searchParams.set('orthancStudy', studyUid);
     if (seriesUid) url.searchParams.set('orthancSeries', seriesUid);
     url.searchParams.set('dicomweb', getDicomwebBase());
-    // hint for installed PWA / Edge link capturing
     url.searchParams.set('amsApp', '1');
     return url.toString();
   }
@@ -56,12 +58,10 @@
     return 'web+amspac://open/?' + q.toString();
   }
 
-  /** Abre a app instalada (protocolo) e, se falhar, o /ams/ no mesmo perfil Edge. */
   function openInAms(studyUid, seriesUid) {
     var httpUrl = buildViewerUrl(studyUid, seriesUid);
     var protoUrl = buildProtocolUrl(studyUid, seriesUid);
 
-    // 1) Protocolo custom → Edge/Chrome devem lançar a PWA AMS se estiver instalada
     try {
       var iframe = document.createElement('iframe');
       iframe.style.display = 'none';
@@ -74,12 +74,9 @@
       }, 1500);
     } catch (e) {}
 
-    // 2) Fallback HTTP directo (sem about:blank) — permite "abrir na app"
     setTimeout(function () {
-      // janela com nome fixo: reutiliza a app/janela AMS se o browser permitir
       var w = window.open(httpUrl, 'ams-pacs-app');
       if (!w) {
-        // último recurso: navegação via <a>
         var a = document.createElement('a');
         a.href = httpUrl;
         a.target = 'ams-pacs-app';
@@ -161,5 +158,5 @@
     });
   });
 
-  console.log('[AMS PACS] Orthanc bridge pronto (abre app se instalada a partir de /ams/)');
+  console.log('[AMS PACS] Bridge: viewer em /app/ams-pacs/index.html');
 })();

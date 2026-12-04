@@ -1,0 +1,32 @@
+CORRIGIR 404 /ams/ — SEM ServeFolders novo
+==========================================
+
+Como /app/ já funciona no teu Orthanc, metemos o AMS DENTRO do Explorer.
+
+1) Descobre a pasta real do Explorer
+   No browser funciona: http://127.0.0.1:8042/app/explorer.html
+   Essa pasta no disco é a do ServeFolders "/app"
+   (onde estão explorer.html, explorer.js, ams-viewer-bridge.js)
+
+2) Dentro DESSA pasta, cria uma pasta:
+   ams-pacs
+
+3) Copia TODO o conteúdo de:
+   C:\Users\LENOVO\orthanc\AMS-VIEWER\
+   para:
+   (pasta-do-explorer)\ams-pacs\
+
+   No fim tem de existir:
+   (pasta-do-explorer)\ams-pacs\index.html
+
+4) Substitui ams-viewer-bridge.js (na pasta do explorer) pelo novo
+   do GitHub (branch cursor/orthanc-viewer-f812).
+
+5) Reinicia o Orthanc (opcional, mas recomendado).
+
+6) Testa:
+   http://127.0.0.1:8042/app/ams-pacs/index.html
+
+   Tem de abrir o AMS (não 404).
+
+7) Explorer → Abrir no AMS PACS
