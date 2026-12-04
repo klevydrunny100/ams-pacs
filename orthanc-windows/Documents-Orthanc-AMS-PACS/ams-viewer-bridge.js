@@ -46,15 +46,33 @@
     return url.toString();
   }
 
-  function openInAms(studyUid, seriesUid) {
-    var httpUrl = buildViewerUrl(studyUid, seriesUid);
-    // amspac: is handled by Windows and opens Edge as an app window (no address bar).
+  function openApp(httpUrl) {
+    var blurred = false;
+    function onBlur() {
+      blurred = true;
+    }
+    window.addEventListener('blur', onBlur);
     var link = document.createElement('a');
-    link.href = 'amspac:' + httpUrl;
-    link.style.display = 'none';
+    link.href = 'amspac://open/?url=' + encodeURIComponent(httpUrl);
     document.body.appendChild(link);
     link.click();
     link.remove();
+    setTimeout(function () {
+      window.removeEventListener('blur', onBlur);
+      if (blurred) return;
+      alert(
+        'O Windows ainda não abre o AMS como aplicação.\n\n' +
+          '1) Abre este endereço no Edge:\n' +
+          window.location.origin +
+          '/app/INSTALAR-AMS-APP.vbs\n' +
+          '2) Executa o ficheiro (Mais informações → Executar mesmo assim)\n' +
+          '3) Quando aparecer Pronto, clica outra vez em Abrir no AMS PACS.',
+      );
+    }, 1200);
+  }
+
+  function viewerHttp(query) {
+    return new URL('/ams/index.html?' + query, window.location.origin).toString();
   }
 
   function ensureButton(listId, buttonId, beforeSelector) {
@@ -85,32 +103,29 @@
   $(document).on('click', '#study-ams-viewer', function (e) {
     e.preventDefault();
     var studyId = pageUuid();
-    if (!studyId) { alert('Abre um estudo e tenta outra vez.'); return; }
-    GetResource('/studies/' + studyId + '?full', function (study) {
-      var studyUid = tagValue(study.MainDicomTags, STUDY_INSTANCE_UID);
-      GetResource('/studies/' + studyId + '/series?full', function (seriesList) {
-        var seriesUid = '';
-        if (seriesList && seriesList.length) {
-          seriesUid = tagValue(seriesList[0].MainDicomTags, SERIES_INSTANCE_UID);
-        }
-        if (!studyUid) { alert('Study UID em falta.'); return; }
-        openInAms(studyUid, seriesUid);
-      });
-    });
+    if (!studyId) {
+      alert('Abre um estudo e tenta outra vez.');
+      return;
+    }
+    var q = new URLSearchParams();
+    q.set('orthancId', studyId);
+    q.set('dicomweb', getDicomwebBase());
+    q.set('amsApp', '1');
+    openApp(viewerHttp(q.toString()));
   });
 
   $(document).on('click', '#series-ams-viewer', function (e) {
     e.preventDefault();
     var seriesId = pageUuid();
-    if (!seriesId) { alert('Abre uma série e tenta outra vez.'); return; }
-    GetResource('/series/' + seriesId + '?full', function (series) {
-      GetResource('/studies/' + series.ParentStudy + '?full', function (study) {
-        var studyUid = tagValue(study.MainDicomTags, STUDY_INSTANCE_UID);
-        var seriesUid = tagValue(series.MainDicomTags, SERIES_INSTANCE_UID);
-        if (!studyUid) { alert('Study UID em falta.'); return; }
-        openInAms(studyUid, seriesUid);
-      });
-    });
+    if (!seriesId) {
+      alert('Abre uma série e tenta outra vez.');
+      return;
+    }
+    var q = new URLSearchParams();
+    q.set('orthancSeriesId', seriesId);
+    q.set('dicomweb', getDicomwebBase());
+    q.set('amsApp', '1');
+    openApp(viewerHttp(q.toString()));
   });
 
   console.log('[AMS PACS] Bridge: /ams/index.html');

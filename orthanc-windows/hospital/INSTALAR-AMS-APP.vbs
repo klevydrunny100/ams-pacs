@@ -32,10 +32,32 @@ Sub Register()
     vbInformation, "AMS PACS"
 End Sub
 
+Function UrlDecode(s)
+  Dim i, c, out
+  out = ""
+  i = 1
+  Do While i <= Len(s)
+    c = Mid(s, i, 1)
+    If c = "%" And i + 2 <= Len(s) Then
+      out = out & Chr(CLng("&H" & Mid(s, i + 1, 2)))
+      i = i + 3
+    Else
+      out = out & c
+      i = i + 1
+    End If
+  Loop
+  UrlDecode = out
+End Function
+
 Sub OpenApp(raw)
-  Dim http, edgePath
+  Dim http, edgePath, p
   http = raw
-  If LCase(Left(http, 7)) = "amspac:" Then http = Mid(http, 8)
+  p = InStr(1, LCase(http), "url=")
+  If p > 0 Then
+    http = UrlDecode(Mid(http, p + 4))
+  ElseIf LCase(Left(http, 7)) = "amspac:" Then
+    http = Mid(http, 8)
+  End If
   If Left(http, 1) = """" Then http = Mid(http, 2)
   If Right(http, 1) = """" Then http = Left(http, Len(http) - 1)
   edgePath = FindEdge()

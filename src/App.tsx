@@ -15,6 +15,7 @@ import { loadDicomFiles } from './lib/dicomLoader'
 import {
   fetchSeriesDicoms,
   listSeries,
+  resolveOrthancLink,
   setDicomwebBase,
 } from './lib/orthanc'
 import {
@@ -715,10 +716,12 @@ export default function App() {
     } catch {
       return
     }
-    const studyUid = params.get('orthancStudy')?.trim()
-    if (!studyUid) return
+    let studyUid = params.get('orthancStudy')?.trim() || ''
+    const orthancId = params.get('orthancId')?.trim() || ''
+    const orthancSeriesId = params.get('orthancSeriesId')?.trim() || ''
+    if (!studyUid && !orthancId && !orthancSeriesId) return
     orthancDeepLinkDone.current = true
-    const seriesUid = params.get('orthancSeries')?.trim() || ''
+    let seriesUid = params.get('orthancSeries')?.trim() || ''
     const dicomweb = params.get('dicomweb')?.trim()
     if (dicomweb) {
       try {
@@ -732,6 +735,14 @@ export default function App() {
     ;(async () => {
       setStatus(tr('orthancDeepLinkLoading'))
       try {
+        if (!studyUid) {
+          const resolved = await resolveOrthancLink({
+            orthancId: orthancId || undefined,
+            orthancSeriesId: orthancSeriesId || undefined,
+          })
+          studyUid = resolved.studyUid
+          if (!seriesUid) seriesUid = resolved.seriesUid
+        }
         let targetSeries = seriesUid
         if (!targetSeries) {
           const series = await listSeries(studyUid)
@@ -752,6 +763,8 @@ export default function App() {
           const url = new URL(window.location.href)
           url.searchParams.delete('orthancStudy')
           url.searchParams.delete('orthancSeries')
+          url.searchParams.delete('orthancId')
+          url.searchParams.delete('orthancSeriesId')
           url.searchParams.delete('dicomweb')
           url.searchParams.delete('ams')
           url.searchParams.delete('amsApp')

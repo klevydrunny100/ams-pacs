@@ -277,6 +277,41 @@ export async function searchStudies(query: {
   }))
 }
 
+/** Orthanc REST id (not the DICOM UID) → Study/Series Instance UIDs. */
+export async function resolveOrthancLink(opts: {
+  orthancId?: string
+  orthancSeriesId?: string
+}): Promise<{ studyUid: string; seriesUid: string }> {
+  const origin = window.location.origin.replace(/\/$/, '')
+  const get = async (path: string) => {
+    const res = await fetch(`${origin}${path}`)
+    if (!res.ok) throw new Error(`Orthanc ${res.status} ${path}`)
+    return res.json() as Promise<{
+      ParentStudy?: string
+      MainDicomTags?: Record<string, string>
+    }>
+  }
+  if (opts.orthancSeriesId) {
+    const series = await get(`/series/${opts.orthancSeriesId}`)
+    const study = await get(`/studies/${series.ParentStudy}`)
+    return {
+      studyUid: study.MainDicomTags?.StudyInstanceUID || '',
+      seriesUid: series.MainDicomTags?.SeriesInstanceUID || '',
+    }
+  }
+  const study = await get(`/studies/${opts.orthancId}`)
+  const list = (await (await fetch(`${origin}/studies/${opts.orthancId}/series`)).json()) as string[]
+  let seriesUid = ''
+  if (list?.[0]) {
+    const series = await get(`/series/${list[0]}`)
+    seriesUid = series.MainDicomTags?.SeriesInstanceUID || ''
+  }
+  return {
+    studyUid: study.MainDicomTags?.StudyInstanceUID || '',
+    seriesUid,
+  }
+}
+
 export async function listSeries(studyInstanceUid: string): Promise<OrthancSeriesHit[]> {
   const rows = await qido(`/studies/${encodeURIComponent(studyInstanceUid)}/series`, {
     includefield: 'all',
