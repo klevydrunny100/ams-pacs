@@ -1,14 +1,16 @@
 {
-  "name": "AMS PACS",
+  "id": "./",
+  "name": "AMS PACS — Anytech Medical Service",
   "short_name": "AMS PACS",
   "description": "AMS Universal — workstation DICOM da Anytech Medical Service.",
-  "start_url": "./",
+  "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
   "background_color": "#0b1f30",
   "theme_color": "#0b1f30",
   "lang": "pt",
+  "categories": ["medical", "productivity"],
   "icons": [
     {
       "src": "icon-192.png",

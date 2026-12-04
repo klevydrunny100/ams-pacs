@@ -9,25 +9,11 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>,
 )
 
-// Always purge stale PWA workers/caches. Do not re-register — old SW
-// builds were hiding header updates on phones and installed PWAs.
+// Register SW so Chrome/Edge can "Install app". sw.js is network-first for
+// HTML/JS/CSS so updates still show after refresh.
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    void (async () => {
-      try {
-        const regs = await navigator.serviceWorker.getRegistrations()
-        await Promise.all(regs.map((r) => r.unregister()))
-      } catch {
-        /* ignore */
-      }
-      try {
-        if (typeof caches !== 'undefined') {
-          const keys = await caches.keys()
-          await Promise.all(keys.map((k) => caches.delete(k)))
-        }
-      } catch {
-        /* ignore */
-      }
-    })()
+    const swUrl = `${import.meta.env.BASE_URL}sw.js`
+    void navigator.serviceWorker.register(swUrl).catch(() => undefined)
   })
 }

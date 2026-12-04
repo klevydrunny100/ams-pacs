@@ -1,0 +1,30 @@
+AMS PACS + Orthanc como "aplicativo" no Windows
+===============================================
+
+OPCAO A — Atalhos no Ambiente de Trabalho (mais simples)
+--------------------------------------------------------
+1) Duplo-clique em: INSTALAR-ATALHOS-AMBIENTE-TRABALHO.bat
+2) No Ambiente de Trabalho aparecem os icones/atalhos
+3) Orthanc tem de estar a correr antes de abrir os atalhos locais
+
+
+OPCAO B — Instalar como APP (Chrome ou Edge)
+--------------------------------------------
+1) Abre: http://127.0.0.1:8042/ams/index.html
+   (ou https://klevydrunny100.github.io/ams-pacs/ )
+2) No Chrome/Edge: menu (3 pontos)
+3) Escolhe "Instalar aplicacao..." / "Instalar AMS PACS"
+4) Fica um icone como app, sem barra do browser
+
+
+OPCAO C — Abrir os dois de uma vez
+----------------------------------
+Duplo-clique em ABRIR-TUDO.bat
+(abre Orthanc Explorer + AMS Viewer)
+
+
+Links
+-----
+Orthanc:     http://127.0.0.1:8042/app/explorer.html
+AMS local:   http://127.0.0.1:8042/ams/index.html
+AMS online:  https://klevydrunny100.github.io/ams-pacs/
