@@ -47,28 +47,8 @@
   }
 
   function openApp(httpUrl) {
-    var blurred = false;
-    function onBlur() {
-      blurred = true;
-    }
-    window.addEventListener('blur', onBlur);
-    var link = document.createElement('a');
-    link.href = 'amspac://open/?url=' + encodeURIComponent(httpUrl);
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(function () {
-      window.removeEventListener('blur', onBlur);
-      if (blurred) return;
-      alert(
-        'O Windows ainda não abre o AMS como aplicação.\n\n' +
-          '1) Abre este endereço no Edge:\n' +
-          window.location.origin +
-          '/app/INSTALAR-AMS-APP.vbs\n' +
-          '2) Executa o ficheiro (Mais informações → Executar mesmo assim)\n' +
-          '3) Quando aparecer Pronto, clica outra vez em Abrir no AMS PACS.',
-      );
-    }, 1200);
+    var w = window.open(httpUrl, 'ams-pacs-app');
+    if (!w) window.location.href = httpUrl;
   }
 
   function viewerHttp(query) {
