@@ -1,51 +1,59 @@
 ONDE COLOCAR CADA FICHEIRO
 ==========================
 
-1) Instala o Orthanc para Windows.
-   No fim existe esta pasta:
-   C:\Program Files\Orthanc Server\Configuration\
+Se o duplo-clique nao fizer nada, cria as pastas a mao.
+Nao precisas do .bat.
 
-2) Duplo-clique em CRIAR-PASTAS.bat
-   Ele cria:
+1) Abre o Explorador de ficheiros.
+2) Este PC, Disco Local (C:).
+3) Botao direito na area vazia, Novo, Pasta.
+4) O nome e AMS-PACS.
+   Se o Windows pedir administrador, clica em Continuar.
+5) Abre AMS-PACS e cria mais tres pastas, com estes nomes:
+   db
+   Plugins
+   AMS-VIEWER
+
+Ficas com:
    C:\AMS-PACS\db
    C:\AMS-PACS\Plugins
    C:\AMS-PACS\AMS-VIEWER
 
-3) Copia ESTES TRÊS ficheiros para
+6) Instala o Orthanc para Windows, se ainda nao estiver.
+7) Copia estes tres ficheiros para
    C:\Program Files\Orthanc Server\Configuration\
-   e substitui os que já lá estiverem com o mesmo nome:
+   e substitui os que tiverem o mesmo nome:
 
    orthanc.json
    dicomweb.json
    serve-folders.json
 
-   É esta a pasta que o Orthanc lê. A pasta Transferências não serve.
-
-4) Extrai o visualizador para que exista o ficheiro:
+8) Extrai o visualizador para que exista:
    C:\AMS-PACS\AMS-VIEWER\index.html
 
-   Link do visualizador:
    https://github.com/klevydrunny100/ams-pacs/raw/cursor/orthanc-viewer-f812/orthanc-windows/AMS-VIEWER.zip
 
-5) Reinicia o Orthanc:
-   Tecla Windows, escreve services.msc, Enter.
-   Procura Orthanc, botão direito, Reiniciar.
+9) Tecla Windows, escreve services.msc, Enter.
+   Orthanc, botao direito, Reiniciar.
 
-6) No browser abre:
-   http://127.0.0.1:8042/ams/index.html
+10) Abre no browser:
+    http://127.0.0.1:8042/ams/index.html
 
-O QUE MUDARES NOS IPs
----------------------
-Abre o orthanc.json que ficou em
-C:\Program Files\Orthanc Server\Configuration\orthanc.json
+ATALHO
+------
+Duplo-clique em CRIAR-PASTAS.vbs.
+Quando o Windows perguntar se pode fazer alteracoes, clica em Sim.
+No fim aparece uma caixa a dizer que as pastas foram criadas.
 
-Em DicomModalities, cada máquina tem "Host".
-Troca esse número pelo IP real da máquina.
-Exemplo: "Host": "192.168.1.50" passa a "Host": "192.168.0.20"
+Se aparecer "Open File - Security Warning", clica em Executar.
+Se o Windows bloquear, botao direito no ficheiro, Propriedades,
+marca Desbloquear, OK, e volta a abrir.
 
-O servidor, para as máquinas lhe enviarem imagens, é sempre:
-  AE Title: AMSORTHANC
-  Porta:    4242
-  IP:       o IP deste PC na rede do hospital
-
-127.0.0.1 só abre neste mesmo PC.
+IPS
+---
+No orthanc.json que ficou em Configuration, troca so o "Host"
+de cada maquina pelo IP real.
+O destino nas maquinas de exame e:
+  AE Title AMSORTHANC
+  Porta 4242
+  IP deste PC na rede do hospital
