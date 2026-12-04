@@ -1,11 +1,13 @@
 /**
  * AMS PACS — Orthanc Explorer → visualizador AMS
- * Viewer em /app/libs/ams-pacs/ (pasta libs já é servida pelo Orthanc)
+ *
+ * Orthanc compilado: UI em /app está no .exe.
+ * O viewer fica em /ams/ via ServeFolders → AMS-VIEWER no disco.
  */
 (function () {
   'use strict';
 
-  var DEFAULT_VIEWER = '/app/libs/ams-pacs/index.html';
+  var DEFAULT_VIEWER = '/ams/index.html';
 
   function getViewerBase() {
     try {
@@ -137,5 +139,5 @@
     });
   });
 
-  console.log('[AMS PACS] Bridge: /app/libs/ams-pacs/index.html');
+  console.log('[AMS PACS] Bridge: /ams/index.html (ServeFolders)');
 })();

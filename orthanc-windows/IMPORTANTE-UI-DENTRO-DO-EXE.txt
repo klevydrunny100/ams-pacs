@@ -1,0 +1,72 @@
+POR QUE /app/ams-pacs SEMPRE DA 404
+===================================
+
+O teu Orthanc foi COMPILADO com o Explorer AMS DENTRO do Orthanc.exe.
+
+Ou seja: http://127.0.0.1:8042/app/... NAO le pastas que colaste no disco.
+Por isso ams-pacs dentro de libs / ao lado do explorer.html NAO aparece.
+
+SOLUCAO CERTA: plugin ServeFolders a servir /ams/
+
+
+FAZ ESTES 4 PASSOS
+------------------
+
+1) Descarrega e extrai o viewer:
+   https://github.com/klevydrunny100/ams-pacs/raw/cursor/orthanc-viewer-f812/orthanc-windows/AMS-VIEWER.zip
+
+   Extrai para EXACTAMENTE:
+   C:\Users\LENOVO\orthanc\AMS-VIEWER\
+
+   Tem de existir:
+   C:\Users\LENOVO\orthanc\AMS-VIEWER\index.html
+
+
+2) Cria este ficheiro de texto (Bloco de Notas):
+   C:\Users\LENOVO\orthanc\ams-config\serve-folders.json
+
+   Com EXACTAMENTE isto (copia tudo):
+
+{
+  "ServeFolders": {
+    "/ams": "C:/Users/LENOVO/orthanc/AMS-VIEWER"
+  }
+}
+
+
+3) O Orthanc TEM de carregar esse JSON + o plugin ServeFolders.dll
+
+   a) Confirma no Edge:
+      http://127.0.0.1:8042/plugins
+      Tem de aparecer "serve-folders" / ServeFolders.
+      Se NAO aparecer: mete ServeFolders.dll na pasta Plugins do Orthanc
+      e reinicia.
+
+   b) O teu Orthanc ao arrancar tem de usar a pasta de config onde
+      puseste serve-folders.json
+      (a mesma pasta dos outros .json, OU passa o caminho ao Orthanc.exe).
+
+   Se nao souberes qual e a pasta de config:
+   - Procura no PC por ficheiros *.json perto do Orthanc.exe
+   - Copia serve-folders.json PARA ESSA pasta
+   - Reinicia o Orthanc
+
+
+4) Testa no Edge:
+
+   http://127.0.0.1:8042/ams/index.html
+
+   OK = abre o AMS
+   404 = ServeFolders ainda nao esta activo / caminho errado / Orthanc
+        nao leu o JSON. Reinicia o Orthanc depois de copiar o JSON.
+
+
+DEPOIS
+------
+Explorer → Abrir no AMS PACS  (abre /ams/...)
+
+
+NAO serves de nada:
+- colar ficheiros em libs
+- pastas ams-pacs ao lado do explorer.html
+enquanto a UI estiver dentro do .exe
