@@ -24,7 +24,6 @@
   <script src="libs/jquery.mobile.simpledialog2.js"></script>
   <script src="libs/slimbox2.js"></script>
   <script src="libs/jquery.blockui.js"></script>
-
   <!-- https://github.com/blueimp/jQuery-File-Upload/wiki/Basic-plugin -->
   <script src="libs/jquery-file-upload/js/vendor/jquery.ui.widget.js"></script>
   <script src="libs/jquery-file-upload/js/jquery.iframe-transport.js"></script>
@@ -39,9 +38,8 @@
   <script src="explorer.js"></script>
   <script src="query-retrieve.js"></script>
   <script src="dashboard.js"></script>
-  <!-- AMS PACS viewer bridge — Abrir estudo/série no visualizador web -->
-  <script src="ams-viewer-bridge.js"></script>
   <script src="../plugins/explorer.js"></script>
+  <script src="ams-viewer-bridge.js"></script>
 </head>
 
 <body>
@@ -509,12 +507,12 @@
               <li data-icon="info" data-theme="e" style="display:none">
                 <a href="#" id="study-modified-from">Antes da modificação</a>
               </li>
-              <li data-icon="arrow-r" data-theme="b">
-                <a href="#" id="study-ams-viewer">Abrir no AMS PACS</a>
-              </li>
               <li data-icon="gear"><a href="#" id="study-archive">Baixar ZIP</a></li>
               <li data-icon="gear"><a href="#" id="study-media">Baixar DICOMDIR</a></li>
               <li data-icon="gear"><a href="#" id="study-archive-link">Copiar link do ZIP</a></li>
+              <li data-icon="arrow-r" data-theme="b">
+              <a href="#" id="study-ams-viewer">Abrir no AMS PACS</a>
+              </li>
             </ul>
           </div>
         </div>
@@ -570,12 +568,12 @@
                 <a href="#" id="series-modified-from">Antes da modificação</a>
               </li>
               <li data-icon="search"><a href="#" id="series-preview">Pré-visualizar esta série</a></li>
-              <li data-icon="arrow-r" data-theme="b">
-                <a href="#" id="series-ams-viewer">Abrir no AMS PACS</a>
-              </li>
               <li data-icon="gear"><a href="#" id="series-archive">Baixar ZIP</a></li>
               <li data-icon="gear"><a href="#" id="series-media">Baixar DICOMDIR</a></li>
               <li data-icon="gear"><a href="#" id="series-archive-link">Copiar link do ZIP</a></li>
+              <li data-icon="arrow-r" data-theme="b">
+             <a href="#" id="series-ams-viewer">Abrir no AMS PACS</a>
+             </li>      
             </ul>
           </div>
         </div>

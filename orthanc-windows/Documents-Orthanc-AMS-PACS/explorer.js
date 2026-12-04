@@ -1867,12 +1867,3 @@ $('#job-pause').live('click', function() {
 $('#job-resume').live('click', function() {
   TriggerJobAction('resume');
 });
-
-/**
- * AMS PACS — Orthanc Explorer bridge
- *
- * 1) Guardar este ficheiro ao lado do explorer.html
- * 2) No explorer.html, depois de explorer.js:
- *      <script src="ams-viewer-bridge.js"></script>
- * 3) Ctrl+F5 no Orthanc
- */
