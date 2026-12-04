@@ -1,10 +1,10 @@
 /* AMS PACS — service worker for installable PWA */
-const CACHE = 'ams-pacs-v55'
+const CACHE = 'ams-pacs-v56'
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE).then((cache) =>
-      cache.addAll(['./', './index.html', './manifest.webmanifest']).catch(() => undefined),
+      cache.addAll(['./index.html', './manifest.webmanifest']).catch(() => undefined),
     ),
   )
   self.skipWaiting()
