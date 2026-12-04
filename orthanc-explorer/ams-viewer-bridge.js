@@ -48,10 +48,13 @@
 
   function openInAms(studyUid, seriesUid) {
     var httpUrl = buildViewerUrl(studyUid, seriesUid);
-    var w = window.open(httpUrl, 'ams-pacs-app');
-    if (!w) {
-      window.location.href = httpUrl;
-    }
+    // amspac: is handled by Windows and opens Edge as an app window (no address bar).
+    var link = document.createElement('a');
+    link.href = 'amspac:' + httpUrl;
+    link.style.display = 'none';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
   }
 
   function ensureButton(listId, buttonId, beforeSelector) {
