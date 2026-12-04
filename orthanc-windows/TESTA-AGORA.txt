@@ -1,0 +1,40 @@
+TESTA ESTAS 4 URLs (copia para o Edge)
+======================================
+
+1) http://127.0.0.1:8042/app/explorer.html
+   OK = abre o Orthanc Explorer (já te funciona)
+
+2) http://127.0.0.1:8042/app/ams-viewer-bridge.js
+   OK = aparece texto JavaScript (começa com "AMS PACS")
+   FALHOU = JSON 404 → estás na pasta errada do Explorer
+
+3) http://127.0.0.1:8042/app/ams-pacs/index.html
+   OK = abre o visualizador AMS
+   FALHOU = JSON 404 → a pasta ams-pacs NÃO está onde o Orthanc serve o /app/
+
+4) http://127.0.0.1:8042/ams/
+   ISTO PODE FALHAR — já não usamos /ams/
+   O botão tem de abrir /app/ams-pacs/  (não /ams/)
+
+
+SE O (3) DER 404
+----------------
+A pasta no disco onde puseste os ficheiros NÃO é a que o Orthanc usa.
+
+No Explorer (F12 → Consola), cola isto e Enter:
+
+  fetch('ams-viewer-bridge.js').then(r=>r.text()).then(t=>console.log(t.slice(0,80)))
+
+Se der erro, o browser não está a ver a mesma pasta.
+
+
+LIMPAR URL ANTIGA (/ams/)
+-------------------------
+Na consola do Explorer (F12), cola e Enter:
+
+  localStorage.removeItem('ams.pacs.viewerUrl');
+  location.reload();
+
+Depois clica outra vez em "Abrir no AMS PACS".
+A URL tem de ser:
+  http://127.0.0.1:8042/app/ams-pacs/index.html?orthancStudy=...
