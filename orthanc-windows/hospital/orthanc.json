@@ -45,6 +45,7 @@
   },
 
   "Plugins": [
+    "C:/Program Files/Orthanc Server/Plugins",
     "C:/Users/LENOVO/orthanc/Plugins"
   ],
   "HttpHeaders": {
